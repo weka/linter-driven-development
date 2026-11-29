@@ -831,7 +831,7 @@ diet, since nothing in the diet can change them.
 | S7 | skeptic whole-file reads | skeptic median 24 to 8 turns, Read 17 to 0; run total unmoved at three runs | PREPARE gate, small |
 | S8 | pre-filter dump, second detection run, critic sweep, bundle recipe as prose | Cases A, B and F together 12.7M to 9.6M; whole-repository mean 4.9M to 4.6M, worst run not below the best; no hunter detection call; critic tool output 51k to 29k | none |
 | S9 | critic reads the scope twice, writes every KEEP | double read gone, tool output 51k to 54k down to 34k to 48k; turns, report and bill unmoved, main-thread calls up to 19 to 24 | documentation skill, small |
-| S10 | edit loop in the parent, review inside the fix loop | none | S10 not shipped (measured paragraph); S10b not shipped: the parent's own edits are gone on quickfix, case F and case E and no verification ran outside the wrapper, but quickfix run 2 hit the hour, case F's worst run is 19.2M against 14.8M, and the centerpiece is 24.8M with graders outside the same-text set (measured paragraph) |
+| S10 | edit loop in the parent, review inside the fix loop | none | S10 not shipped (measured paragraph); S10b not shipped: the parent's own edits are gone on quickfix, case F and case E and no worker verification ran outside the wrapper (the parent still ran its own lint and tests between waves), but quickfix run 2 hit the hour, case F's worst run is 19.2M against 14.8M, and the centerpiece is 24.8M with graders outside the same-text set (measured paragraph) |
 
 The program's target: the review tier at or under 25M tokens and the refactor tier
 at or under 35M, both with Gate 1 clean, against 65.6M and 65.9M today. Each number
