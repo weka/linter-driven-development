@@ -160,6 +160,8 @@ func TestParse_Errors(t *testing.T) {
 		{name: "lint_routing without config", input: full + "lint_routing: {linter: ruff}\n", want: "lint_routing.config"},
 		{name: "lint_routing config escapes", input: full + "lint_routing: {config: ../ruff.toml, linter: ruff}\n", want: "lint_routing.config"},
 		{name: "lint_routing config absolute", input: full + "lint_routing: {config: /ruff.toml, linter: ruff}\n", want: "lint_routing.config"},
+		{name: "lint_routing empty wildcard", input: full + "lint_routing: {config: setup/e.mjs, linter: eslint, wildcards: {\"a/*\": []}}\n", want: "lists no members"},
+		{name: "lint_routing preview_rules outside ruff", input: full + "lint_routing: {config: setup/g.yaml, linter: golangci-lint, preview_rules: [x]}\n", want: "ruff only"},
 		{name: "lint_routing lists without a config", input: full + "lint_routing: {default_set: [errcheck]}\n", want: "names no config"},
 		{name: "include_fallback.under absolute", input: full + "include_fallback: {from: go, under: /examples/}\n", want: "include_fallback.under"},
 	}

@@ -96,13 +96,16 @@ type LintRouting struct {
 	// Wildcards maps each wildcard rule name the docs use to the members the
 	// config must enable.
 	Wildcards map[string][]string `yaml:"wildcards"`
+	// PreviewRules lists the ruff codes the docs name that run only in
+	// preview mode.
+	PreviewRules []string `yaml:"preview_rules"`
 }
 
 // Set reports whether the profile declares a lint_routing block.
 func (l LintRouting) Set() bool { return l.Config != "" || l.Linter != "" }
 
 func (l LintRouting) listsRules() bool {
-	return len(l.DefaultSet)+len(l.LeftToRepository)+len(l.NotRules)+len(l.Wildcards) > 0
+	return len(l.DefaultSet)+len(l.LeftToRepository)+len(l.NotRules)+len(l.Wildcards)+len(l.PreviewRules) > 0
 }
 
 func (l LintRouting) validate() error {
@@ -118,6 +121,18 @@ func (l LintRouting) validate() error {
 	}
 	if !routing.Linter(l.Linter).Valid() {
 		return fmt.Errorf("profile: lint_routing.linter %q must be golangci-lint, ruff or eslint", l.Linter)
+	}
+	return l.validateLists()
+}
+
+func (l LintRouting) validateLists() error {
+	for w, members := range l.Wildcards {
+		if len(members) == 0 {
+			return fmt.Errorf("profile: lint_routing.wildcards %q lists no members", w)
+		}
+	}
+	if len(l.PreviewRules) > 0 && l.Linter != string(routing.Ruff) {
+		return errors.New("profile: lint_routing.preview_rules is for ruff only")
 	}
 	return nil
 }

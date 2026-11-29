@@ -21,13 +21,13 @@
 package routing
 
 import (
-	"errors"
 	"fmt"
 	"path"
 	"regexp"
 	"sort"
 	"strings"
 
+	"github.com/BurntSushi/toml"
 	"gopkg.in/yaml.v3"
 )
 
@@ -150,6 +150,10 @@ type Enabled struct {
 	// defaults reports whether the linter's default set runs under this
 	// config: golangci-lint's linters.default is standard or all (or unset).
 	defaults bool
+	// preview holds ruff's preview-only codes; preview and explicitPreview
+	// are the config's lint.preview and lint.explicit-preview-rules.
+	previewRules             map[string]bool
+	preview, explicitPreview bool
 }
 
 // Has reports whether a rule name the docs use is switched on. For ruff, the
@@ -157,7 +161,7 @@ type Enabled struct {
 // tie with a select (B selects B904; ignore = ["B904"] switches it off again).
 func (e Enabled) Has(rule string) bool {
 	if e.linter == Ruff {
-		return ruffSpecificity(rule, e.selects) > ruffSpecificity(rule, e.ignores)
+		return e.ruffHas(rule)
 	}
 	return e.on[rule]
 }
@@ -168,6 +172,20 @@ func (e Enabled) Defaults() bool { return e.defaults }
 
 // Disabled reports whether the config switches a rule off by name.
 func (e Enabled) Disabled(rule string) bool { return e.off[rule] }
+
+// ruffHas applies ruff's selection: the most specific selector decides, a
+// preview-only code needs preview mode, and under explicit-preview-rules a
+// selector naming that exact code.
+func (e Enabled) ruffHas(rule string) bool {
+	sel := ruffSpecificity(rule, e.selects)
+	if sel <= ruffSpecificity(rule, e.ignores) {
+		return false
+	}
+	if !e.previewRules[rule] {
+		return true
+	}
+	return e.preview && (!e.explicitPreview || sel == len(rule))
+}
 
 // ruffSpecificity is the length of the longest selector that matches the
 // code, ALL counting as the least specific match; -1 when none matches.
@@ -184,22 +202,31 @@ func ruffSpecificity(code string, selectors []string) int {
 	return best
 }
 
-// Parse reads what a rendered config switches on. defaultSet names the rules
-// the linter runs without a line in the config, so an analyzer of a default
-// linter (govet's copylocks) counts when that linter runs by default.
-func Parse(l Linter, config []byte, defaultSet []string) (Enabled, error) {
+// Options are the facts about the linter a binding's profile supplies.
+type Options struct {
+	// DefaultSet names the rules the linter runs without a line in the
+	// config, so an analyzer of a default linter (govet's copylocks) counts
+	// when that linter runs by default.
+	DefaultSet []string
+	// PreviewRules names ruff codes that run only in preview mode.
+	PreviewRules []string
+}
+
+// Parse reads what a rendered config switches on.
+func Parse(l Linter, config []byte, opt Options) (Enabled, error) {
 	var (
 		e   Enabled
 		err error
 	)
 	switch l {
 	case GolangciLint:
-		e, err = parseGolangci(config, defaultSet)
+		e, err = parseGolangci(config, opt.DefaultSet)
 	case Ruff:
 		e, err = parseRuff(config)
 		if e.defaults {
-			e.selects = append(e.selects, defaultSet...)
+			e.selects = append(e.selects, opt.DefaultSet...)
 		}
+		e.previewRules = set(opt.PreviewRules)
 	case ESLint:
 		e, err = parseESLint(config)
 	default:
@@ -291,58 +318,54 @@ func set(items []string) map[string]bool {
 	return m
 }
 
-var (
-	ruffArrayStart = regexp.MustCompile(`^\s*(select|extend-select|ignore|extend-ignore)\s*=\s*\[`)
-	ruffCode       = regexp.MustCompile(`"([A-Z]+[0-9]*)"`)
-)
+// ruffLint is the part of a ruff.toml (or of pyproject.toml's tool.ruff)
+// that decides which rules run: the [lint] table, or the same keys at the top
+// level, where older configs put them.
+type ruffLint struct {
+	Select          *[]string `toml:"select"`
+	ExtendSelect    []string  `toml:"extend-select"`
+	Ignore          []string  `toml:"ignore"`
+	ExtendIgnore    []string  `toml:"extend-ignore"`
+	Preview         bool      `toml:"preview"`
+	ExplicitPreview bool      `toml:"explicit-preview-rules"`
+}
 
-// parseRuff reads the select, extend-select, ignore and extend-ignore arrays
-// line by line; only the text before a # counts, so a commented-out code is
-// not read. Per-file ignores are left out: they do not switch a rule off.
+type ruffConfig struct {
+	ruffLint
+	Lint ruffLint `toml:"lint"`
+	Tool struct {
+		Ruff struct {
+			ruffLint
+			Lint ruffLint `toml:"lint"`
+		} `toml:"ruff"`
+	} `toml:"tool"`
+}
+
+// parseRuff reads the selectors and the preview switches. Per-file ignores
+// are left out: they do not switch a rule off.
 func parseRuff(config []byte) (Enabled, error) {
-	e := Enabled{defaults: true} // ruff's defaults run until a select replaces them
-	var target *[]string
-	for _, line := range strings.Split(string(config), "\n") {
-		if target == nil {
-			target, line = e.openRuffArray(line)
-		}
-		if target == nil {
-			continue
-		}
-		code, _, _ := strings.Cut(line, "#")
-		for _, m := range ruffCode.FindAllStringSubmatch(code, -1) {
-			*target = append(*target, m[1])
-		}
-		if strings.Contains(code, "]") {
-			target = nil
-		}
+	var c ruffConfig
+	if _, err := toml.Decode(string(config), &c); err != nil {
+		return Enabled{}, fmt.Errorf("routing: ruff config: %w", err)
 	}
-	if target != nil {
-		return Enabled{}, errors.New("routing: ruff config: an unclosed select or ignore array")
+	e := Enabled{defaults: true} // ruff's defaults run until a select replaces them
+	for _, l := range []ruffLint{c.ruffLint, c.Lint, c.Tool.Ruff.ruffLint, c.Tool.Ruff.Lint} {
+		if l.Select != nil {
+			e.defaults = false
+			e.selects = append(e.selects, *l.Select...)
+		}
+		e.selects = append(e.selects, l.ExtendSelect...)
+		e.ignores = append(append(e.ignores, l.Ignore...), l.ExtendIgnore...)
+		e.preview = e.preview || l.Preview
+		e.explicitPreview = e.explicitPreview || l.ExplicitPreview
 	}
 	return e, nil
 }
 
-// openRuffArray returns the list a line opens a selector array for, with the
-// rest of the line after the bracket, or nil when the line opens none.
-func (e *Enabled) openRuffArray(line string) (*[]string, string) {
-	m := ruffArrayStart.FindStringSubmatchIndex(line)
-	if m == nil {
-		return nil, line
-	}
-	key := line[m[2]:m[3]]
-	if key == "select" {
-		e.defaults = false
-	}
-	if strings.HasSuffix(key, "ignore") {
-		return &e.ignores, line[m[1]:]
-	}
-	return &e.selects, line[m[1]:]
-}
-
 var (
-	// eslintRule is the start of one entry of a rules object: 'id': value.
-	eslintRule = regexp.MustCompile(`^\s*'([^']+)':\s*(.*)$`)
+	// eslintRule is the start of one entry of a rules object: 'id': value,
+	// the id in either quote style.
+	eslintRule = regexp.MustCompile(`^\s*(?:'([^']+)'|"([^"]+)"):\s*(.*)$`)
 	// eslintFiles is a config object's files key.
 	eslintFiles = regexp.MustCompile(`^\s*files:\s*(.*?),?\s*$`)
 )
@@ -386,19 +409,23 @@ func offLater(later []eslintSetting, s eslintSetting) bool {
 
 // eslintWalker walks the config by brace depth: depth 2 is inside a config
 // object, where files sits, and an entry is a rule when it starts at depth 3,
-// inside a rules object. A rule's value may span lines.
+// inside a rules object. A rule's value may span lines. The entries of an
+// object take its files scope when the object closes, so files may come
+// after rules.
 type eslintWalker struct {
-	out   []eslintSetting
-	depth int
-	scope string
-	cur   *eslintSetting
-	value strings.Builder
+	out     []eslintSetting
+	pending []eslintSetting
+	depth   int
+	scope   string
+	comment bool // inside a /* */ comment
+	cur     *eslintSetting
+	value   strings.Builder
 }
 
 func eslintSettings(config []byte) []eslintSetting {
 	var w eslintWalker
 	for _, line := range strings.Split(string(config), "\n") {
-		w.feed(stripLineComment(line))
+		w.feed(w.stripComments(line))
 	}
 	return w.out
 }
@@ -406,22 +433,35 @@ func eslintSettings(config []byte) []eslintSetting {
 func (w *eslintWalker) feed(code string) {
 	before := w.depth
 	w.depth += strings.Count(code, "{") + strings.Count(code, "[") - strings.Count(code, "}") - strings.Count(code, "]")
-	switch {
-	case before == 1 && strings.TrimSpace(code) == "{":
-		w.scope = ""
-	case before == 2 && eslintFiles.MatchString(code):
+	if before == 2 && eslintFiles.MatchString(code) {
 		w.scope = eslintFiles.FindStringSubmatch(code)[1]
 	}
-	if w.cur != nil {
+	switch {
+	case w.cur != nil:
 		w.value.WriteString(" " + code)
-	} else if !w.start(code, before) {
+	case w.start(code, before):
+	default:
+		w.closeObject(before)
 		return
 	}
 	if w.depth <= 3 {
 		w.cur.off = isOff(w.value.String())
-		w.out = append(w.out, *w.cur)
+		w.pending = append(w.pending, *w.cur)
 		w.cur = nil
 	}
+}
+
+// closeObject gives the entries of a config object that just closed its
+// files scope.
+func (w *eslintWalker) closeObject(before int) {
+	if before < 2 || w.depth > 1 {
+		return
+	}
+	for _, p := range w.pending {
+		p.scope = w.scope
+		w.out = append(w.out, p)
+	}
+	w.pending, w.scope = nil, ""
 }
 
 // start begins a rule entry when the line opens one inside a rules object.
@@ -430,26 +470,72 @@ func (w *eslintWalker) start(code string, before int) bool {
 	if m == nil || before != 3 {
 		return false
 	}
-	w.cur = &eslintSetting{rule: m[1], scope: w.scope}
+	w.cur = &eslintSetting{rule: m[1] + m[2]}
 	w.value.Reset()
-	w.value.WriteString(m[2])
+	w.value.WriteString(m[3])
 	return true
+}
+
+// stripComments drops /* */ comments, which may span lines, and a //
+// comment, neither inside a quoted string.
+func (w *eslintWalker) stripComments(line string) string {
+	var b strings.Builder
+	for line != "" {
+		if w.comment {
+			end := strings.Index(line, "*/")
+			if end < 0 {
+				return b.String()
+			}
+			w.comment, line = false, line[end+2:]
+			continue
+		}
+		code, rest, opened := cutBlockComment(line)
+		b.WriteString(stripLineComment(code))
+		if !opened {
+			break
+		}
+		w.comment, line = true, rest
+	}
+	return b.String()
+}
+
+// cutBlockComment splits a line at the first /* outside a quoted string; a
+// // that comes first makes the rest of the line a comment instead.
+func cutBlockComment(line string) (string, string, bool) {
+	i := indexOutsideQuotes(line, func(rest string) bool {
+		return strings.HasPrefix(rest, "//") || strings.HasPrefix(rest, "/*")
+	})
+	if i < 0 || strings.HasPrefix(line[i:], "//") {
+		return line, "", false
+	}
+	return line[:i], line[i+2:], true
 }
 
 // stripLineComment drops a // comment that is not inside a quoted string.
 func stripLineComment(line string) string {
+	if i := indexOutsideQuotes(line, func(rest string) bool { return strings.HasPrefix(rest, "//") }); i >= 0 {
+		return line[:i]
+	}
+	return line
+}
+
+// indexOutsideQuotes returns the first byte offset outside a quoted string at
+// which match accepts the rest of the line, or -1.
+func indexOutsideQuotes(line string, match func(rest string) bool) int {
 	inQuote := rune(0)
 	for i, r := range line {
 		switch {
-		case inQuote != 0 && r == inQuote:
-			inQuote = 0
-		case inQuote == 0 && (r == '\'' || r == '"'):
+		case inQuote != 0:
+			if r == inQuote {
+				inQuote = 0
+			}
+		case r == '\'' || r == '"':
 			inQuote = r
-		case inQuote == 0 && r == '/' && strings.HasPrefix(line[i:], "//"):
-			return line[:i]
+		case match(line[i:]):
+			return i
 		}
 	}
-	return line
+	return -1
 }
 
 func isOff(value string) bool {
@@ -475,6 +561,8 @@ type Policy struct {
 	// one enabled match is not enough, and the config cannot say which
 	// members exist.
 	Wildcards map[string][]string
+	// PreviewRules are ruff codes that run only in preview mode.
+	PreviewRules []string
 }
 
 // Problem is a rule the docs rely on that the config does not switch on, or
@@ -500,7 +588,7 @@ const profileSource = "profile.yaml lint_routing"
 // disable the rule by name; a wildcard counts only when every member the
 // profile lists for it is enabled.
 func Check(pol Policy, configPath string, config []byte, sources []Source) ([]Problem, error) {
-	enabled, err := Parse(pol.Linter, config, pol.DefaultSet)
+	enabled, err := Parse(pol.Linter, config, Options{DefaultSet: pol.DefaultSet, PreviewRules: pol.PreviewRules})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", configPath, err)
 	}
@@ -547,8 +635,8 @@ func missing(pol Policy, enabled Enabled, rule, configPath string) string {
 		}
 		return fmt.Sprintf("`%s` is relied on here but %s does not enable it; enable it there, or list it in the profile's lint_routing with the reason", rule, configPath)
 	}
-	members, ok := pol.Wildcards[rule]
-	if !ok {
+	members := pol.Wildcards[rule]
+	if len(members) == 0 {
 		return fmt.Sprintf("`%s` is a wildcard: list the members %s must enable under the profile's lint_routing.wildcards", rule, configPath)
 	}
 	var off []string
@@ -582,9 +670,11 @@ func staleExceptions(pol Policy, enabled Enabled, named map[string]bool, configP
 			stale("left_to_repository", r, "which no routing table, rule page or handbook aside names")
 		}
 	}
-	for _, r := range pol.NotRules {
-		if !named[r] {
-			stale("not_rules", r, "which no routing table, rule page or handbook aside names")
+	for list, rules := range map[string][]string{"not_rules": pol.NotRules, "preview_rules": pol.PreviewRules} {
+		for _, r := range rules {
+			if !named[r] {
+				stale(list, r, "which no routing table, rule page or handbook aside names")
+			}
 		}
 	}
 	wildcards := make([]string, 0, len(pol.Wildcards))

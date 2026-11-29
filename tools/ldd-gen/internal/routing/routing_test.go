@@ -46,7 +46,13 @@ ignore = [
 
 const ruffReselect = `[lint]
 extend-select = ["B9", "B904"]
-ignore = ["B9"]
+ignore = ['B9']
+`
+
+const ruffPreview = `[lint]
+preview = true
+explicit-preview-rules = true
+extend-select = ["PLR1702", "PLR"]
 `
 
 const eslintConfig = `export default [
@@ -67,6 +73,12 @@ const eslintConfig = `export default [
       '@typescript-eslint/no-unsafe-return': 'error',
       'react/no-multi-comp': 'off',
       'sonarjs/max-lines': ['error', { maximum: 450 }],
+      "react-hooks/exhaustive-deps": "error",
+      'sonarjs/no-identical-functions': 'error',
+      /* commented out, across lines:
+      '@typescript-eslint/no-explicit-any': 'error',
+      */
+      'sonarjs/no-small-switch': 'error', /* a trailing comment */
     },
   },
   {
@@ -80,7 +92,15 @@ const eslintConfig = `export default [
     // Every file: switches the rule off after all.
     rules: {
       'sonarjs/max-lines': 'off',
+      "react-hooks/exhaustive-deps": "off",
     },
+  },
+  {
+    rules: {
+      'sonarjs/no-identical-functions': 'off',
+    },
+    // files after rules still scopes the object
+    files: ['**/*.spec.ts'],
   },
 ]
 `
@@ -183,19 +203,45 @@ func TestParse_Enabled(t *testing.T) {
 			off: []string{"B905"},
 		},
 		{
+			name: "ruff: a single-quoted ignore", linter: routing.Ruff, config: "[lint]\nextend-select = [\"B904\", \"C901\"]\nignore = ['B904']\n",
+			on:  []string{"C901"},
+			off: []string{"B904"},
+		},
+		{
+			name: "ruff: a preview rule needs preview", linter: routing.Ruff, config: strings.Replace(ruffPreview, "preview = true\n", "", 1),
+			on:  []string{"PLR0913"},
+			off: []string{"PLR1702"},
+		},
+		{
+			name: "ruff: preview with the code named", linter: routing.Ruff, config: ruffPreview,
+			on: []string{"PLR1702", "PLR0913"},
+		},
+		{
+			name: "ruff: explicit preview needs the exact code", linter: routing.Ruff, config: strings.Replace(ruffPreview, `"PLR1702", `, "", 1),
+			on:  []string{"PLR0913"},
+			off: []string{"PLR1702"},
+		},
+		{
+			name: "ruff: the top level and pyproject's tool.ruff count", linter: routing.Ruff,
+			config: "extend-select = [\"C901\"]\n[tool.ruff.lint]\nextend-select = [\"B904\"]\n",
+			on:     []string{"C901", "B904"},
+		},
+		{
 			name: "ruff: no select keeps the default set", linter: routing.Ruff, config: "[lint]\nextend-select = [\"C901\"]\n",
 			on: []string{"C901", "E722"},
 		},
 		{
 			name: "eslint", linter: routing.ESLint, config: eslintConfig,
-			on:  []string{"sonarjs/cognitive-complexity", "max-params", "no-magic-numbers", "@typescript-eslint/no-unsafe-call"},
-			off: []string{"react/no-multi-comp", "no-param-reassign", "sonarjs/max-lines", "no-console", "@typescript-eslint/no-unsafe-*", "@typescript-eslint/no-explicit-any"},
+			on: []string{"sonarjs/cognitive-complexity", "max-params", "no-magic-numbers", "@typescript-eslint/no-unsafe-call",
+				"sonarjs/no-identical-functions", "sonarjs/no-small-switch"},
+			off: []string{"react/no-multi-comp", "no-param-reassign", "sonarjs/max-lines", "no-console", "@typescript-eslint/no-unsafe-*",
+				"@typescript-eslint/no-explicit-any", "react-hooks/exhaustive-deps"},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			enabled, err := routing.Parse(tc.linter, []byte(tc.config), defaults(tc.linter))
+			enabled, err := routing.Parse(tc.linter, []byte(tc.config), routing.Options{DefaultSet: defaults(tc.linter), PreviewRules: []string{"PLR1702"}})
 			require.NoError(t, err)
 			for _, r := range tc.on {
 				assert.True(t, enabled.Has(r), r)
@@ -230,14 +276,14 @@ func TestParse_Errors(t *testing.T) {
 		{name: "unknown linter", linter: "pylint", config: "x", want: "unknown linter"},
 		{name: "golangci not yaml", linter: routing.GolangciLint, config: "linters: [", want: "golangci-lint config"},
 		{name: "golangci enables nothing", linter: routing.GolangciLint, config: "version: \"2\"\n", want: "enables no rule"},
-		{name: "ruff unclosed array", linter: routing.Ruff, config: "extend-select = [\n  \"C901\",\n", want: "unclosed"},
-		{name: "ruff unclosed ignore", linter: routing.Ruff, config: "select = [\"C901\"]\nignore = [\n", want: "unclosed"},
+		{name: "ruff unclosed array", linter: routing.Ruff, config: "extend-select = [\n  \"C901\",\n", want: "ruff config"},
+		{name: "ruff unclosed ignore", linter: routing.Ruff, config: "select = [\"C901\"]\nignore = [\n", want: "ruff config"},
 		{name: "eslint wrong file", linter: routing.ESLint, config: "# a ruff file\n", want: "enables no rule"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := routing.Parse(tc.linter, []byte(tc.config), nil)
+			_, err := routing.Parse(tc.linter, []byte(tc.config), routing.Options{})
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
@@ -325,6 +371,7 @@ func TestCheck_Wildcards(t *testing.T) {
 			"@typescript-eslint/no-unsafe-*": {"@typescript-eslint/no-unsafe-call", "@typescript-eslint/no-unsafe-return"},
 		}},
 		{name: "no members listed", want: "is a wildcard: list the members"},
+		{name: "an empty member list", wildcards: map[string][]string{"@typescript-eslint/no-unsafe-*": {}}, want: "is a wildcard: list the members"},
 		{name: "a member off", wildcards: map[string][]string{
 			"@typescript-eslint/no-unsafe-*": {"@typescript-eslint/no-unsafe-call", "@typescript-eslint/no-unsafe-argument"},
 		}, want: "does not enable @typescript-eslint/no-unsafe-argument"},

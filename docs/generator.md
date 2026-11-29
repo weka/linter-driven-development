@@ -74,13 +74,17 @@ or a slash) must be enabled by the rendered config the block names, read the way
 linter reads it: a golangci-lint linter in `enable` or the running default set and not
 in `disable`, and a revive rule or govet analyzer only while its parent runs; a ruff
 code whose most specific `select` or `extend-select` selector beats its most specific
-`ignore` or `extend-ignore` one (a tie goes to the ignore); an ESLint rule whose last
+`ignore` or `extend-ignore` one (a tie goes to the ignore), the config read as TOML,
+and a preview-only code only under `preview = true` and, with
+`explicit-preview-rules`, a selector naming that exact code; an ESLint rule whose last
 severity, in its own `files` scope or in a config object for every file, is not off,
-so an override for test files does not count against it. Mechanical and
+so an override for test files does not count against it (the walker reads both quote
+styles, skips `//` and `/* */` comments, and takes an object's `files` wherever in the
+object it sits). Mechanical and
 escalation rows are not read: the configs leave style, naming and formatting to the
 repository.
 
-The block names the config path inside the plugin and the linter, and four lists
+The block names the config path inside the plugin and the linter, and five lists
 the profile documents entry by entry in its comments:
 
 - `default_set` — rules the linter runs with no line in the config: golangci-lint's
@@ -97,10 +101,12 @@ the profile documents entry by entry in its comments:
 - `wildcards` — for each wildcard rule name the docs use, such as
   `@typescript-eslint/no-unsafe-*`, the members the config must enable. One enabled
   match is not enough, and the config cannot say which members exist, so a wildcard
-  with no entry fails.
+  with no entry, or an empty one, fails.
+- `preview_rules` — ruff codes the docs name that run only in preview mode, such as
+  `PLR1702`; ruff only.
 
 An entry of `left_to_repository` the config enables, or an entry of any of the last
-three lists that no source names any more, fails too, so the lists cannot go stale. The generic binding has no block: its tables route by finding family and name
+four lists that no source names any more, fails too, so the lists cannot go stale. The generic binding has no block: its tables route by finding family and name
 no linter rule. The check lives in `routing.Check`; `routing.Parse` reads the enabled
 rules from a golangci-lint, ruff or ESLint config.
 
