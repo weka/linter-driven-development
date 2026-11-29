@@ -236,6 +236,9 @@ differently from the other bindings:
   so the generic plugin carries all three for the languages it reviews. Each enables
   the linter rules the bindings' routing tables route to a design rule, at the
   limits the rules name, and takes the file-length limit from `{{.FileMaxLines}}`.
+  The profile's `lint_routing` block names a binding's config, and `task check`
+  fails on a rule its routing tables, R10 page or house-rule asides rely on that the
+  config leaves off (`docs/generator.md`, "The routing check").
   Each names its linter on purpose and carries a `residue-exempt:` marker. The gap
   linter's threshold line names the file and rule that would hold a limit, and the
   `ldd-lint` matrix checks that the file sets that rule at the scalar's value; when

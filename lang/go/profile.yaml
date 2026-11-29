@@ -42,3 +42,15 @@ digest: coding-rules/go.digest.md
 ignore:
   - evals/*
   - .DS_Store
+lint_routing:
+  config: setup/golangci.yaml
+  linter: golangci-lint
+  # golangci-lint's standard set, on because the config says default: standard.
+  default_set: [errcheck, govet, ineffassign, staticcheck, unused]
+  # Named by a routing table, left off by the config on purpose.
+  left_to_repository:
+    - cyclop        # the tables' "gocyclo / cyclop": the config enables gocyclo, one of the two
+  # Code spans of a linter name's shape that are not linter rules.
+  not_rules:
+    - package-size  # a subcommand of scripts/ldd-lint.sh, the plugin's gap linter
+    - exclusions    # the .golangci.yaml key a reviewed suppression lives under (house rule H1)

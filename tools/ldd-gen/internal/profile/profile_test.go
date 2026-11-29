@@ -104,6 +104,17 @@ func TestParse_IncludeFallback(t *testing.T) {
 	assert.Equal(t, profile.IncludeFallback{From: "go", Under: "examples/"}, p.IncludeFallback)
 }
 
+func TestParse_LintRouting(t *testing.T) {
+	t.Parallel()
+	p, err := profile.Parse([]byte(full + "lint_routing:\n  config: setup/ruff.toml\n  linter: ruff\n  left_to_repository: [B]\n  not_rules: [X]\n"))
+	require.NoError(t, err)
+	assert.True(t, p.LintRouting.Set())
+	assert.Equal(t, profile.LintRouting{Config: "setup/ruff.toml", Linter: "ruff", LeftToRepository: []string{"B"}, NotRules: []string{"X"}}, p.LintRouting)
+	none, err := profile.Parse([]byte(full))
+	require.NoError(t, err)
+	assert.False(t, none.LintRouting.Set())
+}
+
 func TestParse_Errors(t *testing.T) {
 	t.Parallel()
 	withPlugin := func(name string) string {
@@ -145,6 +156,11 @@ func TestParse_Errors(t *testing.T) {
 		{name: "file_max_lines zero", input: withScalar(`file_max_lines: "450"`, `file_max_lines: "0"`), want: "file_max_lines"},
 		{name: "package_max_files negative", input: withScalar(`package_max_files: "13"`, `package_max_files: "-1"`), want: "package_max_files"},
 		{name: "package warning at the limit", input: withScalar(`package_warn_files: "8"`, `package_warn_files: "13"`), want: "package_warn_files 13 must be below package_max_files 13"},
+		{name: "lint_routing unknown linter", input: full + "lint_routing: {config: setup/x.yaml, linter: pylint}\n", want: "lint_routing.linter"},
+		{name: "lint_routing without config", input: full + "lint_routing: {linter: ruff}\n", want: "lint_routing.config"},
+		{name: "lint_routing config escapes", input: full + "lint_routing: {config: ../ruff.toml, linter: ruff}\n", want: "lint_routing.config"},
+		{name: "lint_routing config absolute", input: full + "lint_routing: {config: /ruff.toml, linter: ruff}\n", want: "lint_routing.config"},
+		{name: "lint_routing lists without a config", input: full + "lint_routing: {default_set: [errcheck]}\n", want: "names no config"},
 		{name: "include_fallback.under absolute", input: full + "include_fallback: {from: go, under: /examples/}\n", want: "include_fallback.under"},
 	}
 	for _, tc := range cases {

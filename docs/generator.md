@@ -1,6 +1,6 @@
 ---
 type: guide
-description: how the plugin directories are generated from core/ and one binding under lang/, and the checks that keep them honest
+description: how the plugin directories are generated from core/ and one binding under lang/, and the checks that keep them honest, including the one that every linter rule a routing table relies on is enabled in the binding's setup config
 ---
 # Plugin Generator
 
@@ -40,7 +40,8 @@ second language is decided in [language-residue.md](language-residue.md).
 `task check` renders every binding to memory and compares it with the plugin
 directory on disk, and the handbook and the digest with the files at their paths; any missing, extra or
 changed file, or a changed executable bit, fails, and changed files print a unified
-diff. CI runs it on every pull request,
+diff. The same run fails a binding whose routing text names a linter rule that its
+recommended setup config does not enable (the routing check below). CI runs it on every pull request,
 together with `task lint-core` (no hard residue in `core/`, the Residue section of
 its README is current, and every falsifying question in `core/includes/rules/` and
 `lang/*/rules/` carries exactly one well-formed detect line — the machine-readable
@@ -56,6 +57,42 @@ Paths listed under `ignore` in the profile, such as eval cases copied under the
 plugin's `evals/` directory at run time, are left alone by both `check` and
 `generate`; a file the generator produces inside such a directory is still checked.
 
+## The routing check
+
+A routing table row that sends a linter rule's findings to a design rule, the R10
+page that leaves the mechanical neighbors to the linter ("do not re-hunt them
+here"), and a house rule's language aside in the handbook all tell the agent that
+the linter reports that rule. When the recommended config under `setup/` leaves the
+rule off, nothing reports it and nothing hunts it. `task check` therefore reads, for
+every binding whose profile has a `lint_routing` block, the resolved text of
+`agents/lint-fixer/routing-table.md` and `skills/refactoring/routing-table.md` (only
+the rows whose route names a `rules/R…` file), `rules/R10/linter-neighbors.md` and
+every `handbook/H*/spelling.md`, each from the binding or else its core default. Every
+inline code span with the shape of the linter's rule names (a golangci-lint linter,
+revive rule or govet analyzer; a ruff code or prefix; an ESLint rule id with a dash
+or a slash) must be enabled by the rendered config the block names. Mechanical and
+escalation rows are not read: the configs leave style, naming and formatting to the
+repository.
+
+The block names the config path inside the plugin and the linter, and three lists
+the profile documents entry by entry in its comments:
+
+- `default_set` — rules the linter runs with no line in the config: golangci-lint's
+  standard set, on because the config says `default: standard`. The Python binding
+  lists none, because ruff's default set changes between releases and a repository's
+  own `select =` replaces it, so the config names every code.
+- `left_to_repository` — rules the docs name that the config leaves off on purpose,
+  such as `cyclop` beside the enabled `gocyclo`, or ESLint's `no-restricted-syntax`,
+  whose settings name a module path only the repository knows.
+- `not_rules` — spans of a rule's shape that name something else: a config key, a
+  suppression directive, a subcommand of the gap linter.
+
+An entry of `left_to_repository` the config enables, or an entry of either of the
+last two lists that no source names any more, fails too, so the lists cannot go
+stale. The generic binding has no block: its tables route by finding family and name
+no linter rule. The check lives in `routing.Check`; `routing.Parse` reads the enabled
+rules from a golangci-lint, ruff or ESLint config.
+
 ## The generator
 
 `ldd-gen` is a small Go module under `tools/ldd-gen` with its own `go.mod`, so the
@@ -63,4 +100,5 @@ repository root stays free of any Go module or workspace file, and Go modules
 checked out below the root (the evals clone, the eval fixture) build normally. The tasks run the tool from its own
 directory and pass the repository root with `-root`. Inside, `Profile` parses and validates the binding's scalars, `Binding` resolves
 includes, overrides and passthrough files, `Render` produces the plugin tree in
-memory, and `Compare` and `Write` sync that tree with the directory on disk.
+memory, `Compare` and `Write` sync that tree with the directory on disk, and
+`routing.Check` holds the routing check.

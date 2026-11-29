@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/weka/linter-driven-development/tools/ldd-gen/internal/routing"
 )
 
 // Vars holds every scalar a core template may reference as {{.Name}}. Each
@@ -69,6 +71,47 @@ type Profile struct {
 	// that handbook, rendered from the same rules without the examples. Empty
 	// means no digest; a digest needs a handbook to point at.
 	Digest string `yaml:"digest"`
+	// LintRouting names the recommended setup config the binding's routing
+	// tables rely on; the check fails on a rule they name that it leaves off.
+	// Empty means the binding names no linter rule (the generic binding
+	// routes by finding family).
+	LintRouting LintRouting `yaml:"lint_routing"`
+}
+
+// LintRouting is the profile's lint_routing block. Config is the path of the
+// recommended config inside the rendered plugin, Linter the tool it is for
+// (golangci-lint, ruff or eslint). DefaultSet lists the rules that linter runs
+// without a line in the config; LeftToRepository the rules the docs name that
+// the config leaves off on purpose; NotRules the code spans that have the
+// shape of a rule name but name something else (a config key, a suppression
+// directive, a script's subcommand). The profile's comments give the reason
+// for each entry.
+type LintRouting struct {
+	Config           string   `yaml:"config"`
+	Linter           string   `yaml:"linter"`
+	DefaultSet       []string `yaml:"default_set"`
+	LeftToRepository []string `yaml:"left_to_repository"`
+	NotRules         []string `yaml:"not_rules"`
+}
+
+// Set reports whether the profile declares a lint_routing block.
+func (l LintRouting) Set() bool { return l.Config != "" || l.Linter != "" }
+
+func (l LintRouting) validate() error {
+	if !l.Set() {
+		if len(l.DefaultSet) > 0 || len(l.LeftToRepository) > 0 || len(l.NotRules) > 0 {
+			return errors.New("profile: lint_routing lists rules but names no config and linter")
+		}
+		return nil
+	}
+	clean := path.Clean(l.Config)
+	if l.Config == "" || clean != l.Config || path.IsAbs(l.Config) || strings.HasPrefix(l.Config, ".") {
+		return fmt.Errorf("profile: lint_routing.config %q must be a clean relative path inside the plugin", l.Config)
+	}
+	if !routing.Linter(l.Linter).Valid() {
+		return fmt.Errorf("profile: lint_routing.linter %q must be golangci-lint, ruff or eslint", l.Linter)
+	}
+	return nil
 }
 
 // HasHandbook reports whether the binding renders a coding-rules handbook.
@@ -170,6 +213,9 @@ func (p Profile) validate() error {
 		return err
 	}
 	if err := validateDocuments(p); err != nil {
+		return err
+	}
+	if err := p.LintRouting.validate(); err != nil {
 		return err
 	}
 	for _, pattern := range p.Ignore {

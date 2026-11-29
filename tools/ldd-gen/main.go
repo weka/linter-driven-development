@@ -5,7 +5,9 @@
 // Usage:
 //
 //	ldd-gen -lang go              render lang/go into its plugin directory
-//	ldd-gen -check                render every binding; exit 1 on any difference
+//	ldd-gen -check                render every binding; exit 1 on any difference,
+//	                              or on a linter rule a routing table relies on
+//	                              that the binding's setup config leaves off
 //	ldd-gen lint-core [-write]    report language residue left in core/ and lint
 //	                              the rules' detect lines; exit 1 on hard hits
 //	                              or a malformed detect line; -write refreshes
@@ -33,7 +35,7 @@ func main() {
 }
 
 var (
-	errDifferences = errors.New("a plugin directory differs from its rendering; edit core/ or lang/<lang>/, never the plugin directory, then run `task generate` and commit both")
+	errDifferences = errors.New("a plugin directory differs from its rendering, or a routing table relies on a linter rule its setup config leaves off; edit core/ or lang/<lang>/, never the plugin directory, then run `task generate` and commit both")
 	errHardResidue = errors.New("lint-core failed: hard residue in core/ needs a profile scalar or an include; a detect-line problem is fixed in the question file it names")
 	errBothModes   = errors.New("-check renders every binding; do not combine it with -lang")
 	errNoMode      = errors.New("pass -lang <name>, -check, or lint-core")
@@ -84,7 +86,7 @@ func checkAll(root string, out io.Writer) error {
 	if n > 0 {
 		return errDifferences
 	}
-	fmt.Fprintln(out, "ldd-gen: every plugin directory matches its rendering")
+	fmt.Fprintln(out, "ldd-gen: every plugin directory matches its rendering, and every routed linter rule is enabled")
 	return nil
 }
 

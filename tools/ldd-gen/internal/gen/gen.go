@@ -314,7 +314,11 @@ func (r Repo) checkOne(w io.Writer, lang string) (int, error) {
 		check.Report(w, diffs, tree, dir)
 	}
 	n, err := r.checkDocuments(w, lang, out.docs)
-	return len(diffs) + n, err
+	if err != nil {
+		return len(diffs) + n, err
+	}
+	m, err := r.checkRouting(w, lang, tree)
+	return len(diffs) + n + m, err
 }
 
 // LintCore scans core/ for language residue and writes the report to w, then

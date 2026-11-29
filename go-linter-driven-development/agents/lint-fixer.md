@@ -91,6 +91,7 @@ this table:
 | `ireturn` / interface lint on single-impl interfaces | rules/R6-test-only-interfaces.md |
 | `go test -race` failures; `govet` `copylocks` | rules/R10-concurrency-safety.md (via @refactoring) |
 | `goconst` (enum-shaped strings) | rules/R1-primitive-obsession.md ("Name enum strings" move) |
+| `errcheck`, `wrapcheck` | Mechanical — fix directly (handle the error; `fmt.Errorf("context: %w", err)`) |
 
 **Hard limits:**
 - Never add `nolint` directives — not even for issues you escalate.
