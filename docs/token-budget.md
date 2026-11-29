@@ -735,8 +735,10 @@ slice each, 93 parent calls at 188k, and two graders fail that pass in every sam
 run (`gone-goto`, `stop-check`), beside two that both arm A runs also fail
 (`gone-five-results`, `gone-region-byte-slice`) and one that every same-text run fails
 (`gone-force-saves`). Case B
-passes at 4.9M (the pool: 2.3M to 2.4M); case E bills 10.3M (the pool: 2.4M to 4.3M),
-its constructor and nil graders hold, its `Stop check` block is missing. Both gates
+passes at 4.9M (the pool: 2.3M to 2.4M); case E bills 10.3M (the pool: 2.4M to 4.3M):
+the two graders the gate names hold (`default-constructor-exists`,
+`nil-unrepresentable`), `find-returns-comma-ok-or-error` and the art judge fail, and
+its `Stop check` block is missing. Both gates
 fail: the quickfix worst run is the timeout and case F's is 19.2M, and the centerpiece
 is outside the same-text set. What the traces say the design still lacks: a slice for
 the characterization tests the parent writes before the first wave; a per-wave grain
