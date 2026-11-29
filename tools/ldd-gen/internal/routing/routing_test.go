@@ -1,6 +1,7 @@
 package routing_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,6 +16,7 @@ linters:
   enable:
     - gocyclo   # R3
     - wrapcheck # mechanical
+    - revive
   settings:
     govet:
       enable:
@@ -23,6 +25,8 @@ linters:
       rules:
         - name: file-length-limit
           arguments: [{max: 450}]
+        - name: early-return
+          disabled: true
 `
 
 const ruffConfig = `[lint]
@@ -30,23 +34,52 @@ extend-select = [
   "C901",     # R3 storifying
   "B",        # the whole bugbear family
   # "S110",   # commented out: not enabled
+  "PLR",
 ]
-select = ["PLR0913"]
+extend-ignore = ["PLR2004", "B9"]
+ignore = [
+  "B904",     # selected through "B", then switched off: a routed code ignored
+]
+[lint.per-file-ignores]
+"**/test_*.py" = ["C901"]
+`
+
+const ruffReselect = `[lint]
+extend-select = ["B9", "B904"]
+ignore = ["B9"]
 `
 
 const eslintConfig = `export default [
   {
+    files: ['**/*.{ts,tsx}'],
     rules: {
-      // R3
+      // R3: 'no-console': 'error' in a comment is not read
       'sonarjs/cognitive-complexity': ['error', 15],
       'max-params': ['error', 4],
+      'no-magic-numbers': ['error', {
+        ignore: [-1, 0, 1, 2],
+      }],
+      'no-param-reassign': [
+        'off',
+        { props: true },
+      ],
       '@typescript-eslint/no-unsafe-call': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
       'react/no-multi-comp': 'off',
+      'sonarjs/max-lines': ['error', { maximum: 450 }],
     },
   },
   {
+    // Tests only: does not switch the rules off for other files.
+    files: ['**/*.test.{ts,tsx}'],
     rules: {
       'max-params': 'off',
+    },
+  },
+  {
+    // Every file: switches the rule off after all.
+    rules: {
+      'sonarjs/max-lines': 'off',
     },
   },
 ]
@@ -119,24 +152,50 @@ func TestParse_Enabled(t *testing.T) {
 	}{
 		{
 			name: "golangci-lint", linter: routing.GolangciLint, config: golangciConfig,
-			on:  []string{"gocyclo", "wrapcheck", "copylocks", "file-length-limit"},
-			off: []string{"bodyclose", "errcheck", "standard"},
+			on:  []string{"gocyclo", "wrapcheck", "revive", "copylocks", "file-length-limit", "errcheck", "govet"},
+			off: []string{"bodyclose", "standard", "early-return"},
+		},
+		{
+			name: "golangci-lint without revive and govet", linter: routing.GolangciLint,
+			config: strings.Replace(strings.Replace(golangciConfig, "    - revive\n", "", 1), "  default: standard\n", "  default: none\n", 1),
+			on:     []string{"gocyclo"},
+			off:    []string{"file-length-limit", "copylocks", "errcheck", "govet"},
+		},
+		{
+			name: "golangci-lint disables a default", linter: routing.GolangciLint,
+			config: strings.Replace(golangciConfig, "  enable:\n", "  disable: [govet, errcheck]\n  enable:\n", 1),
+			on:     []string{"gocyclo"},
+			off:    []string{"errcheck", "govet", "copylocks"},
 		},
 		{
 			name: "ruff", linter: routing.Ruff, config: ruffConfig,
-			on:  []string{"C901", "B904", "B006", "PLR0913"},
-			off: []string{"S110", "SIM", "SIM115", "C90"},
+			on:  []string{"C901", "B006", "PLR0913", "E722"},
+			off: []string{"B904", "S110", "SIM", "SIM115", "C90", "PLR2004", "B905"},
+		},
+		{
+			name: "ruff: a select replaces the default set", linter: routing.Ruff, config: "[lint]\nselect = [\"C901\"]\n",
+			on:  []string{"C901"},
+			off: []string{"E722"},
+		},
+		{
+			name: "ruff: a tie goes to ignore", linter: routing.Ruff, config: ruffReselect,
+			on:  []string{"B904"},
+			off: []string{"B905"},
+		},
+		{
+			name: "ruff: no select keeps the default set", linter: routing.Ruff, config: "[lint]\nextend-select = [\"C901\"]\n",
+			on: []string{"C901", "E722"},
 		},
 		{
 			name: "eslint", linter: routing.ESLint, config: eslintConfig,
-			on:  []string{"sonarjs/cognitive-complexity", "max-params", "@typescript-eslint/no-unsafe-*", "@typescript-eslint/no-unsafe-call"},
-			off: []string{"react/no-multi-comp", "no-unsafe-*", "@typescript-eslint/no-explicit-any"},
+			on:  []string{"sonarjs/cognitive-complexity", "max-params", "no-magic-numbers", "@typescript-eslint/no-unsafe-call"},
+			off: []string{"react/no-multi-comp", "no-param-reassign", "sonarjs/max-lines", "no-console", "@typescript-eslint/no-unsafe-*", "@typescript-eslint/no-explicit-any"},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			enabled, err := routing.Parse(tc.linter, []byte(tc.config))
+			enabled, err := routing.Parse(tc.linter, []byte(tc.config), defaults(tc.linter))
 			require.NoError(t, err)
 			for _, r := range tc.on {
 				assert.True(t, enabled.Has(r), r)
@@ -146,6 +205,18 @@ func TestParse_Enabled(t *testing.T) {
 			}
 		})
 	}
+}
+
+// defaults returns the default set a binding's profile would list.
+func defaults(l routing.Linter) []string {
+	switch l {
+	case routing.GolangciLint:
+		return []string{"errcheck", "govet", "ineffassign", "staticcheck", "unused"}
+	case routing.Ruff:
+		return []string{"E722"}
+	case routing.ESLint:
+	}
+	return nil
 }
 
 func TestParse_Errors(t *testing.T) {
@@ -160,12 +231,13 @@ func TestParse_Errors(t *testing.T) {
 		{name: "golangci not yaml", linter: routing.GolangciLint, config: "linters: [", want: "golangci-lint config"},
 		{name: "golangci enables nothing", linter: routing.GolangciLint, config: "version: \"2\"\n", want: "enables no rule"},
 		{name: "ruff unclosed array", linter: routing.Ruff, config: "extend-select = [\n  \"C901\",\n", want: "unclosed"},
+		{name: "ruff unclosed ignore", linter: routing.Ruff, config: "select = [\"C901\"]\nignore = [\n", want: "unclosed"},
 		{name: "eslint wrong file", linter: routing.ESLint, config: "# a ruff file\n", want: "enables no rule"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := routing.Parse(tc.linter, []byte(tc.config))
+			_, err := routing.Parse(tc.linter, []byte(tc.config), nil)
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
@@ -226,4 +298,56 @@ func TestCheck_ConfigErrorNamesTheFile(t *testing.T) {
 	t.Parallel()
 	_, err := routing.Check(routing.Policy{Linter: routing.Ruff}, "setup/ruff.toml", []byte("# empty\n"), nil)
 	require.ErrorContains(t, err, "setup/ruff.toml")
+}
+
+func TestCheck_DefaultSetNeedsTheDefault(t *testing.T) {
+	t.Parallel()
+	src := routing.Source{Name: "rules/R10/linter-neighbors.md", Kind: routing.Prose, Text: "Ignored errors (`errcheck`)."}
+	pol := routing.Policy{Linter: routing.GolangciLint, DefaultSet: defaults(routing.GolangciLint)}
+	none := strings.Replace(golangciConfig, "default: standard", "default: none", 1)
+	problems, err := routing.Check(pol, "setup/golangci.yaml", []byte(none), []routing.Source{src})
+	require.NoError(t, err)
+	require.Len(t, problems, 2)
+	assert.Contains(t, problems[0].String(), "default_set is listed, but setup/golangci.yaml does not run the linter's default set")
+	assert.Contains(t, problems[1].String(), "`errcheck` is relied on here")
+}
+
+func TestCheck_Wildcards(t *testing.T) {
+	t.Parallel()
+	src := routing.Source{Name: "skills/refactoring/routing-table.md", Kind: routing.Table,
+		Text: "| `@typescript-eslint/no-unsafe-*` | `../../rules/R2-self-validating-types.md` |"}
+	cases := []struct {
+		name      string
+		wildcards map[string][]string
+		want      string
+	}{
+		{name: "every member on", wildcards: map[string][]string{
+			"@typescript-eslint/no-unsafe-*": {"@typescript-eslint/no-unsafe-call", "@typescript-eslint/no-unsafe-return"},
+		}},
+		{name: "no members listed", want: "is a wildcard: list the members"},
+		{name: "a member off", wildcards: map[string][]string{
+			"@typescript-eslint/no-unsafe-*": {"@typescript-eslint/no-unsafe-call", "@typescript-eslint/no-unsafe-argument"},
+		}, want: "does not enable @typescript-eslint/no-unsafe-argument"},
+		{name: "a member outside the wildcard", wildcards: map[string][]string{
+			"@typescript-eslint/no-unsafe-*": {"sonarjs/cognitive-complexity"},
+		}, want: "does not enable sonarjs/cognitive-complexity"},
+		{name: "a stale wildcard", wildcards: map[string][]string{
+			"@typescript-eslint/no-unsafe-*": {"@typescript-eslint/no-unsafe-call"},
+			"react/*":                        {"react/no-multi-comp"},
+		}, want: "wildcards lists `react/*`"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			pol := routing.Policy{Linter: routing.ESLint, Wildcards: tc.wildcards}
+			problems, err := routing.Check(pol, "setup/eslint.config.ldd.mjs", []byte(eslintConfig), []routing.Source{src})
+			require.NoError(t, err)
+			if tc.want == "" {
+				assert.Empty(t, problems)
+				return
+			}
+			require.Len(t, problems, 1)
+			assert.Contains(t, problems[0].String(), tc.want)
+		})
+	}
 }

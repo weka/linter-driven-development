@@ -53,6 +53,7 @@ func (r Repo) checkRouting(w io.Writer, lang string, tree render.Tree) (int, err
 		DefaultSet:       lr.DefaultSet,
 		LeftToRepository: lr.LeftToRepository,
 		NotRules:         lr.NotRules,
+		Wildcards:        lr.Wildcards,
 	}
 	problems, err := routing.Check(pol, lr.Config, config.Data, sources)
 	if err != nil {

@@ -70,26 +70,37 @@ the rows whose route names a `rules/R…` file), `rules/R10/linter-neighbors.md`
 every `handbook/H*/spelling.md`, each from the binding or else its core default. Every
 inline code span with the shape of the linter's rule names (a golangci-lint linter,
 revive rule or govet analyzer; a ruff code or prefix; an ESLint rule id with a dash
-or a slash) must be enabled by the rendered config the block names. Mechanical and
+or a slash) must be enabled by the rendered config the block names, read the way the
+linter reads it: a golangci-lint linter in `enable` or the running default set and not
+in `disable`, and a revive rule or govet analyzer only while its parent runs; a ruff
+code whose most specific `select` or `extend-select` selector beats its most specific
+`ignore` or `extend-ignore` one (a tie goes to the ignore); an ESLint rule whose last
+severity, in its own `files` scope or in a config object for every file, is not off,
+so an override for test files does not count against it. Mechanical and
 escalation rows are not read: the configs leave style, naming and formatting to the
 repository.
 
-The block names the config path inside the plugin and the linter, and three lists
+The block names the config path inside the plugin and the linter, and four lists
 the profile documents entry by entry in its comments:
 
 - `default_set` — rules the linter runs with no line in the config: golangci-lint's
-  standard set, on because the config says `default: standard`. The Python binding
-  lists none, because ruff's default set changes between releases and a repository's
-  own `select =` replaces it, so the config names every code.
+  standard set. It counts only while the config runs the default set (golangci-lint's
+  `linters.default` is `standard`, `all` or unset; ruff has no `select` key); a binding
+  that lists it under a config that does not fails. The Python binding lists none,
+  because ruff's default set changes between releases and a repository's own
+  `select =` replaces it, so the config names every code.
 - `left_to_repository` — rules the docs name that the config leaves off on purpose,
   such as `cyclop` beside the enabled `gocyclo`, or ESLint's `no-restricted-syntax`,
   whose settings name a module path only the repository knows.
 - `not_rules` — spans of a rule's shape that name something else: a config key, a
   suppression directive, a subcommand of the gap linter.
+- `wildcards` — for each wildcard rule name the docs use, such as
+  `@typescript-eslint/no-unsafe-*`, the members the config must enable. One enabled
+  match is not enough, and the config cannot say which members exist, so a wildcard
+  with no entry fails.
 
-An entry of `left_to_repository` the config enables, or an entry of either of the
-last two lists that no source names any more, fails too, so the lists cannot go
-stale. The generic binding has no block: its tables route by finding family and name
+An entry of `left_to_repository` the config enables, or an entry of any of the last
+three lists that no source names any more, fails too, so the lists cannot go stale. The generic binding has no block: its tables route by finding family and name
 no linter rule. The check lives in `routing.Check`; `routing.Parse` reads the enabled
 rules from a golangci-lint, ruff or ESLint config.
 

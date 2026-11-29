@@ -73,3 +73,12 @@ lint_routing:
     - package-size     # a subcommand of scripts/ldd-lint.sh, the plugin's gap linter
     - eslint-disable   # a suppression directive (house rule H1)
     - prettier-ignore  # a suppression directive (house rule H1)
+  # The family the tables name as @typescript-eslint/no-unsafe-*: every member
+  # R2's boundary row relies on must be on, not just one.
+  wildcards:
+    "@typescript-eslint/no-unsafe-*":
+      - "@typescript-eslint/no-unsafe-argument"
+      - "@typescript-eslint/no-unsafe-assignment"
+      - "@typescript-eslint/no-unsafe-call"
+      - "@typescript-eslint/no-unsafe-member-access"
+      - "@typescript-eslint/no-unsafe-return"

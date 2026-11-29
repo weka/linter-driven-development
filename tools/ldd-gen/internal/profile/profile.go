@@ -84,22 +84,30 @@ type Profile struct {
 // without a line in the config; LeftToRepository the rules the docs name that
 // the config leaves off on purpose; NotRules the code spans that have the
 // shape of a rule name but name something else (a config key, a suppression
-// directive, a script's subcommand). The profile's comments give the reason
-// for each entry.
+// directive, a script's subcommand); Wildcards the members each wildcard rule
+// name in the docs stands for. The profile's comments give the reason for each
+// entry.
 type LintRouting struct {
 	Config           string   `yaml:"config"`
 	Linter           string   `yaml:"linter"`
 	DefaultSet       []string `yaml:"default_set"`
 	LeftToRepository []string `yaml:"left_to_repository"`
 	NotRules         []string `yaml:"not_rules"`
+	// Wildcards maps each wildcard rule name the docs use to the members the
+	// config must enable.
+	Wildcards map[string][]string `yaml:"wildcards"`
 }
 
 // Set reports whether the profile declares a lint_routing block.
 func (l LintRouting) Set() bool { return l.Config != "" || l.Linter != "" }
 
+func (l LintRouting) listsRules() bool {
+	return len(l.DefaultSet)+len(l.LeftToRepository)+len(l.NotRules)+len(l.Wildcards) > 0
+}
+
 func (l LintRouting) validate() error {
 	if !l.Set() {
-		if len(l.DefaultSet) > 0 || len(l.LeftToRepository) > 0 || len(l.NotRules) > 0 {
+		if l.listsRules() {
 			return errors.New("profile: lint_routing lists rules but names no config and linter")
 		}
 		return nil

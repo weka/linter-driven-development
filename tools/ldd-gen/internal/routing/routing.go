@@ -135,153 +135,325 @@ func routesToRule(line string) bool {
 	return strings.Contains(route, "rules/R")
 }
 
-// Enabled is the set of rule selectors a config switches on.
+// Enabled is what a config switches on, read the way the linter reads it.
 type Enabled struct {
-	linter    Linter
-	selectors map[string]bool
+	linter Linter
+	// on holds the rules that are on: for golangci-lint the active linters
+	// and the analyzers and revive rules of an active parent, for ESLint the
+	// rule ids whose last severity in their scope is not off.
+	on map[string]bool
+	// off holds what the config switches off by name (golangci-lint's
+	// linters.disable), which no default can turn back on.
+	off map[string]bool
+	// selects and ignores are ruff's selectors; specificity decides.
+	selects, ignores []string
+	// defaults reports whether the linter's default set runs under this
+	// config: golangci-lint's linters.default is standard or all (or unset).
+	defaults bool
 }
 
-// Has reports whether a rule name the docs use is switched on. For ruff, a
-// selector enables every code it prefixes (B selects B904); a family the docs
-// name (SIM) needs a selector for the whole family. For ESLint, a name ending
-// in * counts when an enabled rule matches it.
+// Has reports whether a rule name the docs use is switched on. For ruff, the
+// most specific selector that matches the code decides, and an ignore wins a
+// tie with a select (B selects B904; ignore = ["B904"] switches it off again).
 func (e Enabled) Has(rule string) bool {
-	if e.selectors[rule] {
-		return true
+	if e.linter == Ruff {
+		return ruffSpecificity(rule, e.selects) > ruffSpecificity(rule, e.ignores)
 	}
-	for sel := range e.selectors {
-		switch e.linter {
-		case Ruff:
-			if sel == "ALL" || strings.HasPrefix(rule, sel) {
-				return true
-			}
-		case ESLint:
-			if ok, _ := path.Match(rule, sel); ok && strings.HasSuffix(rule, "*") {
-				return true
-			}
-		case GolangciLint:
+	return e.on[rule]
+}
+
+// Defaults reports whether the linter's own default set runs under this
+// config.
+func (e Enabled) Defaults() bool { return e.defaults }
+
+// Disabled reports whether the config switches a rule off by name.
+func (e Enabled) Disabled(rule string) bool { return e.off[rule] }
+
+// ruffSpecificity is the length of the longest selector that matches the
+// code, ALL counting as the least specific match; -1 when none matches.
+func ruffSpecificity(code string, selectors []string) int {
+	best := -1
+	for _, s := range selectors {
+		switch {
+		case s == "ALL" && best < 0:
+			best = 0
+		case s != "ALL" && strings.HasPrefix(code, s) && len(s) > best:
+			best = len(s)
 		}
 	}
-	return false
+	return best
 }
 
-// Parse reads the rules a rendered config switches on.
-func Parse(l Linter, config []byte) (Enabled, error) {
+// Parse reads what a rendered config switches on. defaultSet names the rules
+// the linter runs without a line in the config, so an analyzer of a default
+// linter (govet's copylocks) counts when that linter runs by default.
+func Parse(l Linter, config []byte, defaultSet []string) (Enabled, error) {
 	var (
-		sel []string
+		e   Enabled
 		err error
 	)
 	switch l {
 	case GolangciLint:
-		sel, err = parseGolangci(config)
+		e, err = parseGolangci(config, defaultSet)
 	case Ruff:
-		sel, err = parseRuff(config)
+		e, err = parseRuff(config)
+		if e.defaults {
+			e.selects = append(e.selects, defaultSet...)
+		}
 	case ESLint:
-		sel, err = parseESLint(config)
+		e, err = parseESLint(config)
 	default:
 		return Enabled{}, fmt.Errorf("routing: unknown linter %q", l)
 	}
 	if err != nil {
 		return Enabled{}, err
 	}
-	if len(sel) == 0 {
+	e.linter = l
+	if len(e.on) == 0 && len(e.selects) == 0 {
 		return Enabled{}, fmt.Errorf("routing: the %s config enables no rule; is it the right file?", l)
 	}
-	set := make(map[string]bool, len(sel))
-	for _, s := range sel {
-		set[s] = true
-	}
-	return Enabled{linter: l, selectors: set}, nil
+	return e, nil
 }
 
-// parseGolangci returns linters.enable, the analyzers under
-// linters.settings.govet.enable and the rule names under
-// linters.settings.revive.rules. The standard set that linters.default turns
-// on is not read: a binding lists it as its default set.
-func parseGolangci(config []byte) ([]string, error) {
-	var c struct {
-		Linters struct {
-			Enable   []string `yaml:"enable"`
-			Settings struct {
-				Govet struct {
-					Enable []string `yaml:"enable"`
-				} `yaml:"govet"`
-				Revive struct {
-					Rules []struct {
-						Name string `yaml:"name"`
-					} `yaml:"rules"`
-				} `yaml:"revive"`
-			} `yaml:"settings"`
-		} `yaml:"linters"`
-	}
+type golangciConfig struct {
+	Linters struct {
+		Default  string   `yaml:"default"`
+		Enable   []string `yaml:"enable"`
+		Disable  []string `yaml:"disable"`
+		Settings struct {
+			Govet struct {
+				Enable  []string `yaml:"enable"`
+				Disable []string `yaml:"disable"`
+			} `yaml:"govet"`
+			Revive struct {
+				Rules []struct {
+					Name     string `yaml:"name"`
+					Disabled bool   `yaml:"disabled"`
+				} `yaml:"rules"`
+			} `yaml:"revive"`
+		} `yaml:"settings"`
+	} `yaml:"linters"`
+}
+
+// parseGolangci returns the active linters (linters.enable, plus the default
+// set when linters.default runs it, minus linters.disable), the govet
+// analyzers it enables when govet is active, and the revive rules not marked
+// disabled when revive is active.
+func parseGolangci(config []byte, defaultSet []string) (Enabled, error) {
+	var c golangciConfig
 	if err := yaml.Unmarshal(config, &c); err != nil {
-		return nil, fmt.Errorf("routing: golangci-lint config: %w", err)
+		return Enabled{}, fmt.Errorf("routing: golangci-lint config: %w", err)
 	}
-	sel := append([]string{}, c.Linters.Enable...)
-	sel = append(sel, c.Linters.Settings.Govet.Enable...)
+	l := c.Linters
+	e := Enabled{on: map[string]bool{}, off: set(l.Disable)}
+	switch l.Default {
+	case "", "standard", "all":
+		e.defaults = true
+	}
+	active := l.Enable
+	if e.defaults {
+		active = append(append([]string{}, active...), defaultSet...)
+	}
+	e.turnOn(active, e.off)
+	if e.on["govet"] {
+		e.turnOn(l.Settings.Govet.Enable, set(l.Settings.Govet.Disable))
+	}
+	if e.on["revive"] {
+		e.turnOn(enabledReviveRules(c), nil)
+	}
+	return e, nil
+}
+
+// turnOn marks each name on unless off holds it.
+func (e Enabled) turnOn(names []string, off map[string]bool) {
+	for _, n := range names {
+		if !off[n] {
+			e.on[n] = true
+		}
+	}
+}
+
+func enabledReviveRules(c golangciConfig) []string {
+	var names []string
 	for _, r := range c.Linters.Settings.Revive.Rules {
-		sel = append(sel, r.Name)
+		if !r.Disabled {
+			names = append(names, r.Name)
+		}
 	}
-	return sel, nil
+	return names
+}
+
+func set(items []string) map[string]bool {
+	m := make(map[string]bool, len(items))
+	for _, i := range items {
+		m[i] = true
+	}
+	return m
 }
 
 var (
-	ruffArrayStart = regexp.MustCompile(`^\s*(extend-)?select\s*=\s*\[`)
+	ruffArrayStart = regexp.MustCompile(`^\s*(select|extend-select|ignore|extend-ignore)\s*=\s*\[`)
 	ruffCode       = regexp.MustCompile(`"([A-Z]+[0-9]*)"`)
 )
 
-// parseRuff returns the codes of the select and extend-select arrays. It
-// reads the arrays line by line, comments included, so a commented-out code
-// does not count: only the text before a # is read.
-func parseRuff(config []byte) ([]string, error) {
-	var sel []string
-	inArray := false
+// parseRuff reads the select, extend-select, ignore and extend-ignore arrays
+// line by line; only the text before a # counts, so a commented-out code is
+// not read. Per-file ignores are left out: they do not switch a rule off.
+func parseRuff(config []byte) (Enabled, error) {
+	e := Enabled{defaults: true} // ruff's defaults run until a select replaces them
+	var target *[]string
 	for _, line := range strings.Split(string(config), "\n") {
-		loc := ruffArrayStart.FindStringIndex(line)
-		if !inArray && loc == nil {
-			continue
+		if target == nil {
+			target, line = e.openRuffArray(line)
 		}
-		if !inArray {
-			inArray = true
-			line = line[loc[1]:]
+		if target == nil {
+			continue
 		}
 		code, _, _ := strings.Cut(line, "#")
 		for _, m := range ruffCode.FindAllStringSubmatch(code, -1) {
-			sel = append(sel, m[1])
+			*target = append(*target, m[1])
 		}
 		if strings.Contains(code, "]") {
-			inArray = false
+			target = nil
 		}
 	}
-	if inArray {
-		return nil, errors.New("routing: ruff config: an unclosed select array")
+	if target != nil {
+		return Enabled{}, errors.New("routing: ruff config: an unclosed select or ignore array")
 	}
-	return sel, nil
+	return e, nil
 }
 
-// eslintRule is one entry of a rules object: 'id': value.
-var eslintRule = regexp.MustCompile(`^\s*'([^']+)':\s*(.*)$`)
-
-// parseESLint returns the rule ids set to anything but off in the config's
-// rules objects. An id that is on in one block and off in another (a test
-// override) counts as enabled.
-func parseESLint(config []byte) ([]string, error) {
-	var sel []string
-	for _, line := range strings.Split(string(config), "\n") {
-		m := eslintRule.FindStringSubmatch(line)
-		if m == nil || !strings.Contains(m[1], "-") && !strings.Contains(m[1], "/") {
-			continue
-		}
-		if isOff(m[2]) {
-			continue
-		}
-		sel = append(sel, m[1])
+// openRuffArray returns the list a line opens a selector array for, with the
+// rest of the line after the bracket, or nil when the line opens none.
+func (e *Enabled) openRuffArray(line string) (*[]string, string) {
+	m := ruffArrayStart.FindStringSubmatchIndex(line)
+	if m == nil {
+		return nil, line
 	}
-	return sel, nil
+	key := line[m[2]:m[3]]
+	if key == "select" {
+		e.defaults = false
+	}
+	if strings.HasSuffix(key, "ignore") {
+		return &e.ignores, line[m[1]:]
+	}
+	return &e.selects, line[m[1]:]
+}
+
+var (
+	// eslintRule is the start of one entry of a rules object: 'id': value.
+	eslintRule = regexp.MustCompile(`^\s*'([^']+)':\s*(.*)$`)
+	// eslintFiles is a config object's files key.
+	eslintFiles = regexp.MustCompile(`^\s*files:\s*(.*?),?\s*$`)
+)
+
+// eslintSetting is one rule entry in config order: the files scope of its
+// config object ("" for every file) and whether its severity is off.
+type eslintSetting struct {
+	rule, scope string
+	off         bool
+}
+
+// parseESLint reads each top-level config object's files key and its rule
+// entries in order, a value spanning lines read whole. A rule is on when some
+// scope turns it on and no later object of that scope, or of every file,
+// turns it off; an override for test files only does not switch it off.
+func parseESLint(config []byte) (Enabled, error) {
+	settings := eslintSettings(config)
+	e := Enabled{on: map[string]bool{}}
+	for i, s := range settings {
+		if s.off || !strings.ContainsAny(s.rule, "-/") {
+			continue
+		}
+		e.on[s.rule] = !offLater(settings[i+1:], s)
+	}
+	for r, on := range e.on {
+		if !on {
+			delete(e.on, r)
+		}
+	}
+	return e, nil
+}
+
+func offLater(later []eslintSetting, s eslintSetting) bool {
+	for _, l := range later {
+		if l.rule == s.rule && l.off && (l.scope == s.scope || l.scope == "") {
+			return true
+		}
+	}
+	return false
+}
+
+// eslintWalker walks the config by brace depth: depth 2 is inside a config
+// object, where files sits, and an entry is a rule when it starts at depth 3,
+// inside a rules object. A rule's value may span lines.
+type eslintWalker struct {
+	out   []eslintSetting
+	depth int
+	scope string
+	cur   *eslintSetting
+	value strings.Builder
+}
+
+func eslintSettings(config []byte) []eslintSetting {
+	var w eslintWalker
+	for _, line := range strings.Split(string(config), "\n") {
+		w.feed(stripLineComment(line))
+	}
+	return w.out
+}
+
+func (w *eslintWalker) feed(code string) {
+	before := w.depth
+	w.depth += strings.Count(code, "{") + strings.Count(code, "[") - strings.Count(code, "}") - strings.Count(code, "]")
+	switch {
+	case before == 1 && strings.TrimSpace(code) == "{":
+		w.scope = ""
+	case before == 2 && eslintFiles.MatchString(code):
+		w.scope = eslintFiles.FindStringSubmatch(code)[1]
+	}
+	if w.cur != nil {
+		w.value.WriteString(" " + code)
+	} else if !w.start(code, before) {
+		return
+	}
+	if w.depth <= 3 {
+		w.cur.off = isOff(w.value.String())
+		w.out = append(w.out, *w.cur)
+		w.cur = nil
+	}
+}
+
+// start begins a rule entry when the line opens one inside a rules object.
+func (w *eslintWalker) start(code string, before int) bool {
+	m := eslintRule.FindStringSubmatch(code)
+	if m == nil || before != 3 {
+		return false
+	}
+	w.cur = &eslintSetting{rule: m[1], scope: w.scope}
+	w.value.Reset()
+	w.value.WriteString(m[2])
+	return true
+}
+
+// stripLineComment drops a // comment that is not inside a quoted string.
+func stripLineComment(line string) string {
+	inQuote := rune(0)
+	for i, r := range line {
+		switch {
+		case inQuote != 0 && r == inQuote:
+			inQuote = 0
+		case inQuote == 0 && (r == '\'' || r == '"'):
+			inQuote = r
+		case inQuote == 0 && r == '/' && strings.HasPrefix(line[i:], "//"):
+			return line[:i]
+		}
+	}
+	return line
 }
 
 func isOff(value string) bool {
-	v := strings.TrimLeft(value, "[ ")
+	v := strings.TrimLeft(value, "[ \t")
 	return strings.HasPrefix(v, "'off'") || strings.HasPrefix(v, `"off"`) || strings.HasPrefix(v, "0")
 }
 
@@ -298,6 +470,11 @@ type Policy struct {
 	// NotRules are code spans of a rule's shape that name something else: a
 	// config key, a suppression directive, a script's subcommand.
 	NotRules []string
+	// Wildcards lists, for each wildcard rule name the docs use
+	// (@typescript-eslint/no-unsafe-*), the members the config must enable:
+	// one enabled match is not enough, and the config cannot say which
+	// members exist.
+	Wildcards map[string][]string
 }
 
 // Problem is a rule the docs rely on that the config does not switch on, or
@@ -318,31 +495,19 @@ func (p Problem) String() string {
 const profileSource = "profile.yaml lint_routing"
 
 // Check returns every rule name in the sources that the config does not
-// enable, the default set does not cover and the profile does not leave to
-// the repository, sorted by source and line.
+// enable and the profile does not leave to the repository, sorted by source
+// and line. The default set counts only when the config runs it and does not
+// disable the rule by name; a wildcard counts only when every member the
+// profile lists for it is enabled.
 func Check(pol Policy, configPath string, config []byte, sources []Source) ([]Problem, error) {
-	enabled, err := Parse(pol.Linter, config)
+	enabled, err := Parse(pol.Linter, config, pol.DefaultSet)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", configPath, err)
 	}
-	allowed := map[string]bool{}
-	for _, list := range [][]string{pol.DefaultSet, pol.LeftToRepository, pol.NotRules} {
-		for _, r := range list {
-			allowed[r] = true
-		}
-	}
-	var problems []Problem
-	named := map[string]bool{}
-	for _, src := range sources {
-		for _, n := range Names(pol.Linter, src) {
-			named[n.Rule] = true
-			if allowed[n.Rule] || enabled.Has(n.Rule) {
-				continue
-			}
-			problems = append(problems, Problem{Name: n, Msg: fmt.Sprintf(
-				"`%s` is relied on here but %s does not enable it; enable it there, or list it in the profile's lint_routing with the reason",
-				n.Rule, configPath)})
-		}
+	problems, named := unmet(pol, enabled, configPath, sources)
+	if len(pol.DefaultSet) > 0 && !enabled.Defaults() {
+		problems = append(problems, Problem{Name: Name{Source: profileSource}, Msg: fmt.Sprintf(
+			"default_set is listed, but %s does not run the linter's default set; drop the list or restore the default", configPath)})
 	}
 	problems = append(problems, staleExceptions(pol, enabled, named, configPath)...)
 	sort.SliceStable(problems, func(i, j int) bool {
@@ -352,6 +517,51 @@ func Check(pol Policy, configPath string, config []byte, sources []Source) ([]Pr
 		return problems[i].Line < problems[j].Line
 	})
 	return problems, nil
+}
+
+// unmet returns a problem for each rule name in the sources the config does
+// not enable and the exceptions do not cover, and every name it read.
+func unmet(pol Policy, enabled Enabled, configPath string, sources []Source) ([]Problem, map[string]bool) {
+	allowed := set(append(append([]string{}, pol.LeftToRepository...), pol.NotRules...))
+	var problems []Problem
+	named := map[string]bool{}
+	for _, src := range sources {
+		for _, n := range Names(pol.Linter, src) {
+			named[n.Rule] = true
+			if allowed[n.Rule] {
+				continue
+			}
+			if msg := missing(pol, enabled, n.Rule, configPath); msg != "" {
+				problems = append(problems, Problem{Name: n, Msg: msg})
+			}
+		}
+	}
+	return problems, named
+}
+
+// missing says why a rule the docs rely on is not enabled, or returns "".
+func missing(pol Policy, enabled Enabled, rule, configPath string) string {
+	if !strings.HasSuffix(rule, "*") {
+		if enabled.Has(rule) {
+			return ""
+		}
+		return fmt.Sprintf("`%s` is relied on here but %s does not enable it; enable it there, or list it in the profile's lint_routing with the reason", rule, configPath)
+	}
+	members, ok := pol.Wildcards[rule]
+	if !ok {
+		return fmt.Sprintf("`%s` is a wildcard: list the members %s must enable under the profile's lint_routing.wildcards", rule, configPath)
+	}
+	var off []string
+	for _, m := range members {
+		if ok, _ := path.Match(rule, m); !ok || !enabled.Has(m) {
+			off = append(off, m)
+		}
+	}
+	if len(off) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("`%s` is relied on here but %s does not enable %s; enable them there, or fix lint_routing.wildcards (each member must match the wildcard)",
+		rule, configPath, strings.Join(off, ", "))
 }
 
 // staleExceptions keeps the two exception lists honest: an entry of
@@ -375,6 +585,16 @@ func staleExceptions(pol Policy, enabled Enabled, named map[string]bool, configP
 	for _, r := range pol.NotRules {
 		if !named[r] {
 			stale("not_rules", r, "which no routing table, rule page or handbook aside names")
+		}
+	}
+	wildcards := make([]string, 0, len(pol.Wildcards))
+	for w := range pol.Wildcards {
+		wildcards = append(wildcards, w)
+	}
+	sort.Strings(wildcards)
+	for _, w := range wildcards {
+		if !named[w] {
+			stale("wildcards", w, "which no routing table, rule page or handbook aside names")
 		}
 	}
 	return problems
