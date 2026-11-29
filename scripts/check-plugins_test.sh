@@ -50,6 +50,12 @@ expect 1 "not a path" "a source that is not a path fails" \
   "jq '.plugins[0].source={\"source\":\"github\",\"repo\":\"a/b\"}' .claude-plugin/marketplace.json > m && mv m .claude-plugin/marketplace.json"
 expect 1 'has the name "wrong"' "a skill name that differs from its directory fails" \
   "sed -i.bak 's/^name: ldd-pr-review/name: wrong/' ldd-pr-review/skills/ldd-pr-review/SKILL.md"
+expect 1 "has no name in a frontmatter" "an agent whose frontmatter is not closed fails" \
+  "f=ldd-pr-review/agents/cold-adversary.md; grep -v '^---\$' \"\$f\" > x; { echo ---; cat x; } > \"\$f\""
+expect 1 "has no name in a frontmatter" "an agent with its name only in a later block fails" \
+  "f=ldd-pr-review/agents/cold-adversary.md; { printf -- '---\\ndescription: x\\n---\\n---\\nname: cold-adversary\\n---\\n'; } > \"\$f\""
+expect 1 "has no name in a frontmatter" "a skill with no frontmatter fails" \
+  "f=ldd-pr-review/skills/ldd-pr-review/SKILL.md; sed '1,/^---\$/d' \"\$f\" | sed '1,/^---\$/d' > x && mv x \"\$f\""
 expect 1 'no agent, skill or command "cold-adversary"' "a plugin with no agents or skills reports each reference" \
   "rm -rf ldd-pr-review/agents ldd-pr-review/skills"
 

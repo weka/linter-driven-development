@@ -250,11 +250,17 @@ Spawn exactly ONE `pr-review-toolkit:code-reviewer` with:
 - the prompt-hygiene rules from section 0.
 
 Outcome handling:
+- The reviewer errors, returns no report, or returns a partial report: stop
+  before Phase 4. Do not commit or push. Report the fixes as not verified, and
+  leave them in the working tree.
 - Clean, or only polish: go to Phase 4.
 - A real bug in a fix: fix it, re-run the gates, go to Phase 4. No second Phase 3.
   The Phase 2 rule for a failed gate applies here too.
-- A fix that cannot be made safe without a design change: leave the original
-  finding open, say so in the summary, and still go to Phase 4.
+- A fix that cannot be made safe without a design change: revert that fix
+  (`git restore --source=$PRE -- <path>`, or remove a new file), and keep the
+  other fixes. If the unsafe fix shares a file with a safe fix, revert only its
+  lines. Re-run the gates. Leave the original finding open, say so in the
+  summary, and go to Phase 4. Phase 4 must not stage the reverted change.
 
 ## Phase 4 — PUSH
 

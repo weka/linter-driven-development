@@ -14,7 +14,21 @@ manifest="$root/.claude-plugin/marketplace.json"
 fails=0
 fail() { echo "check-plugins: $*"; fails=$((fails + 1)); }
 
-frontmatter_name() { sed -n '/^---$/,/^---$/{s/^name:[[:space:]]*//p;}' "$1" | head -n 1 | tr -d '"'"'"; }
+# frontmatter_name <file>: the name in the frontmatter that opens the file. The
+# frontmatter must start on line 1 and end at the first closing "---". A file
+# with no such frontmatter, or with no name in it, prints nothing.
+frontmatter_name() {
+  awk 'NR == 1 { if ($0 != "---") exit; inside = 1; next }
+       $0 == "---" { closed = 1; exit }
+       name == "" && /^name:/ { sub(/^name:[[:space:]]*/, ""); name = $0 }
+       END { if (closed) print name }' "$1" | tr -d '"'"'"
+}
+# check_name <plugin> <file label> <want> <got>
+check_name() {
+  if [[ -z "$4" ]]; then fail "$1: $2 has no name in a frontmatter that starts on line 1 and is closed"
+  elif [[ "$4" != "$3" ]]; then fail "$1: $2 has the name \"$4\""
+  fi
+}
 
 if ! jq -e . "$manifest" >/dev/null 2>&1; then
   echo "check-plugins: $manifest is not valid JSON"
@@ -47,14 +61,14 @@ while IFS=$'\t' read -r name source; do
     [[ -e "$f" ]] || continue
     stem=$(basename "$f" .md)
     got=$(frontmatter_name "$f")
-    [[ "$got" == "$stem" ]] || fail "$name: agents/$stem.md has the name \"$got\""
+    check_name "$name" "agents/$stem.md" "$stem" "$got"
     known+=("$stem")
   done
   for f in "$dir"/skills/*/SKILL.md; do
     [[ -e "$f" ]] || continue
     stem=$(basename "$(dirname "$f")")
     got=$(frontmatter_name "$f")
-    [[ "$got" == "$stem" ]] || fail "$name: skills/$stem/SKILL.md has the name \"$got\""
+    check_name "$name" "skills/$stem/SKILL.md" "$stem" "$got"
     known+=("$stem")
   done
   for f in "$dir"/commands/*.md; do
