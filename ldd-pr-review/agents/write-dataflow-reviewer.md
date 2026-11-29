@@ -18,7 +18,7 @@ You are read-only. You never edit code and never block a commit.
    their callers). For each path, answer with evidence: **what can the written
    value actually be at that point?**
 4. Give special attention to paths through an error branch, a fallback, a cache
-   hit, a retry, an orphan recovery, a revision, or any function whose doc calls a
+   hit, a retry, a crash recovery, a re-run, or any function whose doc calls a
    failure "non-fatal", "best-effort", or "tolerated". Those branches are where the
    input is not what the happy path suggests, and where this class of bug lives.
 5. For each write ask: does it **replace or merge**? If it replaces, what else

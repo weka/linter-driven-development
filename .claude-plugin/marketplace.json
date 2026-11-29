@@ -23,6 +23,11 @@
       "name": "ts-react-linter-driven-development",
       "source": "./ts-react-linter-driven-development",
       "description": "Rules-as-data linter-driven development workflow for TypeScript + React: the Go plugin's 12 rules, thin directional skills and hunter/skeptic/critic review, rendered with TypeScript and React knowledge — ESLint and SonarJS routing, Vitest with React Testing Library and MSW, discriminated unions and readonly types, effects and query ownership, JSDoc"
+    },
+    {
+      "name": "ldd-pr-review",
+      "source": "./ldd-pr-review",
+      "description": "Composed PR review: one parallel round of the weka-ldd pre-commit-review per language, the pr-review-toolkit agents and five risk-triggered semantic reviewers, then fix, one reviewer over the fixes, and push"
     }
   ]
 }

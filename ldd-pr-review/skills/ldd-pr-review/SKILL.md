@@ -1,13 +1,28 @@
 ---
 name: ldd-pr-review
-description: "Personal composed PR review — ONE round of parallel reviewers (the ldd pre-commit-review that matches each language in the diff, pr-review-toolkit agents, and the risk-triggered semantic reviewers), then fix, then ONE generic reviewer over the fixes, then push. Use when reviewing a branch, PR, or pending changes before pushing."
+description: "Composed PR review — ONE round of parallel reviewers (the ldd pre-commit-review that matches each language in the diff, pr-review-toolkit agents, and the risk-triggered semantic reviewers), then fix, then ONE generic reviewer over the fixes, then push. Use when reviewing a branch, PR, or pending changes before pushing."
 argument-hint: "[base-branch | PR number] (default: uncommitted changes vs HEAD)"
 ---
 
-# Composed PR Review (personal)
+# Composed PR Review
 
-Fixed four-phase flow. No loops. CI runs Cursor and Copilot review after the push,
-so this skill does not try to be the last gate.
+Fixed four-phase flow. No loops. CI and other reviewers run after the push, so this
+skill does not try to be the last gate.
+
+Requires these plugins in the session:
+- `pr-review-toolkit@claude-plugins-official` (the general review agents in step 4).
+- The weka-ldd plugin for each language in the diff (step 2):
+  `go-linter-driven-development`, `python-linter-driven-development`,
+  `ts-react-linter-driven-development`, or `linter-driven-development`.
+
+The five semantic reviewers in step 3 come with this plugin. Their agent names
+carry the `ldd-pr-review:` prefix.
+
+Before Phase 1, make sure the `pr-review-toolkit` agents are available. If they are
+not, stop and tell the user to run
+`/plugin install pr-review-toolkit@claude-plugins-official`. Phase 1 and Phase 3
+both need them. A missing weka-ldd language plugin does not stop the review: step 2
+has a fallback.
 
 ```
 Phase 1  REVIEW   one round, all reviewers in parallel, whole PR diff
@@ -118,11 +133,11 @@ are the roles whose absence let real bugs through.
 
 | Trigger in the diff | Agent | Bug class it owns |
 |---|---|---|
-| A new or changed DB write, persisted mutation, or file write | `write-dataflow-reviewer` | Write correct on the happy path only; replace-vs-merge data loss |
-| A value given new meaning: presence/absence asserting a fact, a sentinel, a new enum, a validated type | `invariant-reviewer` | A swallowed failure turning a missing record into a confidently wrong one |
-| Any new or changed field, column, or API property | `consumer-reviewer` | A reader — including a `SKILL.md` — that was never updated |
-| Any row-mutating migration (`UPDATE`/`DELETE`/backfill) | `migration-reviewer` | An over-broad predicate rewriting an unknown value into a plausible lie |
-| Any non-trivial PR | `cold-adversary` | Whatever nobody enumerated |
+| A new or changed DB write, persisted mutation, or file write | `ldd-pr-review:write-dataflow-reviewer` | Write correct on the happy path only; replace-vs-merge data loss |
+| A value given new meaning: presence/absence asserting a fact, a sentinel, a new enum, a validated type | `ldd-pr-review:invariant-reviewer` | A swallowed failure turning a missing record into a confidently wrong one |
+| Any new or changed field, column, or API property | `ldd-pr-review:consumer-reviewer` | A reader — including a `SKILL.md` — that was never updated |
+| Any row-mutating migration (`UPDATE`/`DELETE`/backfill) | `ldd-pr-review:migration-reviewer` | An over-broad predicate rewriting an unknown value into a plausible lie |
+| Any non-trivial PR | `ldd-pr-review:cold-adversary` | Whatever nobody enumerated |
 
 ### 4. General review agents (pr-review-toolkit)
 

@@ -1,6 +1,6 @@
 ---
 name: migration-reviewer
-description: "Read-only reviewer with one obsession: what a row-mutating database migration does to data nobody imagined. Spawn for any diff touching scripts/migrations/ (or equivalent) that UPDATEs, DELETEs, or backfills rows. Catches over-broad predicates that turn a broken value into a different valid-looking one."
+description: "Read-only reviewer with one obsession: what a row-mutating database migration does to data nobody imagined. Spawn for any diff touching the repo's migration files that UPDATEs, DELETEs, or backfills rows. Catches over-broad predicates that turn a broken value into a different valid-looking one."
 tools: Read, Grep, Glob, Bash
 ---
 

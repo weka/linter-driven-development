@@ -1,0 +1,17 @@
+{
+  "name": "ldd-pr-review",
+  "version": "1.0.0",
+  "description": "Composed PR review in four fixed phases: one parallel round of the weka-ldd pre-commit-review for each language in the diff, the pr-review-toolkit agents and five risk-triggered semantic reviewers, then fix, then one reviewer over the fixes, then push",
+  "author": {
+    "name": "Dan Mordechay",
+    "url": "https://github.com/buzzdan"
+  },
+  "repository": "https://github.com/weka/linter-driven-development",
+  "license": "Apache-2.0",
+  "keywords": [
+    "code-review",
+    "pull-request",
+    "linter-driven-development",
+    "review-agents"
+  ]
+}

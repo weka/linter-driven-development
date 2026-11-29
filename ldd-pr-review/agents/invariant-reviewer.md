@@ -30,12 +30,12 @@ does damage. Hunt the second.
    answer whatever the section says"; the reviewer verified the plan's order and
    missed that an unparseable section hid the page miss.)
 3. For **each** contract, enumerate EVERY path that can produce, fail to produce,
-   or alter that value: success, error, retry, orphan recovery, cache hit,
+   or alter that value: success, error, retry, crash recovery, cache hit,
    concurrent writer, partial failure, a swallowed error, and the path where the
    writer never runs at all. Find them by grep; never reason from the happy path.
 4. For each path, answer with evidence: does the contract hold, or can the system
    end up asserting a fact that is not true?
-5. Check the readers: does anything — Go, SQL, docs, prompts, skill files, the web
+5. Check the readers: does anything — code, SQL, docs, prompts, skill files, the web
    UI — interpret the value in a way the writers cannot guarantee?
 6. Check the writers' own words: every claim a docstring, doc or tool description
    in the diff makes about the value ("whether or not X", "always", "never",
