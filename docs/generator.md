@@ -78,9 +78,10 @@ code whose most specific `select` or `extend-select` selector beats its most spe
 and a preview-only code only under `preview = true` and, with
 `explicit-preview-rules`, a selector naming that exact code; an ESLint rule whose last
 severity, in its own `files` scope or in a config object for every file, is not off,
-so an override for test files does not count against it (the walker reads both quote
-styles, skips `//` and `/* */` comments, and takes an object's `files` wherever in the
-object it sits). Mechanical and
+so an override for test files does not count against it. The ESLint config is
+tokenized, not run: strings in every quote style with their escapes, both comment
+kinds, and brackets balanced outside strings; a config object's `files` is compared as
+its sorted list of globs, wherever in the object it sits. Mechanical and
 escalation rows are not read: the configs leave style, naming and formatting to the
 repository.
 

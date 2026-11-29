@@ -398,3 +398,71 @@ func TestCheck_Wildcards(t *testing.T) {
 		})
 	}
 }
+
+func TestParse_ESLintStructure(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		config string
+		on     []string
+		off    []string
+	}{
+		{
+			name: "a rule on in production survives a test scope that turns it on then off",
+			config: `export default [
+  { files: ['src/**/*.ts'], rules: { 'max-params': ['error', 4] } },
+  { files: ['**/*.test.ts'], rules: { 'max-params': 'error' } },
+  { files: ['**/*.test.ts'], rules: { 'max-params': 'off' } },
+]`,
+			on: []string{"max-params"},
+		},
+		{
+			name: "a brace or bracket inside a string is not structure",
+			config: `export default [
+  { name: 'ldd } override ]', files: ["src/**/*.ts"], rules: { 'max-params': 'error', 'sonarjs/no-small-switch': 'error' } },
+  { name: "it's {", rules: { 'max-params': 'off' } },
+]`,
+			on:  []string{"sonarjs/no-small-switch"},
+			off: []string{"max-params"},
+		},
+		{
+			name: "files compare as glob lists, whatever the quotes and line breaks",
+			config: `export default [
+  {
+    files: [
+      'src/**/*.ts',
+      'src/**/*.tsx',
+    ],
+    rules: { 'max-params': 'error', 'sonarjs/no-small-switch': 'error' },
+  },
+  {
+    files: [
+      '**/*.test.ts',
+    ],
+    rules: { 'sonarjs/no-small-switch': 'off' },
+  },
+  { files: ["src/**/*.tsx", "src/**/*.ts"], rules: { "max-params": "off" } },
+]`,
+			on:  []string{"sonarjs/no-small-switch"},
+			off: []string{"max-params"},
+		},
+		{
+			name:   "an escaped quote and a template literal do not end early",
+			config: "export default [\n  { name: 'a \\' }', note: `x ${'}'}`, rules: { 'max-params': 'error' } },\n]",
+			on:     []string{"max-params"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			enabled, err := routing.Parse(routing.ESLint, []byte(tc.config), routing.Options{})
+			require.NoError(t, err)
+			for _, r := range tc.on {
+				assert.True(t, enabled.Has(r), r)
+			}
+			for _, r := range tc.off {
+				assert.False(t, enabled.Has(r), r)
+			}
+		})
+	}
+}
