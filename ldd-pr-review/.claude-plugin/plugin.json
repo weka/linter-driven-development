@@ -1,7 +1,7 @@
 {
   "name": "ldd-pr-review",
   "version": "1.0.0",
-  "description": "Composed PR review in four fixed phases: one parallel round of the weka-ldd pre-commit-review for each language in the diff, the pr-review-toolkit agents and five risk-triggered semantic reviewers, then fix, then one reviewer over the fixes, then push",
+  "description": "Composed PR review in four fixed phases: one parallel round of one weka-ldd pre-commit-review (it routes each language to its plugin), the pr-review-toolkit agents and five risk-triggered semantic reviewers, then fix, then one reviewer over the fixes, then push",
   "author": {
     "name": "Dan Mordechay",
     "url": "https://github.com/buzzdan"

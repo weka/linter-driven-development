@@ -1,7 +1,7 @@
 # ldd-pr-review
 
-A composed review for a branch, a pull request, or pending changes. It runs in four
-fixed phases, with no loops:
+A composed review for a branch, a pull request, or pending changes. For a branch
+or a pull request it runs in four fixed phases, with no loops:
 
 ```
 Phase 1  REVIEW   one round, all reviewers in parallel, whole PR diff
@@ -9,6 +9,9 @@ Phase 2  FIX      fix the bugs, run the project gates
 Phase 3  VERIFY   one reviewer over the fix diff only
 Phase 4  PUSH     commit and push
 ```
+
+Without an argument, the skill reviews your uncommitted changes and only reports.
+It does not fix, commit or push them.
 
 ## Install
 
@@ -28,7 +31,7 @@ The skill also needs `git`, and `gh` to review a pull request by number.
 ## Use
 
 ```
-/ldd-pr-review:ldd-pr-review               # uncommitted changes against HEAD
+/ldd-pr-review:ldd-pr-review               # uncommitted changes against HEAD: report only
 /ldd-pr-review:ldd-pr-review main          # the branch against main
 /ldd-pr-review:ldd-pr-review 123           # pull request 123
 ```

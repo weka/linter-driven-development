@@ -27,7 +27,7 @@
     {
       "name": "ldd-pr-review",
       "source": "./ldd-pr-review",
-      "description": "Composed PR review: one parallel round of the weka-ldd pre-commit-review per language, the pr-review-toolkit agents and five risk-triggered semantic reviewers, then fix, one reviewer over the fixes, and push"
+      "description": "Composed PR review: one parallel round of one weka-ldd pre-commit-review, the pr-review-toolkit agents and five risk-triggered semantic reviewers, then fix, one reviewer over the fixes, and push"
     }
   ]
 }

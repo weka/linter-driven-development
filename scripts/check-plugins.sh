@@ -20,6 +20,17 @@ if ! jq -e . "$manifest" >/dev/null 2>&1; then
   echo "check-plugins: $manifest is not valid JSON"
   exit 1
 fi
+# One line per plugin: name TAB source. A source that is not a relative path (a
+# GitHub or URL source) is not in this repo, so the script cannot check it.
+if ! entries=$(jq -er '.plugins | if length == 0 then error("no plugins") else .[] end
+    | [(.name // error("a plugin has no name")),
+       (.source | if type == "string" then . else error("plugin \(.) has a source that is not a path") end)]
+    | @tsv' "$manifest" 2>&1); then
+  echo "check-plugins: $manifest: $entries"
+  exit 1
+fi
+dups=$(printf '%s\n' "$entries" | cut -f1 | sort | uniq -d)
+[[ -z "$dups" ]] || fail "the marketplace lists these names more than once: $dups"
 
 while IFS=$'\t' read -r name source; do
   dir="$root/${source#./}"
@@ -31,7 +42,7 @@ while IFS=$'\t' read -r name source; do
   pj_name=$(jq -r '.name' "$pj")
   [[ "$pj_name" == "$name" ]] || fail "$name: plugin.json names the plugin \"$pj_name\""
 
-  known=()
+  known=(-)
   for f in "$dir"/agents/*.md; do
     [[ -e "$f" ]] || continue
     stem=$(basename "$f" .md)
@@ -58,7 +69,7 @@ while IFS=$'\t' read -r name source; do
     for k in "${known[@]}"; do [[ "$k" == "$ref" ]] && { found=1; break; }; done
     (( found )) || fail "$name: a file names \"$name:$ref\", but the plugin has no agent, skill or command \"$ref\""
   done
-done < <(jq -r '.plugins[] | [.name, .source] | @tsv' "$manifest")
+done <<<"$entries"
 
 if (( fails > 0 )); then
   echo "check-plugins: $fails problem(s)"

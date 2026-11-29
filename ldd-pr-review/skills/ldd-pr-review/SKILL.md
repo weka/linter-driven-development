@@ -1,6 +1,6 @@
 ---
 name: ldd-pr-review
-description: "Composed PR review — ONE round of parallel reviewers (the ldd pre-commit-review that matches each language in the diff, pr-review-toolkit agents, and the risk-triggered semantic reviewers), then fix, then ONE generic reviewer over the fixes, then push. Use when reviewing a branch, PR, or pending changes before pushing."
+description: "Composed PR review — ONE round of parallel reviewers (one weka-ldd pre-commit-review that routes each language to its plugin, pr-review-toolkit agents, and the risk-triggered semantic reviewers), then fix, then ONE generic reviewer over the fixes, then push. With no argument it only reports. Use when reviewing a branch, PR, or pending changes before pushing."
 argument-hint: "[base-branch | PR number] (default: uncommitted changes vs HEAD)"
 ---
 
@@ -78,13 +78,13 @@ Rules for the modes:
   Never fix, commit or push in this mode: the changes belong to the user.
 - **Branch and PR modes need a clean working tree.** Run `git status --porcelain`.
   If it prints a line, stop and tell the user. Phase 4 commits only the fixes.
-- **PR mode checks out the PR first.** Run
+- **PR mode checks out the PR first,** after the clean-tree check. Run
   `gh pr view <n> --json headRefName,headRefOid,baseRefName`, then
   `gh pr checkout <n>`, then `git fetch origin <baseRefName>`. Make sure
   `git rev-parse HEAD` equals `headRefOid`. If it does not, stop: the review and
   the push must be on the PR's head.
-- **A failed `git` or `gh` command stops the review.** Show its error. A failed
-  command is not an empty scope.
+- **A failed `git` or `gh` command stops the skill,** in every phase. Show its
+  error. A failed command is not an empty scope.
 
 Never review only the staged slice, and never review hunk by hunk. The bugs this
 skill exists to catch are **interaction bugs** — a write whose input differs on one
@@ -118,7 +118,7 @@ plugin:
 | Go | `go-linter-driven-development:pre-commit-review` |
 | Python | `python-linter-driven-development:pre-commit-review` |
 | TypeScript/React | `ts-react-linter-driven-development:pre-commit-review` |
-| any other case | `linter-driven-development:pre-commit-review` |
+| any other case | `linter-driven-development:pre-commit-review`, else the skill of any installed weka-ldd plugin |
 
 If no weka-ldd plugin is installed, skip this step and write
 `not run: no weka-ldd plugin` in Coverage.
@@ -128,10 +128,15 @@ pass a file list. The scope script takes either a file list or `--base`, not bot
 A file list compares the working tree against `HEAD`, and on a committed branch
 that diff is empty.
 
-The ldd review reads only files with a source extension. It does not review
-markdown, JSON or YAML. When the diff has no source file, it prints
-"nothing to review": write `not run: no source files` in Coverage. Steps 3 and 4
-get the whole diff, so they review those files.
+The ldd review bundles only files whose extension is in its language table.
+When it bundles at least one file, its R9 gate also checks the markdown files the
+diff touches. It does not review JSON or YAML. When the diff has no file it can
+bundle, it prints "nothing to review": write `not run: no source files` in
+Coverage. Steps 3 and 4 get the whole diff, so they review the other files.
+
+The scope script drops a file whose extension is not in its language table, and
+it does not always say so. After it runs, compare the changed code files with the
+files it bundled (`files.txt` of each group; `groups.txt` lists the groups).
 
 The invocation spawns its own single-obsession rule hunters, over-abstraction
 skeptic and comment critic. Let it complete.
@@ -168,9 +173,10 @@ Not spawned, on purpose:
   reviewers with opposite doctrines on one comment is noise.
 - `type-design-analyzer` — the ldd primitive-obsession, self-validating-types
   and mutation-discipline hunters, plus the over-abstraction skeptic, own type
-  design. If step 2 did not review a source file of the diff (no weka-ldd
-  plugin, or a language group the scope script excluded), spawn
-  `pr-review-toolkit:type-design-analyzer` for those files.
+  design. If step 2 did not bundle a changed code file (no weka-ldd plugin, an
+  excluded language group, or an extension outside the language table), spawn
+  `pr-review-toolkit:type-design-analyzer` for those files after step 2's scope
+  script runs, and name the files in Coverage.
 
 ### 5. Merge findings into ONE report
 
@@ -202,9 +208,10 @@ The Result column takes one of these values:
 - `not run: <reason>`: the trigger did not fire, or a plugin is missing.
 - `failed: <reason>`: the reviewer returned an error, or no report.
 - `partial: <what is missing>`: the reviewer returned only part of its report.
+  An ldd report that says `PARTIAL coverage` or `inconclusive` is `partial`.
 
 A reviewer that failed is never `clean`. If any row is `failed` or `partial`, say
-so in the first line of the report.
+so in the first line under the `# Review` heading.
 
 **The unanswered-questions section is not filler** — it is where the next bug lives.
 Never drop it.
@@ -247,8 +254,10 @@ Outcome handling:
 ## Phase 4 — PUSH
 
 - Stage only the files the fixes changed: `git add <path>...`. Never `git add -A`.
+- When there are no fixes, skip the commit and the push, and say so.
 - Commit the fixes with a plain-English message (what the product does now, not
-  review history).
+  review history). Read the exit code of `git commit`. If it is not 0 (for
+  example, a hook rejected the commit), do not push: report the error.
 - Push to the branch's upstream. If the branch has no upstream, push with `-u` to
   `origin/<branch>`. Read the exit code of `git push`. If it is not 0, report the
   error and the local commit, and do not report the commit as pushed.

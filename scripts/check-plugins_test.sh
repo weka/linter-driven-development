@@ -42,5 +42,15 @@ expect 1 '"ldd-pr-review:cold-adversary"' "a reference to an agent that is gone 
   "rm ldd-pr-review/agents/cold-adversary.md"
 expect 1 "missing or not valid JSON" "a marketplace source that is wrong fails" \
   "jq '.plugins[0].source=\"./nowhere\"' .claude-plugin/marketplace.json > m && mv m .claude-plugin/marketplace.json"
+expect 1 "not valid JSON" "a marketplace that is not valid JSON fails" \
+  "printf '{' > .claude-plugin/marketplace.json"
+expect 1 "no plugins" "a marketplace with no plugins fails" \
+  "jq '.plugins=[]' .claude-plugin/marketplace.json > m && mv m .claude-plugin/marketplace.json"
+expect 1 "not a path" "a source that is not a path fails" \
+  "jq '.plugins[0].source={\"source\":\"github\",\"repo\":\"a/b\"}' .claude-plugin/marketplace.json > m && mv m .claude-plugin/marketplace.json"
+expect 1 'has the name "wrong"' "a skill name that differs from its directory fails" \
+  "sed -i.bak 's/^name: ldd-pr-review/name: wrong/' ldd-pr-review/skills/ldd-pr-review/SKILL.md"
+expect 1 'no agent, skill or command "cold-adversary"' "a plugin with no agents or skills reports each reference" \
+  "rm -rf ldd-pr-review/agents ldd-pr-review/skills"
 
 exit "$failed"
