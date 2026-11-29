@@ -731,8 +731,10 @@ result — the hunters' and workers' wall time are each about 20 minutes, and th
 parent ran its own lint and tests twelve times each between waves. Case F billed 10.0M
 then 19.2M (the pool: 14.8M to 16.3M); its second run's workers took 11.5M of the
 19.2M. The centerpiece billed 24.8M (the pool: 4.4M to 14.4M) over seven rounds of one
-slice each, 93 parent calls at 188k, and four graders fail that pass in every same-text
-run (`gone-goto`, `gone-five-results`, `gone-region-byte-slice`, `stop-check`). Case B
+slice each, 93 parent calls at 188k, and two graders fail that pass in every same-text
+run (`gone-goto`, `stop-check`), beside two that both arm A runs also fail
+(`gone-five-results`, `gone-region-byte-slice`) and one that every same-text run fails
+(`gone-force-saves`). Case B
 passes at 4.9M (the pool: 2.3M to 2.4M); case E bills 10.3M (the pool: 2.4M to 4.3M),
 its constructor and nil graders hold, its `Stop check` block is missing. Both gates
 fail: the quickfix worst run is the timeout and case F's is 19.2M, and the centerpiece
