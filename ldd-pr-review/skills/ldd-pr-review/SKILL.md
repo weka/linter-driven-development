@@ -177,6 +177,11 @@ Not spawned, on purpose:
   excluded language group, or an extension outside the language table), spawn
   `pr-review-toolkit:type-design-analyzer` for those files after step 2's scope
   script runs, and name the files in Coverage.
+  Do not send a generated file. A file is generated when one of its first 10
+  lines has a generator header (`Code generated`, `DO NOT EDIT`, `@generated`,
+  `auto-generated`), or when `.gitattributes` marks it `linguist-generated`.
+  Write `not run: generated (<the header or the attribute>)` for it in Coverage.
+  Review its source (the spec or template) instead.
 
 ### 5. Merge findings into ONE report
 
