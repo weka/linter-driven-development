@@ -84,6 +84,7 @@ Tests cover what an eval cannot. A rule that works on one fixture does not need 
 | Text under one `lang/<binding>/` directory | Narrow check on each binding that renders it. The generic binding renders the Go `examples/` includes, so a change there reaches Go and generic. |
 | Language-specific script code (for example a suppression pattern) | Shell test for that binding. Narrow check only if a hunter reads its output. |
 | Docs, changelog, README | No eval. |
+| The hand-written `ldd-pr-review/` plugin only | `task check-plugins`. No eval: the eval suite does not run it. |
 
 Pick the narrow cases from the rule ids in the plugin text that changed. A case qualifies when `violations.yaml` of that language plants a violation of the rule. When no case qualifies, use `review-full`.
 

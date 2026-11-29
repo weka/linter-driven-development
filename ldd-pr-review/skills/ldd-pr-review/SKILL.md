@@ -67,23 +67,29 @@ of the spawn prompt, not of the agent.
 
 ## 1. Determine scope — the WHOLE PR, always
 
-- No arguments: `git diff --name-only HEAD` (staged + unstaged) plus untracked files.
-- Base branch given: `git diff --name-only <base>...HEAD`.
-- PR number given: `gh pr diff <n> --name-only`.
+| Argument | Mode | Changed files | ldd rung |
+|---|---|---|---|
+| none | working tree (report only) | `git diff --name-only HEAD` plus `git ls-files --others --exclude-standard` | no argument |
+| a base branch `<base>` | branch | `git diff --name-only <base>...HEAD` | `--base <base>` |
+| a PR number `<n>` | PR | as branch mode, with `<base>` = `origin/<baseRefName>` | `--base origin/<baseRefName>` |
+
+Rules for the modes:
+- **Working-tree mode is report only.** Run Phase 1, write the report, and stop.
+  Never fix, commit or push in this mode: the changes belong to the user.
+- **Branch and PR modes need a clean working tree.** Run `git status --porcelain`.
+  If it prints a line, stop and tell the user. Phase 4 commits only the fixes.
+- **PR mode checks out the PR first.** Run
+  `gh pr view <n> --json headRefName,headRefOid,baseRefName`, then
+  `gh pr checkout <n>`, then `git fetch origin <baseRefName>`. Make sure
+  `git rev-parse HEAD` equals `headRefOid`. If it does not, stop: the review and
+  the push must be on the PR's head.
+- **A failed `git` or `gh` command stops the review.** Show its error. A failed
+  command is not an empty scope.
 
 Never review only the staged slice, and never review hunk by hunk. The bugs this
 skill exists to catch are **interaction bugs** — a write whose input differs on one
 path, a reader that was not updated, a migration predicate that is wider than its
 author's intent. None of them are visible in a single hunk.
-
-Group changed files by language (by extension):
-
-| Files in diff | Language bucket |
-|---|---|
-| `*.go` | Go |
-| `*.py` | Python |
-| `*.ts`, `*.tsx`, `*.js`, `*.jsx` | TypeScript/React |
-| everything else: `*.md`, `*.sql`, `*.sh`, `*.yaml`, `Taskfile*`, `Dockerfile*`, `*.tf`, dashboard JSON, prompt builders | Other (never its own ldd run when a language bucket exists) |
 
 Do **not** discard the non-code half: `SKILL.md` files, prompt builders,
 output-contract files, docs SQL, and dashboard queries are programs that a database
@@ -94,37 +100,41 @@ If the scope is empty, say so and stop.
 ## Phase 1 — REVIEW (one round)
 
 Run steps 2, 3 and 4 together. Spawn every Agent-tool reviewer in ONE message so
-they run in parallel. The ldd skill invocations run in the main context; start them
+they run in parallel. The ldd skill invocation runs in the main context; start it
 first, then spawn the agents.
 
-### 2. ldd rules review — one pre-commit-review per LANGUAGE bucket
+### 2. ldd rules review — ONE pre-commit-review
 
-Invoke one skill per Go / Python / TypeScript bucket present in the diff. The
-generic skill runs **only when none of those three buckets exist** (a PR that is
-only `.md`, `.sql`, `.yaml`...). Never run the generic skill next to a
-language-specific one: the three plugins share the same R1–R12 rule set and the
-same hunter agents, so a second run re-hunts the same rules and doubles the cost.
+Invoke exactly one `pre-commit-review`. Its scope script splits the scope by the
+language of each file. It sends each language group to the installed weka-ldd
+plugin for that language. So one invocation reviews every language in the diff, and
+a second invocation reviews the same files again.
+
+Invoke the skill of the first row that matches a file in the diff and an installed
+plugin:
 
 | Diff contains | Skill to invoke |
 |---|---|
 | Go | `go-linter-driven-development:pre-commit-review` |
 | Python | `python-linter-driven-development:pre-commit-review` |
 | TypeScript/React | `ts-react-linter-driven-development:pre-commit-review` |
-| none of the above | `linter-driven-development:pre-commit-review` |
+| any other case | `linter-driven-development:pre-commit-review` |
 
-Pass the FULL scope from step 1 as args: the diff range (for example `main...HEAD`)
-and the **whole changed-file list**, including the Other files. The rule set's
-repo-brain rule already covers docs, and the ldd skill filters to the files it
-cares about. Never let it fall back to its default staged-changes scope. Mode is
-always `FULL`.
+If no weka-ldd plugin is installed, skip this step and write
+`not run: no weka-ldd plugin` in Coverage.
 
-Each invocation spawns its own single-obsession rule hunters, over-abstraction
-skeptic and comment critic. Let it complete. A PR with Go and Python gets two
-invocations. If a bucket's plugin is not installed in this session, fall back to the
-generic skill and say so in Coverage.
+Pass two arguments: the ldd rung from the step 1 table and the mode `FULL`. Do not
+pass a file list. The scope script takes either a file list or `--base`, not both.
+A file list compares the working tree against `HEAD`, and on a committed branch
+that diff is empty.
 
-The Other files are still reviewed: the semantic reviewers in step 3 and the
-pr-review-toolkit agents in step 4 receive the whole diff.
+The ldd review reads only files with a source extension. It does not review
+markdown, JSON or YAML. When the diff has no source file, it prints
+"nothing to review": write `not run: no source files` in Coverage. Steps 3 and 4
+get the whole diff, so they review those files.
+
+The invocation spawns its own single-obsession rule hunters, over-abstraction
+skeptic and comment critic. Let it complete.
 
 ### 3. Risk triggers — the semantic reviewers
 
@@ -158,7 +168,9 @@ Not spawned, on purpose:
   reviewers with opposite doctrines on one comment is noise.
 - `type-design-analyzer` — the ldd primitive-obsession, self-validating-types
   and mutation-discipline hunters, plus the over-abstraction skeptic, own type
-  design. Every language bucket runs an ldd review, so there is no gap.
+  design. If step 2 did not review a source file of the diff (no weka-ldd
+  plugin, or a language group the scope script excluded), spawn
+  `pr-review-toolkit:type-design-analyzer` for those files.
 
 ### 5. Merge findings into ONE report
 
@@ -185,6 +197,15 @@ name).
 ## Strengths
 ```
 
+The Result column takes one of these values:
+- `findings` or `clean`: the reviewer returned a full report.
+- `not run: <reason>`: the trigger did not fire, or a plugin is missing.
+- `failed: <reason>`: the reviewer returned an error, or no report.
+- `partial: <what is missing>`: the reviewer returned only part of its report.
+
+A reviewer that failed is never `clean`. If any row is `failed` or `partial`, say
+so in the first line of the report.
+
 **The unanswered-questions section is not filler** — it is where the next bug lives.
 Never drop it.
 
@@ -193,11 +214,15 @@ Never drop it.
 - Fix every item under **Bugs**. Fix Design/Readability Debt only when the fix is
   local and cheap; otherwise list it in the final summary as deferred.
 - Do not chase Polish Opportunities.
+- Before the first fix, record `PRE=$(git rev-parse HEAD)`. The working tree is
+  clean at this point, so `git diff $PRE` plus the new untracked files is the fix
+  diff. Phase 3 reviews only that.
 - Run the project's own gates (lint, tests, `task check:*` or equivalent). Cite the
   command's **real exit code**. `task check | tail -10` reports `tail`'s status, so a
   piped green tail can hide a failed gate.
-- Record the fix diff range: note the commit before fixing (`git rev-parse HEAD`)
-  or the Phase 1 file list, so Phase 3 reviews only what changed since.
+- If a gate exits non-zero, fix the cause and run it again. If it still fails,
+  stop before Phase 4: do not commit or push. Report the gate, its exit code and
+  its output.
 
 ## Phase 3 — VERIFY the fixes (one agent)
 
@@ -207,7 +232,7 @@ entered a PR exactly this way.
 
 Spawn exactly ONE `pr-review-toolkit:code-reviewer` with:
 
-- the fix diff only (range or file list from Phase 2),
+- the fix diff only (`git diff $PRE` and the new untracked files from Phase 2),
 - the Phase 1 **Bugs** list as the author's claims to falsify: for each one, did the
   fix remove the failure scenario, and did it add a new path that is wrong,
 - the prompt-hygiene rules from section 0.
@@ -215,16 +240,19 @@ Spawn exactly ONE `pr-review-toolkit:code-reviewer` with:
 Outcome handling:
 - Clean, or only polish: go to Phase 4.
 - A real bug in a fix: fix it, re-run the gates, go to Phase 4. No second Phase 3.
+  The Phase 2 rule for a failed gate applies here too.
 - A fix that cannot be made safe without a design change: leave the original
   finding open, say so in the summary, and still go to Phase 4.
 
 ## Phase 4 — PUSH
 
+- Stage only the files the fixes changed: `git add <path>...`. Never `git add -A`.
 - Commit the fixes with a plain-English message (what the product does now, not
   review history).
 - Push to the branch's upstream. If the branch has no upstream, push with `-u` to
-  `origin/<branch>`.
+  `origin/<branch>`. Read the exit code of `git push`. If it is not 0, report the
+  error and the local commit, and do not report the commit as pushed.
 - Do not force-push. Do not open or merge the PR; CI review runs after the push.
 
 End with a short summary: coverage table, bugs fixed, findings deferred, gates with
-exit codes, and the pushed commit.
+exit codes, and the pushed commit or the push error.

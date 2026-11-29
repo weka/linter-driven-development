@@ -4,9 +4,11 @@ description: how the plugin directories are generated from core/ and one binding
 ---
 # Plugin Generator
 
-The directories the marketplace serves, `go-linter-driven-development/`,
-`python-linter-driven-development/`, `ts-react-linter-driven-development/` and
-`linter-driven-development/`, are not edited by hand. `tools/ldd-gen` renders each
+The four language plugin directories the marketplace serves,
+`go-linter-driven-development/`, `python-linter-driven-development/`,
+`ts-react-linter-driven-development/` and `linter-driven-development/`, are not
+edited by hand. The marketplace also serves `ldd-pr-review/`, which is hand-written
+and which the generator does not read. `tools/ldd-gen` renders each
 from two sources: `core/`, the language-neutral text of the rules, skills, agents,
 commands and the repo-brain gate, and one binding under `lang/` — `lang/go/` for the
 Go plugin, `lang/python/` for the Python plugin, `lang/ts-react/` for the TypeScript +

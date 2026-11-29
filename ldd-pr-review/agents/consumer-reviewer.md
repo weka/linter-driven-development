@@ -28,7 +28,8 @@ chain whenever two namespaces shared that name.)
    every language; SQL in scripts and in doc examples; API specs such as OpenAPI;
    generated clients; the frontend; dashboards and alert rules (for example Grafana
    JSON in the chart or deploy directories); markdown docs;
-   `.claude/skills/**/SKILL.md`; prompt builders and contract files.
+   skill and agent files (`.claude/skills/**/SKILL.md`, `<plugin>/skills/**`,
+   `<plugin>/agents/*.md`); prompt builders and contract files.
 4. For each reader, answer with evidence: does it read the value correctly given
    what the producer can actually emit? Hunt specifically for a reader that
    - assumes the value is always present, unique, or well-formed;

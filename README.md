@@ -42,6 +42,7 @@ The cases, the fixtures, the runner and the baselines are in [weka/ldd-evals](ht
 | 🐍 | [`python-linter-driven-development`](python-linter-driven-development/README.md) | 0.6.0 | Python |
 | 🧩 | [`linter-driven-development`](linter-driven-development/README.md) | 0.7.0 | Any language without a binding — detects the language at run time |
 | ⚛️ | [`ts-react-linter-driven-development`](ts-react-linter-driven-development/README.md) | 2.2.0 | TypeScript + React |
+| 🔎 | [`ldd-pr-review`](ldd-pr-review/README.md) | 1.0.0 | A composed review of a branch or a pull request, in any language |
 
 Plus the coding rules as a single document, for a project that does not use the plugin:
 
@@ -131,7 +132,7 @@ Use the key of the plugin for your language in `enabledPlugins`.
 
 ## Developing the Plugins
 
-1. Clone the repo. All four plugin directories are generated, and so are `coding-rules/go.md`, `coding-rules/python.md`, `coding-rules/ts-react.md` and `coding-rules/generic.md` and their `.digest.md` digests: edit the sources under `core/` (language-neutral text, with the neutral defaults under `core/includes/`) and `lang/go/`, `lang/python/`, `lang/ts-react/` or `lang/generic/` (the bindings), then run `task generate`, `task generate BINDING=python`, `task generate BINDING=ts-react` and `task generate BINDING=generic` and commit all of them. `task check` fails when a plugin directory, a handbook or a digest drifts from its sources. How the pieces fit: [core/README.md](core/README.md), [docs/generator.md](docs/generator.md) and [docs/handbook.md](docs/handbook.md).
+1. Clone the repo. The four language plugin directories are generated, and so are `coding-rules/go.md`, `coding-rules/python.md`, `coding-rules/ts-react.md` and `coding-rules/generic.md` and their `.digest.md` digests: edit the sources under `core/` (language-neutral text, with the neutral defaults under `core/includes/`) and `lang/go/`, `lang/python/`, `lang/ts-react/` or `lang/generic/` (the bindings), then run `task generate`, `task generate BINDING=python`, `task generate BINDING=ts-react` and `task generate BINDING=generic` and commit all of them. `task check` fails when a plugin directory, a handbook or a digest drifts from its sources. How the pieces fit: [core/README.md](core/README.md), [docs/generator.md](docs/generator.md) and [docs/handbook.md](docs/handbook.md).
 2. Test a change on the spot: start a session that loads the plugin straight from your checkout.
    ```
    claude --plugin-dir ./linter-driven-development/go-linter-driven-development
