@@ -119,8 +119,12 @@ installs:
   such place: the language table every plugin shares tells a file's language by its
   extension, and the generic block carries one row per language — comment marker,
   suppression directive, test-file test — so a group of any of them is reviewed
-  here when no plugin written for that language is installed. Both are code, not
-  prose.
+  here when no plugin written for that language is installed. A code extension of a
+  language with no row of its own (`.php`, `.swift`, `.sql` and the others the table
+  lists) is the id `other`, which the generic block reviews with one broad row. The
+  list is explicit: an extension on no list is not source, so data and docs (`.json`,
+  `.yaml`, `.md`) stay out of review, and `ldd-scope.sh` names them on stderr. Both
+  are code, not prose.
 
 Its includes are the core defaults wherever core has one. That is what keeps the
 generic binding a profile plus a handful of files rather than a second copy of core:

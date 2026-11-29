@@ -357,6 +357,37 @@ else
   finish
 fi
 
+# check_other_group — the PHP file is the "other" group, sent to the plugin
+# for any language; the JSON file is in no group and stderr names it
+check_other_group() {
+  local who; who=$(expect_reviewer other)
+  expect_group go "$(expect_reviewer go)" || return 1
+  expect_group other "$who" || return 1
+  if [[ "$who" == "-" ]]; then
+    expect_has "$MIXED_PHP: no language block matched (.php)" || return 1
+  else
+    [[ "$(cat "$BUNDLE/scope-out/other/files.txt")" == "$MIXED_PHP" ]] || { bad "other files.txt should hold only $MIXED_PHP: $(cat "$BUNDLE/scope-out/other/files.txt")"; return 1; }
+    expect_file_has "$BUNDLE/scope-out/other/comments.txt" "added php comment" || return 1
+  fi
+  (( $(grep -c . "$BUNDLE/scope-out/groups.txt") == 2 )) || { bad "groups.txt should have 2 rows: $(cat "$BUNDLE/scope-out/groups.txt")"; return 1; }
+  ! grep -rqF -- "$MIXED_JSON" "$BUNDLE/scope-out" || { bad "$MIXED_JSON is in a bundle"; return 1; }
+  expect_has "1 file(s) not reviewed: not source by the language table (.json)"
+}
+
+begin "mixed repository: a PHP file goes to the plugin for any language, a JSON file is not reviewed, no sibling installed"
+mk_mixed_repo; mixed_change_other; run_scope --base HEAD~1
+check_other_group && ok
+finish
+
+begin "mixed repository: a PHP file goes to the plugin for any language, a JSON file is not reviewed"
+mk_mixed_repo; mixed_change_other
+if [[ -z "$SIBLINGS" ]]; then skip "no sibling plugin beside $PLUGIN_DIR"; finish
+else
+  with_siblings; run_scope --base HEAD~1
+  check_other_group && ok
+  finish
+fi
+
 begin "--glob overrides the split: the matching files are the one group"
 mk_mixed_repo; mixed_change; run_scope --glob '*.d' --base HEAD~1
 expect_exit 0 && expect_flat custom && expect_has "1 files bundled" \

@@ -585,6 +585,16 @@ run_lint file-length
 expect_exit 0 && expect_has "no source file in scope" && ok
 finish
 
+begin "a code file of a language with no row of its own is never measured"
+mkdir -p "$REPO/db"
+for (( i = 0; i <= MAX_FILES; i++ )); do printf -- '-- migration\nSELECT %s;\n' "$i" > "$REPO/db/m$i.sql"; done
+for (( i = 0; i <= MAX_LINES; i++ )); do printf 'SELECT %s;\n' "$i"; done > "$REPO/db/big.sql"
+run_lint file-length; fl="$OUT"
+run_lint package-size
+expect_exit 0 && expect_has "no source file in scope" \
+  && { [[ "$fl" == *"no source file in scope"* ]] || bad "file-length measured an .sql file: $fl"; } && ok
+finish
+
 # --- doctor ---
 fake_doctor_row
 SETUP_DIR="$(dirname "$LINT")/../setup"

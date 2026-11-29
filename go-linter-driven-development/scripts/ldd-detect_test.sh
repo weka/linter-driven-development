@@ -169,7 +169,8 @@ questions_in_rules() {
 #
 #   FX_ROWS            the row ids, space-separated
 #   FX_NATIVE          of the mixed repository's languages (d, go, python,
-#                      typescript), the ones this plugin's block reviews itself
+#                      typescript, other), the ones this plugin's block
+#                      reviews itself
 #   FX_GLOB            find(1) -name pattern for the row's source files
 #   FX_SRC_FILE        the production file under a layer directory: two sleep
 #                      calls and one suppression directive
@@ -329,6 +330,8 @@ MIXED_GO_TEST="s3/mc/main_test.go"
 MIXED_TS="web/src/App.tsx"
 MIXED_TS_TEST="web/src/App.test.tsx"
 MIXED_BAZEL="weka/management/BUILD.bazel"
+MIXED_PHP="web/api/handler.php"
+MIXED_JSON="web/api/settings.json"
 
 mk_mixed_repo() {
   mkdir -p "$REPO/weka/management/testing" "$REPO/qa/lib" "$REPO/qa/tests" "$REPO/s3/mc" "$REPO/web/src"
@@ -432,6 +435,16 @@ mixed_change() {
   printf '// added ts comment\n' >> "$REPO/$MIXED_TS"
   printf '# added bazel line\n' >> "$REPO/$MIXED_BAZEL"
   (cd "$REPO" && git -c user.name=t -c user.email=t@t commit -qam change)
+}
+
+# mixed_change_other commits a change to the Go file, a new PHP file (code of
+# a language with no row of its own) and a new JSON file (data, not source).
+mixed_change_other() {
+  mkdir -p "$REPO/web/api"
+  printf '// added go comment\n' >> "$REPO/$MIXED_GO"
+  printf '<?php\n// added php comment\necho "ok";\n' > "$REPO/$MIXED_PHP"
+  printf '{"debug": true}\n' > "$REPO/$MIXED_JSON"
+  (cd "$REPO" && git add -A && git -c user.name=t -c user.email=t@t commit -qm change-other)
 }
 
 mixed_change_d() {

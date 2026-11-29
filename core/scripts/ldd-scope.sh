@@ -27,14 +27,16 @@
 #                          group to this one
 #
 # Languages: a file's language is told by its extension (the language table
-# below); a file with no source extension is not in scope. Every language group
-# goes to the plugin that reviews it: a language this plugin's block serves is
-# bundled here; a language another installed plugin is written for goes to that
-# plugin's ldd-scope.sh, which writes the group's bundle; a language with no
-# installed plugin of its own is bundled here when this block has a row for it,
-# else by the linter-driven-development plugin when it is installed, else the
-# group is excluded and every one of its files is named on stderr with the
-# reason. The installed plugins are read from ~/.claude/plugins/installed_plugins.json
+# below). A code file of a language with no row of its own is in the group
+# "other", which the linter-driven-development plugin reviews. A file with no
+# source extension is not in scope; stderr names its extension. Every language
+# group goes to the plugin that reviews it: a language this plugin's block
+# serves is bundled here; a language another installed plugin is written for
+# goes to that plugin's ldd-scope.sh, which writes the group's bundle; a
+# language with no installed plugin of its own is bundled here when this block
+# has a row for it, else by the linter-driven-development plugin when it is
+# installed, else the group is excluded and every one of its files is named on
+# stderr with the reason. The installed plugins are read from ~/.claude/plugins/installed_plugins.json
 # (LDD_INSTALLED_PLUGINS names another file).
 #
 # One group reviewed here writes the bundle flat under --out. Several groups,
@@ -197,13 +199,14 @@ esac
 CLASSIFIED=$(mktemp)
 n_candidates=0
 unknown_exts=""
+n_unknown=0
 while IFS= read -r f; do
   f="${f#./}"
   [[ -z "$f" ]] && continue
   n_candidates=$((n_candidates + 1))
   id=$(lang_of_path "$f")
   if [[ -z "$id" ]]; then
-    case "$f" in *.*) ext=".${f##*.}"; case " $unknown_exts " in *" $ext "*) ;; *) unknown_exts="$unknown_exts $ext" ;; esac ;; esac
+    case "$f" in *.*) n_unknown=$((n_unknown + 1)); ext=".${f##*.}"; case " $unknown_exts " in *" $ext "*) ;; *) unknown_exts="$unknown_exts $ext" ;; esac ;; esac
     continue
   fi
   [[ -n "$OPT_LANG" && "$id" != "$OPT_LANG" ]] && continue
@@ -220,6 +223,9 @@ if [[ -z "$GROUP_IDS" ]]; then
   exit 0
 fi
 n_groups=$(printf '%s\n' "$GROUP_IDS" | grep -c .)
+if [[ -n "$unknown_exts" && -z "$OPT_LANG" && -z "$OPT_GLOB" ]]; then
+  echo "$SCRIPT_NAME: $n_unknown file(s) not reviewed: not source by the language table (${unknown_exts# })" >&2
+fi
 
 # ---------- one bundle ----------
 # write_bundle <out> <file>... — the bundle of one language group, with the

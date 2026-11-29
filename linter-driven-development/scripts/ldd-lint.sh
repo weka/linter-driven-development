@@ -347,8 +347,10 @@ cd "$ROOT" || exit 2
 #
 #   lang_of_path <path>       the language id of a source file, by extension:
 #                             "custom" for a file matching --glob (then nothing
-#                             else is a source file), "" for a file that is not
-#                             source (a manifest, a doc, a build file)
+#                             else is a source file), "other" for a code file
+#                             of a language with no row of its own (the
+#                             generic plugin reviews it), "" for a file that is
+#                             not source (a manifest, a doc, a build file, data)
 #   dedicated_plugin_for <id> the plugin written for that language, or ""
 #   GENERIC_PLUGIN            the plugin that reviews any language
 #   plugin_cmd_prefix <name>  the prefix of that plugin's commands, as in
@@ -391,6 +393,12 @@ lang_of_path() {
     *.ts|*.tsx)                             printf 'typescript' ;;
     *.js|*.jsx|*.mjs|*.cjs)                 printf 'javascript' ;;
     *.cs)                                   printf 'csharp' ;;
+    # Code of a language with no row above. The list is explicit: an
+    # extension on no list is not source, so data and docs stay out.
+    *.php|*.swift|*.scala|*.sc|*.lua|*.sql|*.pl|*.pm|*.r|*.R|*.ex|*.exs|\
+    *.erl|*.hrl|*.hs|*.ml|*.mli|*.clj|*.cljs|*.dart|*.groovy|*.gradle|\
+    *.vb|*.fs|*.fsx|*.zig|*.nim|*.jl|*.ps1|*.psm1|*.m|*.mm|*.vue|*.svelte|\
+    *.tf|*.proto|*.zsh|*.fish)              printf 'other' ;;
   esac
   return 0
 }
@@ -437,7 +445,9 @@ installed_plugin_dir() {
 #                       any other id is routed to the plugin that owns it
 #   lang_configure <id> sets the variables below for that id; "custom" is the
 #                       --glob override: a language the table does not know,
-#                       reviewed with the broad row at the end;
+#                       reviewed with the broad row at the end; "other" is a
+#                       code file the table lists with no row of its own,
+#                       reviewed with the same broad row;
 #                       exit 2 for an id this block has no row for
 #   LANG_EXCLUDE_RE     ERE over a relative path: directories never in scope
 #   LANG_SUPPRESS_RE    ERE: a lint-suppression directive on a source line
@@ -447,7 +457,7 @@ installed_plugin_dir() {
 #   LANG_DIRECTIVE_RE   ERE: a comment line that is a directive, not prose
 #   LANG_GENERATED_RE   ERE: a marker in a file's head that says it is generated
 #   lang_is_test <path> exit 0 iff the path is a test file (--test-re overrides)
-LANG_NATIVE="go python d rust c cpp java kotlin ruby shell typescript javascript csharp custom"
+LANG_NATIVE="go python d rust c cpp java kotlin ruby shell typescript javascript csharp other custom"
 LANG_ID=""
 
 lang_configure() {
@@ -519,9 +529,9 @@ lang_configure() {
       LANG_COMMENT_RE='(//|/[*])'
       LANG_DIRECTIVE_RE='ReSharper|#pragma'
       ;;
-    custom)
-      # A language the table does not know: every common comment marker and
-      # suppression spelling, so --glob reviews it without a row of its own.
+    other|custom)
+      # A language with no row of its own: every common comment marker and
+      # suppression spelling, so the review needs no row per language.
       LANG_EXCLUDE_RE='(^|/)(vendor|\.git|node_modules|\.venv|target|build|dist)/'
       LANG_SUPPRESS_RE='nolint|noqa|pylint:\s*disable|eslint-disable|#\[allow\(|@SuppressWarnings|type:\s*ignore|NOSONAR|rubocop:disable|shellcheck disable'
       LANG_COMMENT_RE='(//|#|/[*]|--|""")'
@@ -1689,6 +1699,9 @@ by_language() {
     [[ -n "$f" && -f "$f" ]] || continue
     id=$(lang_of_path "$f")
     [[ -n "$id" ]] || continue
+    # The "other" group holds many languages with different comment markers,
+    # so its line counts and file counts are not reliable: never measured.
+    [[ "$id" == other ]] && continue
     case " $LANG_NATIVE " in *" $id "*) ;; *) continue ;; esac
     printf '%s\t%s\n' "$id" "$f"
   done | LC_ALL=C sort -u
