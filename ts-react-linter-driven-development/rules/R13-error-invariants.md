@@ -231,7 +231,7 @@ one external dependency.
    failure.
 
 6. **Is an error inspected by its text?** (I5)
-   Detect-grep: `\.message\.(includes|startsWith|endsWith|match)\(|String\((e|err|error)\)\.(includes|match)\(`
+   Detect-grep: `\.message\.(includes|startsWith|endsWith|match)\(`
    Detection: search the changed files for a test on an error's message: a substring
    check, an equality, a regular expression or a prefix test on its text.
    Violation: any branch that depends on an error's message text. A reworded message

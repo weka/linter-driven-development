@@ -22,8 +22,8 @@
 // no-restricted-syntax on import.meta.env outside the config module (R8): the
 // config module's path is the repository's. A repository that sets its own
 // no-restricted-syntax replaces the selectors below: copy them into its list. An
-// error inside a template string is left to review: most of them are log lines,
-// and a log is not a trust boundary.
+// error in String() or a template string is left to review: most of them are log
+// lines or a wrapped cause, and neither crosses a trust boundary.
 //
 // Adopt it on an existing codebase with ESLint's bulk suppressions: run
 // `npx eslint --suppress-all` once to record today's violations, so only new ones
@@ -108,10 +108,6 @@ export default [
         {
           selector: "CallExpression[callee.property.name=/^(includes|startsWith|endsWith|match)$/] > MemberExpression.callee > MemberExpression.object[property.name='message'][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
           message: 'Inspect an error by its kind or type, never by its message text (R13).',
-        },
-        {
-          selector: "CallExpression[callee.name='String'] > Identifier.arguments[name=/^(e|err|error|ex|exc|exception|reason)$/]",
-          message: 'Show text from the kind-to-message table, never the error itself (R13).',
         },
         {
           selector: "CallExpression[callee.object.name='JSON'][callee.property.name='stringify'] > Identifier.arguments[name=/^(e|err|error|ex|exc|exception|reason)$/]",

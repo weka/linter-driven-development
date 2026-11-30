@@ -27,7 +27,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   `@typescript-eslint/consistent-type-assertions` (off in tests),
   `@typescript-eslint/only-throw-error`, `@typescript-eslint/prefer-promise-reject-errors`,
   `@typescript-eslint/use-unknown-in-catch-callback-variable`, and
-  `no-restricted-syntax` selectors for an error's `message`, `String(error)` and
+  `no-restricted-syntax` selectors for an error's `message` and
   `JSON.stringify(error)`.
 - **The setup command checks the mutation testing tool.** `/tsr-ldd-setup` finds the
   mutation testing tool (StrykerJS), its task and its config. When one of them is

@@ -26,7 +26,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   `errorlint`, `nilerr`, `rowserrcheck`, `sqlclosecheck`. ruff: `S112` and the `TRY`
   rules. ESLint: `preserve-caught-error`, `no-useless-catch`,
   `sonarjs/no-ignored-exceptions`, `consistent-type-assertions` and
-  `no-restricted-syntax` selectors on error text.
+  `no-restricted-syntax` selectors on an error's message.
 - **The setup command checks the mutation testing tool.** `/ldd-setup` finds the
   mutation testing tool of the language, when the language has a maintained one, its
   task and its config. When one of them is missing, the table shows a row that
