@@ -345,7 +345,11 @@ Report the path.
 
 ## Phase 4 — PUSH
 
+- Clear the index first: `git reset -q -- .`. A gate can stage a change that
+  is not in the working tree, and nobody reviewed it.
 - Stage exactly the reviewed list: `git add <path>...`. Never `git add -A`.
+- Make sure `git diff --cached --name-only` prints exactly the reviewed list,
+  and that `git diff --name-only` prints nothing for those paths. Else stop.
 - When the reviewed list is empty, skip the commit and the push, and say so.
 - Record the staged tree: `TREE=$(git write-tree)`.
 - Commit the fixes with a plain-English message (what the product does now, not
