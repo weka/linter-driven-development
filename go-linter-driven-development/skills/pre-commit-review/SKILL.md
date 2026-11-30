@@ -129,8 +129,10 @@ The bundle exists (step 1 wrote it: `files.txt`, `diff.patch` on a scoped review
 test-file pattern when one was passed, `comments.txt`, `hits.tsv`, `hits-all.tsv`, `counts.tsv`); nothing is
 written here. One Bash
 command, only when the scope is not empty, lists every rule path the prompts will
-carry and prints, with `grep -n '^##'`, the heading lines of the doctrine files that
-steps 3 and 3b name. Then one Read of `<this skill dir>/agents.md` gives how agents
+carry and prints the Read offset and limit of each doctrine section that steps 3 and 3b
+name, one `awk` per section, never computed by hand:
+`awk -v s='<start heading>' -v e='<end heading>' 'index($0,s)==1{a=NR} a&&index($0,e)==1{print FILENAME": offset "a", limit "NR-a; exit}' <file>`.
+Then one Read of `<this skill dir>/agents.md` gives how agents
 are waited for, what each returns and what their verdicts do — so steps 2, 3 and 3b
 cost one read. The bundle is the
 only thing this review writes; hunters and the critic get its path, the skeptic does
@@ -222,7 +224,7 @@ MUST contain:
    verifies them together.
 2. The absolute path of `../../rules/R1-primitive-obsession.md` and the lines it reads
    with the Read tool: from `### Juiciness scoring` to the line before `### Placement`,
-   as an offset and a limit from step 2's heading lines. Never the file whole.
+   as the offset and the limit step 2's `awk` printed. Never the file whole.
 3. The absolute path of `../../examples/overabstraction-cidr.md`; with R11 dispatch
    proposals under review, also `../../examples/anti-if-dispatch.md` and
    `../../examples/switch-to-polymorphism.md`.
@@ -254,10 +256,10 @@ contain:
 
 1. The absolute path of `../../rules/R9-repo-brain.md` and the lines of its **Comment
    policy** section: from `### Comment policy` to the line before `### Edge conventions`,
-   as an offset and a limit from step 2's heading lines.
+   as the offset and the limit step 2's `awk` printed.
 2. The absolute path of `../documentation/reference.md` and the lines of its **Comment
    Value Toolbox** catalog: from `## Comment Value Toolbox` to the line before
-   `## Frontmatter Templates`, as an offset and a limit.
+   `## Frontmatter Templates`, as the offset and the limit step 2's `awk` printed.
    The critic reads both with the Read tool. Neither file is read whole.
 3. The absolute path of `../../examples/private-comment-noise.md`.
 4. The diff scope and the bundle's absolute path: the critic reads
