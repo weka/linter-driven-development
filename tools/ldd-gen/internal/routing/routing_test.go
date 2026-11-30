@@ -3,6 +3,7 @@ package routing_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -462,6 +463,41 @@ func TestParse_ESLintStructure(t *testing.T) {
 			}
 			for _, r := range tc.off {
 				assert.False(t, enabled.Has(r), r)
+			}
+		})
+	}
+}
+
+// A malformed config must end the parse, never loop or panic: task check
+// would hang or crash instead of failing.
+func TestParse_ESLintMalformedEnds(t *testing.T) {
+	t.Parallel()
+	configs := []string{
+		"export default [ { rules: { 'a-b': ] } } ]",
+		"export default [ ) ]",
+		"export default [ { ) } ]",
+		"export default [ { rules: ) } ]",
+		"export default [ { rules: { 'a-b': 'error' } }, ] ) ]",
+		"export default [ { files: ",
+		"export default [ { files: [ 'a'",
+		"export default [ { rules: { 'a-b': ",
+		"export default [ { rules: { 'a-b': [",
+		"export default [",
+		"export default",
+		"",
+	}
+	for _, c := range configs {
+		t.Run(c, func(t *testing.T) {
+			t.Parallel()
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				_, _ = routing.Parse(routing.ESLint, []byte(c), routing.Options{})
+			}()
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+				t.Fatalf("Parse did not return on %q", c)
 			}
 		})
 	}

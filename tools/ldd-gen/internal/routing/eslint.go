@@ -145,16 +145,26 @@ func eslintSettings(toks []token) []eslintSetting {
 		return nil
 	}
 	var out []eslintSetting
-	for i := start + 1; i < len(toks) && !toks[i].is("]"); {
+	for i := start + 1; i < len(toks) && bracketDelta(toks[i]) >= 0; i = nextElement(toks, i) {
 		if toks[i].is("{") {
 			out = append(out, configObject(toks, i)...)
 		}
-		i = skipValue(toks, i)
-		if i < len(toks) && toks[i].is(",") {
-			i++
-		}
 	}
 	return out
+}
+
+// nextElement returns the index of the element after the one at i: past its
+// value and the comma that ends it. It always moves forward, so a stray
+// closing bracket in a malformed config ends the list instead of looping.
+func nextElement(toks []token, i int) int {
+	end := skipValue(toks, i)
+	if end < len(toks) && toks[end].is(",") {
+		return end + 1
+	}
+	if end == i {
+		return len(toks) // a closing bracket where a value should be: stop
+	}
+	return end
 }
 
 func exportedArray(toks []token) int {
@@ -183,7 +193,7 @@ func configObject(toks []token, open int) []eslintSetting {
 		case "files":
 			scope = filesScope(toks, value)
 		case "rules":
-			if toks[value].is("{") {
+			if value < len(toks) && toks[value].is("{") {
 				forEachProperty(toks, value, func(rule string, v int) {
 					entries = append(entries, eslintSetting{rule: rule, off: isOff(toks, v)})
 				})
@@ -200,14 +210,10 @@ func configObject(toks []token, open int) []eslintSetting {
 // the index of its value's first token. A spread or a computed key is
 // skipped.
 func forEachProperty(toks []token, open int, visit func(key string, value int)) {
-	for i := open + 1; i < len(toks) && !toks[i].is("}"); {
-		if i+1 < len(toks) && toks[i+1].is(":") && toks[i].kind != tokPunct {
+	for i := open + 1; i < len(toks) && bracketDelta(toks[i]) >= 0; i = nextElement(toks, i) {
+		if i+2 < len(toks) && toks[i+1].is(":") && toks[i].kind != tokPunct {
 			visit(toks[i].text, i+2)
 			i += 2
-		}
-		i = skipValue(toks, i)
-		if i < len(toks) && toks[i].is(",") {
-			i++
 		}
 	}
 }
@@ -244,6 +250,9 @@ func bracketDelta(t token) int {
 // so the quote style and the line breaks do not matter. A value that is not
 // an array literal is kept as its first token's text.
 func filesScope(toks []token, value int) string {
+	if value >= len(toks) {
+		return ""
+	}
 	if !toks[value].is("[") {
 		return toks[value].text
 	}
@@ -260,6 +269,9 @@ func filesScope(toks []token, value int) string {
 // isOff reads a rule value's severity: the value itself, or the first element
 // of an array.
 func isOff(toks []token, value int) bool {
+	if value >= len(toks) {
+		return false
+	}
 	sev := toks[value]
 	if sev.is("[") && value+1 < len(toks) {
 		sev = toks[value+1]
