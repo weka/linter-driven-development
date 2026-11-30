@@ -30,6 +30,8 @@ DETECT="${1:-$HERE/ldd-detect.sh}"
 [[ -f "$DETECT" ]] || { echo "no such script: $DETECT" >&2; exit 2; }
 DETECT=$(cd "$(dirname "$DETECT")" && pwd)/$(basename "$DETECT")
 RULES=$(cd "$(dirname "$DETECT")/../rules" && pwd)
+# The rules' Detect-script questions, as the plan counts them.
+N_SCRIPT=$(bash "$DETECT" --plan --rules "$RULES" | awk -F'\t' '$3 == "script"' | wc -l | tr -d ' ')
 SCOPE_SH=$(dirname "$DETECT")/ldd-scope.sh
 MAX_LINES=450
 WARN_FILES=8
@@ -760,7 +762,7 @@ want="R5${TAB}6${TAB}script${TAB}services/long$FX_EXT${TAB}0${TAB}$((MAX_LINES +
 expect_exit 0 && expect_count R5 6 1 \
   && { grep -qxF "$want" "$BUNDLE/hits.tsv" || bad "hits.tsv has no row: $want"; } \
   && grep -qxF "$want" "$BUNDLE/hits.tsv" \
-  && expect_has "ldd-lint: threshold: " && expect_has "2 script," && ok
+  && expect_has "ldd-lint: threshold: " && expect_has "$N_SCRIPT script," && ok
 finish
 
 begin "a file over the limit of a linter that holds the rule is an R5 Q6 hit that names the rule"
