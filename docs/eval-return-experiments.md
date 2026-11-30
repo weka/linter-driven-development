@@ -434,39 +434,61 @@ unit it lands in, with R7's three kinds of unit and R7's check for each:
 | Unit | A changed line is verified when | Tool |
 |---|---|---|
 | Leaf | a test covers it and no mutant on it lived | gremlins for Go, mutmut for Python, StrykerJS for TypeScript, scoped to the touched leaf packages |
-| I/O type | a test at the rung that adds its layer covers it, or it is a branch no real fake can reach and carries R7's one-line comment saying why | coverage |
+| I/O type | a test at the rung that adds its layer covers it | coverage |
 | Orchestrator | an integration-style test covers it | coverage |
 
 Every other changed line is unverified: no test covers it, or a mutant on it lived.
+A branch in an I/O type that no real fake can reach, and that carries R7's one-line
+comment saying why, is unverified too: R7 lets it stay uncovered, and that
+exemption is not test evidence. Its lines are reported as exempt volume, a count
+beside verified volume, so an arm cannot raise its verified volume by writing
+comments.
 
 **The units are classed by a script, not by the plugin.** The import-graph script
-that layer B already needs does it: a package that imports no I/O package and no
-other package of the module is a leaf; a package that imports an I/O package (a
-database driver, a network client, the file system) holds I/O types; the rest are
-orchestrators. The plugin's own classification is never used, or the arm under test
+that layer B already needs does it, with R7's definition: a pure logic leaf does no
+I/O (network, files, environment variables, clock). A package that imports an I/O
+package (a database driver, a network client, the file system, the environment,
+the clock) holds I/O types. A package that does no I/O itself and imports no
+package of the module that does is a leaf, whether or not it imports other leaves;
+importing another pure package does not make it an orchestrator. A package that
+does no I/O itself but imports a package of the module that does is an
+orchestrator. The plugin's own classification is never used, or the arm under test
 would choose which of its lines count.
+
+A mixed package, pure logic beside I/O code, is classed as I/O, and its functions
+that call no I/O package are reported as mixed volume, a count beside verified
+volume. R7 wants that logic moved to a leaf, except a private function that only
+the I/O code calls, so those helpers are left out of the count. Mixed volume is
+never verified volume: coverage cannot stand in for the mutation run that R7 holds
+pure logic to, and moving logic into an I/O package must not raise an arm's score.
 
 **What a run reports**, beside the raw volume layer B already reports and never
 instead of it:
 
-- verified volume: the changed lines that are verified, as a count;
-- the verified share of the change: verified volume over all changed lines;
+- verified volume: the changed lines that are verified, as a count, with exempt
+  volume and mixed volume as counts beside it;
+- the verified share of the change: verified volume over all changed lines. This is
+  the figure that says whether the arm's additions are checked;
 - the verified share of the touched files before and after the change, from the same
-  classification run on the pre-change tree. This delta tests the extraction claim
-  directly.
+  classification run on the pre-change tree. This is aggregate evidence: it moves
+  with the additions, with new tests of code that was already there, and with
+  unchecked code that was deleted, so it never says on its own whether the
+  additions are checked.
 
 Nothing is divided by lines of code across arms. The share is a property of each
 arm's own change, read next to its raw volume, so the warning above against
 normalising by size still holds.
 
-**Reading it.**
+**Reading it.** Read the two shares together, with raw volume beside them. A
+touched-file share that is already near 100% stays flat when every addition is
+checked, so flat is not a failure there.
 
-| Volume | Verified share of the touched files | Reading |
+| Verified share of the change | Touched-file share, before to after | Reading |
 |---|---|---|
-| up | up | the extraction claim holds: the arm added code and the added code is checked |
-| up | flat or down | the added code is unchecked; layer B's unused-code count says whether it is speculative or merely untested |
-| flat or down | up | the arm made existing code checkable without growing it, the best case |
-| flat or down | flat or down | the change removed or rewrote code without making it more checkable |
+| high | up | the extraction claim holds: the additions are checked, and the touched code is more checkable than before |
+| high | flat | the additions are checked; the touched code was as checkable before, or already near 100% |
+| low | up | the additions are unchecked; the aggregate rose for another reason, tests of code that was already there or unchecked code deleted |
+| low | flat or down | the additions are unchecked; layer B's unused-code count says whether they are speculative or merely untested |
 
 **Cost and scope.** It needs layer A's mutation run in every arm of the experiments
 that change code (2, 7, 9, 10, 12), not only in the plugin's arms, and over the
@@ -477,11 +499,12 @@ times out is recorded as not run, never as zero survivors, the same rule R7's
 `mutation-not-run` ledger row follows.
 
 **What would convince.** In experiment 2, the plugin arm's verified share of the
-touched files rises by more than the noise floor and the control's does not, while
-its raw volume grows. That would answer the critic who says the plugin makes code
-bigger: bigger, and checked. If the plugin's volume grows and its verified share
-does not, its extractions are cost, and the over-abstraction skeptic's scorecard is
-where to look.
+change is high, and its verified share of the touched files rises by more than the
+noise floor while the control's does not, with the plugin's raw volume growing and
+its mixed volume not. That would answer the critic who says the plugin makes code
+bigger: bigger, and checked. If the plugin's volume grows and the verified share of
+its change is low, its extractions are cost, and the over-abstraction skeptic's
+scorecard is where to look.
 
 ### Method rules the literature agrees on
 
