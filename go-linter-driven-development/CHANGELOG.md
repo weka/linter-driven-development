@@ -25,6 +25,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Fixed
 
+- **The review names every file it skips.** A file with no extension (a Makefile, a
+  script with a shebang) was dropped from the review with no word on stderr, and a
+  dot in a directory name was read as the file's extension. The scope script now
+  counts every file that is not source and names it by the extension of its base
+  name, or as `no extension`.
 - **The mutation tool's install is pinned.** The `mutate` task that the setup
   command recommends installed `gremlins@latest`, against R7's own rule that the
   task installs a pinned version. It now installs `gremlins@v0.6.0`, the version
