@@ -57,7 +57,7 @@ isolated context, spawned with the package list)
   `<routing_table>` maps linter failure → owning rule's Fix pattern; its six-step
   stopping criteria and its commit apply); package-size escalations follow
   `<package_decomposition>` in @refactoring's `reference.md`
-  (`sed -n '/^<package_decomposition>/,/^<\/package_decomposition>/p; /^### Package decomposition/,$p'`); a `budget
+  (the section from `### Package decomposition` to the end); a `budget
   spent` escalation is mechanical leftover — spawn the lint-fixer again over the
   packages it names, at most three times per scope and never after a fresh one reports
   `FIXED: none` on them; a `no progress` escalation is not respawned. What is left at

@@ -321,7 +321,7 @@ Soft residue by file (139 lines):
 | `includes/scripts/ldd-doctor-skip-cases.sh` | 2 | 1 |
 | `rules/R7-test-placement.md` | 2 | 1 |
 | `skills/pre-commit-review/SKILL.md` | 2 | 1 |
-| `skills/pre-commit-review/reference.md` | 2 | 1 |
+| `skills/pre-commit-review/report.md` | 2 | 1 |
 | `agents/overabstraction-skeptic.md` | 1 | 1 |
 | `examples/storify-leaf-type.md` | 1 | 1 |
 | `includes/agents/lint-fixer/routing-table.md` | 1 | 1 |
