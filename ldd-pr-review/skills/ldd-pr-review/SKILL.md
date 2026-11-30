@@ -100,8 +100,10 @@ Rules for the modes:
      `<head>` is `headRepositoryOwner.login/headRepository.name`.
   2. `gh pr checkout <n> -R "$HOST/$BASE"`
   3. Fetch the base branch from the base repository, not from `origin`. Use the
-     remote whose fetch URL ends in `/$BASE` or `:$BASE`, with or without `.git`
-     (`git remote -v`). If there is none, use the URL `https://$HOST/$BASE.git`.
+     remote whose fetch URL names both the host and the repository: it ends in
+     `$HOST/$BASE` or `$HOST:$BASE`, with or without `.git` (`git remote -v`).
+     A URL with another host, or with an SSH alias in place of the host, does
+     not match. If no remote matches, use the URL `https://$HOST/$BASE.git`.
      Run `git fetch <remote or URL> <baseRefName>`, then
      `BASE_SHA=$(git rev-parse FETCH_HEAD)`.
   4. Make sure `git rev-parse HEAD` equals `headRefOid`. If it does not, stop:
@@ -112,6 +114,10 @@ Rules for the modes:
   `maintainerCanModify` true, you can also push when your value for
   `"$HOST/$BASE"` is one of these. Else run Phase 1, write the report, say why,
   and stop.
+- **Run every command from the repository root.** The scope script reviews
+  only the files under the folder it runs in. Record the path that
+  `git rev-parse --show-toplevel` prints, and start each command with
+  `cd <that path> &&`.
 - **A failed `git` or `gh` command stops the skill,** in every phase. Show its
   error. A failed command is not an empty scope.
 
@@ -348,8 +354,9 @@ Report the path.
   changed (`git diff $TREE HEAD`).
 - Push:
   - In PR mode, push to the PR's head: `git push <remote> HEAD:refs/heads/<headRefName>`.
-    `<remote>` is the remote whose push URL ends in `/<head>` or `:<head>`, with
-    or without `.git`, else the URL `https://$HOST/<head>.git`.
+    `<remote>` is the remote whose push URL names both the host and the
+    repository: it ends in `$HOST/<head>` or `$HOST:<head>`, with or without
+    `.git`. If no remote matches, use the URL `https://$HOST/<head>.git`.
   - In branch mode, push to the branch of the same name. When the upstream
     has the same name, push to its remote: `git push <remote> HEAD:refs/heads/<branch>`.
     Else push with `git push -u origin HEAD:refs/heads/<branch>`. Never push
