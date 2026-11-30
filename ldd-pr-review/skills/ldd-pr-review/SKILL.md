@@ -100,10 +100,11 @@ Rules for the modes:
      `<head>` is `headRepositoryOwner.login/headRepository.name`.
   2. `gh pr checkout <n> -R "$HOST/$BASE"`
   3. Fetch the base branch from the base repository, not from `origin`. Use the
-     remote whose fetch URL names both the host and the repository: it ends in
-     `$HOST/$BASE` or `$HOST:$BASE`, with or without `.git` (`git remote -v`).
-     A URL with another host, or with an SSH alias in place of the host, does
-     not match. If no remote matches, use the URL `https://$HOST/$BASE.git`.
+     remote whose fetch URL (`git remote -v`) is exactly
+     `https://$HOST/$BASE`, `git@$HOST:$BASE` or `ssh://git@$HOST/$BASE`, with
+     or without `.git`. Any other URL does not match, for example a mirror
+     whose path ends in `$HOST/$BASE`, or an SSH alias in place of the host.
+     If no remote matches, use the URL `https://$HOST/$BASE.git`.
      Run `git fetch <remote or URL> <baseRefName>`, then
      `BASE_SHA=$(git rev-parse FETCH_HEAD)`.
   4. Make sure `git rev-parse HEAD` equals `headRefOid`. If it does not, stop:
@@ -356,9 +357,13 @@ Report the path.
   changed (`git diff $TREE HEAD`).
 - Push:
   - In PR mode, push to the PR's head: `git push <remote> HEAD:refs/heads/<headRefName>`.
-    `<remote>` is the remote whose push URL names both the host and the
-    repository: it ends in `$HOST/<head>` or `$HOST:<head>`, with or without
-    `.git`. If no remote matches, use the URL `https://$HOST/<head>.git`.
+    `<remote>` is the remote whose push URL (`git remote get-url --push`) is
+    exactly `https://$HOST/<head>`, `git@$HOST:<head>` or
+    `ssh://git@$HOST/<head>`, with or without `.git`. If no remote matches,
+    use the URL `https://$HOST/<head>.git`. After the push, make sure the
+    `headRefOid` of `gh pr view <n> -R "$HOST/$BASE"` equals
+    `git rev-parse HEAD`. If it does not, report that the push did not reach
+    the PR.
   - In branch mode, push to the branch of the same name. When the upstream
     has the same name, push to its remote: `git push <remote> HEAD:refs/heads/<branch>`.
     Else push with `git push -u origin HEAD:refs/heads/<branch>`. Never push
