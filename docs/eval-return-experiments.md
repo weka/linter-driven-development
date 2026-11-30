@@ -422,11 +422,15 @@ that tests check grows faster. That claim can be measured, and the scorecard sho
 measure it instead of leaving volume as a charge against the plugin with no
 counterweight.
 
-The same measure separates the two kinds of growth that a line count cannot tell
-apart. Extracted logic was already in the code and becomes checkable. Speculative
-code (a feature nobody asked for, an option nothing sets, a branch nothing reaches)
-has no caller, so no test reaches it and no mutant on it is killed. The first raises
-the verified share; the second lowers it.
+The same measure tells checked growth from unchecked growth, which a line count
+cannot. Extracted logic was already in the code and becomes checkable, so it raises
+the verified share. Code that nothing reaches (an option nothing sets, a branch no
+input takes) has no test and no killed mutant, so it lowers the share, and layer B's
+unused-code count finds the part of it that has no caller. Neither figure says
+whether growth was asked for: a feature nobody requested can have callers and tests
+that kill every mutant, and a leaf with no production caller can be fully tested.
+Whether the growth belongs to the feature is layer C's question, read against the
+feature spec.
 
 **Which lines count.** The measure is taken over eligible lines: production lines
 that the language's coverage tool counts as statements. Test files, comments,
@@ -451,7 +455,11 @@ their libraries.
 | I/O | calls an effectful operation | a test at the rung that adds its layer covers it | coverage |
 | Orchestrating | calls no effectful operation itself, but calls a function of the module that does | an integration-style test covers it | coverage |
 
-A leaf package is one whose functions are all pure. Every other changed eligible
+Code that runs when a module or package is loaded (module-scope assignments in
+Python and TypeScript, package-level initializers and init functions in Go) is
+classed like a function: a module that reads the environment at import time does
+I/O even when none of its functions do. A leaf package is one whose functions are
+all pure and whose load-time code calls no effectful operation. Every other changed eligible
 line is unverified: no test covers it, or a mutant on it lived.
 
 Two counts sit beside verified volume and are never part of it:
@@ -500,14 +508,17 @@ checked, so flat is not a failure there.
 | high | up | the extraction claim holds: the additions are checked, and the touched code is more checkable than before |
 | high | flat | the additions are checked; the touched code was as checkable before, or already near 100% |
 | low | up | the additions fall short of the threshold; the aggregate rose because they are still checked at a higher rate than the code before them, or because code that was already there gained tests, or because unchecked code was deleted |
-| low | flat or down | the additions are unchecked; layer B's unused-code count says whether they are speculative or merely untested |
+| low | flat or down | the additions are unchecked; layer B's unused-code count says which of them have no caller |
 
 **Cost and scope.** It needs layer A's mutation run in every arm of the experiments
 that change code (2, 7, 9, 10, 12), not only in the plugin's arms. Without the
 no-plugin arm's figure there is nothing to compare against. The before-share needs
 its own run over each distinct pre-change tree, cached by the commit of that tree,
-code and tests together. In 2, 7, 9 and 10 every run starts from the fixture, so one
-baseline per fixture serves them. In 12 each feature starts from the previous
+code and tests together. In 2, 7 and 9 every run starts from the fixture, so one
+baseline per fixture serves them. In 10 each run starts from a tree with an injected
+bug and the failing test that exposes it, so each injected-bug tree gets its own
+baseline. R7 runs mutation only over a green suite, so that baseline is taken with
+the supplied failing test left out, and the run records that it was. In 12 each feature starts from the previous
 feature's result, so every step of every sequence gets its own baseline. The run is
 scoped to the touched leaf packages, as R7 scopes it, so it stays as fast as their
 tables. A run where the tool is missing or times out is recorded as not run, never
