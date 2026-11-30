@@ -91,6 +91,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Fixed
 
+- **The testing skill says not to install a missing mutation tool.** R7 already
+  said it, but the testing skill, which the agent follows while it writes tests,
+  named only the bar ("no untriaged survivor when the mutation tool runs"). In an
+  eval where the tool was missing, the agent installed it with `@latest` to reach
+  that bar. The skill now says: never install it, do R7's hand check, and write the
+  `mutation-not-run` row with the cause `not installed; run` the setup command.
 - **The review names every file it skips.** A file with no extension (a Makefile, a
   script with a shebang) was dropped from the review with no word on stderr, and a
   dot in a directory name was read as the file's extension. The scope script now
