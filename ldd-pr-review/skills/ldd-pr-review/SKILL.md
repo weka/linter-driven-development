@@ -184,7 +184,9 @@ it keeps the entries for the whole user or for this project, and drops a plugin
 that the settings disable. Without `jq`, it takes the first entry of the plugin that has an
 `installPath`, for any project and with no settings check. A plugin loaded only with `claude --plugin-dir` is not in that
 file. To route to it, the user starts the session with `LDD_PLUGIN_DIRS` set to
-its folder (":" between several): `LDD_PLUGIN_DIRS=<dir> claude --plugin-dir <dir>`.
+the absolute path of its folder (":" between several):
+`LDD_PLUGIN_DIRS=<absolute dir> claude --plugin-dir <absolute dir>`. A relative
+folder does not count.
 In Coverage, name each group's reviewer from `groups.txt`,
 and copy the note of an excluded group: it says why no plugin took the group.
 

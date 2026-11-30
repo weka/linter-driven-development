@@ -650,6 +650,15 @@ set_project() { mkdir -p "$REPO/.claude"; printf '{"enabledPlugins": {"linter-dr
 lookup_case "a folder in LDD_PLUGIN_DIRS reviews the group when no file lists it" 0 \
   'export LDD_PLUGIN_DIRS="/nonexistent:$GENERIC_DIR"' \
   'expect_exit 0 && expect_group d linter-driven-development'
+# COMPACT_COPY: a copy of the generic plugin whose plugin.json is on one line,
+# with a nested "name" before the top-level one.
+COMPACT_COPY='cp -R "$GENERIC_DIR" "$BUNDLE/p" && printf "{\"author\":{\"name\":\"x\"},\"name\":\"linter-driven-development\"}" > "$BUNDLE/p/.claude-plugin/plugin.json"'
+lookup_case "without jq, a one-line plugin.json in LDD_PLUGIN_DIRS names its plugin" 0 \
+  "$COMPACT_COPY"'; export LDD_PLUGIN_DIRS="$BUNDLE/p" LDD_JQ=/nonexistent/jq' \
+  'expect_exit 0 && expect_group d linter-driven-development'
+lookup_case "a relative folder in LDD_PLUGIN_DIRS does not count" 0 \
+  'ln -s "$GENERIC_DIR" "$REPO/.git/plug"; export LDD_PLUGIN_DIRS=".git/plug"' \
+  'expect_exit 1 && expect_group d -'
 lookup_case "an entry for this project reviews the group" 1 \
   'plugin_entry project "$REPO"' \
   'expect_exit 0 && expect_group d linter-driven-development'

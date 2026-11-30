@@ -232,10 +232,39 @@ plugin_cmd_prefix() {
   return 0
 }
 
+# _json_top_name <file>: the top-level "name" string of a JSON object, for a
+# run without jq. It reads the file in any layout, and skips a "name" inside a
+# nested object.
+_json_top_name() {
+  awk 'BEGIN { RS = "\001" } {
+    n = length($0); depth = 0; key = ""; want = 0; i = 1
+    while (i <= n) {
+      c = substr($0, i, 1)
+      if (c == "\"") {
+        str = ""; j = i + 1
+        while (j <= n) {
+          d = substr($0, j, 1)
+          if (d == "\\") { str = str substr($0, j, 2); j += 2; continue }
+          if (d == "\"") break
+          str = str d; j++
+        }
+        if (want) { print str; exit }
+        key = (depth == 1) ? str : ""; i = j + 1; continue
+      }
+      if (c == ":") want = (depth == 1 && key == "name")
+      else if (c == "{" || c == "[") { depth++; want = 0 }
+      else if (c == "}" || c == "]") { depth--; want = 0 }
+      else if (c == ",") { key = ""; want = 0 }
+      i++
+    }
+  }' "$1"
+}
 # How a plugin is found, in this order:
-#   1. LDD_PLUGIN_DIRS, a ":"-separated list of plugin folders (the folders a
-#      session loads with "claude --plugin-dir"): the first folder whose
-#      .claude-plugin/plugin.json has the name <n>.
+#   1. LDD_PLUGIN_DIRS, a ":"-separated list of absolute plugin folders (the
+#      folders a session loads with "claude --plugin-dir"): the first folder
+#      whose .claude-plugin/plugin.json has the name <n>. A relative folder
+#      does not count: the scripts run from --root, not from the caller's
+#      folder.
 #   2. The installed-plugins file (LDD_INSTALLED_PLUGINS names another file):
 #      the first entry for <n> that has an installPath, has the scope "user"
 #      or the scope "project" or "local" with a projectPath that holds $ROOT,
@@ -251,9 +280,9 @@ _plugin_lookup() {
   local name="$1" root="${ROOT:-$(pwd)}" jq="${LDD_JQ:-jq}" d n
   command -v "$jq" >/dev/null 2>&1 || jq=""
   while IFS= read -r d; do
-    [[ -n "$d" && -f "$d/.claude-plugin/plugin.json" ]] || continue
+    [[ "$d" == /* && -f "$d/.claude-plugin/plugin.json" ]] || continue
     if [[ -n "$jq" ]]; then n=$("$jq" -r '.name // ""' "$d/.claude-plugin/plugin.json" 2>/dev/null)
-    else n=$(sed -n 's/^[[:space:]]*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$d/.claude-plugin/plugin.json" | head -n 1); fi
+    else n=$(_json_top_name "$d/.claude-plugin/plugin.json"); fi
     if [[ "$n" == "$name" ]]; then printf 'dir\t%s\n' "$(cd "$d" && pwd)"; return 0; fi
   done < <(printf '%s\n' "${LDD_PLUGIN_DIRS:-}" | tr ':' '\n')
   local f="${LDD_INSTALLED_PLUGINS:-$HOME/.claude/plugins/installed_plugins.json}"
