@@ -83,7 +83,7 @@ export const isAppError = (e: unknown): e is AppError => e instanceof AppError
 
 async function fetchDevices(): Promise<Device[]> { // the adapter
   try {
-    return DeviceList.parse((await http.get('/devices')).data)
+    return DevicesSchema.parse((await http.get('/devices')).data)
   } catch (cause) {
     throw new AppError(kindOf(cause), 'GET /devices failed', { cause })
   }
