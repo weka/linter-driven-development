@@ -8,7 +8,7 @@ description: the go-mini, py-mini and ts-react-mini fixtures and their violation
 `go/fixture/go-mini/` in the evals repository is a small device-fleet backend: devices post heartbeats
 over HTTP, a scheduler runs snapshot jobs, alerts go out over channels, a status
 endpoint reports. It is written to be as bad as possible in exactly the ways the
-plugin's twelve rules describe, and no worse: every rule's falsifying questions have
+plugin's rules R1 to R12 describe, and no worse: every rule's falsifying questions have
 at least one plant that trips that question's own detection command, and every rule
 has a control — healthy code the plugin must leave alone. Recall is measured on
 plants, precision on controls.

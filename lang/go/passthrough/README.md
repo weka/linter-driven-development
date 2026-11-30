@@ -32,7 +32,7 @@ go-linter-driven-development/
 **Five layers, one fact per fact:**
 
 - **[`maxims.md`](maxims.md)** — the layer above the rules: named design maxims ("Tell, don't ask", "Duplication is far cheaper than the wrong abstraction", "Make the change easy…") as *questions*, each pointing at the rules that compile it. Maxims live only at the judgment points — design interrogation (@code-designing), escalation vocabulary (@refactoring), the skeptic's doctrine — and are banned from hunters: **maxims propose, evidence disposes.** A maxim that keeps convicting graduates into a rule.
-- **[`rules/`](rules/)** — R1–R12, each a self-contained hunter rulebook. A rule file states its Principle, Why, a real-world canonical before/after, Design guidance (forward), a Fix pattern (backward), and Falsifying questions (each phrased to *disprove* compliance, with a detect line — a grep or path pattern, an R9 gate question, a gap-linter script, or `judgment` — the detection script runs). A rule's content is normative in its file and nowhere else — everything else points at it.
+- **[`rules/`](rules/)** — R1–R13, each a self-contained hunter rulebook. A rule file states its Principle, Why, a real-world canonical before/after, Design guidance (forward), a Fix pattern (backward), and Falsifying questions (each phrased to *disprove* compliance, with a detect line — a grep or path pattern, an R9 gate question, a gap-linter script, or `judgment` — the detection script runs). A rule's content is normative in its file and nowhere else — everything else points at it.
 - **[`examples/`](examples/)** — deep worked case studies (full before/after code + the reasoning). Rules cite them by relative path instead of inlining long studies.
 - **[`skills/`](skills/)** — thin directional views (~100–150 lines) that *sequence* and *route* into the rules. They never restate rule content.
 - **[`agents/`](agents/)** — read-only or mechanical workers spawned in isolated contexts. **Agents get knowledge by reference — the spawn prompt names the relevant rule file's path and the scope bundle's, and the agent reads both in its first turn. Nothing is pasted, and agents do NOT invoke skills.**
@@ -90,6 +90,7 @@ Isolated contexts matter: the `lint-fixer` loop's token noise stays out of your 
 | R10 | [`rules/R10-concurrency-safety.md`](rules/R10-concurrency-safety.md) | Goroutines with owners and exit paths; shared state guarded where it lives; no production sleeps |
 | R11 | [`rules/R11-conditional-dispatch.md`](rules/R11-conditional-dispatch.md) | One dispatch owner per kind/variant family (Anti-IF): duplicated kind-switches become interface/map dispatch chosen once at the boundary; a single switch stays and goes exhaustive |
 | R12 | [`rules/R12-mutation-discipline.md`](rules/R12-mutation-discipline.md) | Mutation only through invariant-owning methods: constructors copy collections in, queries copy (or iterate) out, no query/modifier hybrids, no setters around validating constructors |
+| R13 | [`rules/R13-error-invariants.md`](rules/R13-error-invariants.md) | Error invariants: a bug crashes; an error is handled and logged once; adapters classify foreign errors; only public messages reach a client; secrets redact themselves; never inspect an error by its text |
 
 **Examples → rules demonstrated** (case law):
 
@@ -273,7 +274,7 @@ Skills are expert consultants you can call on demand. Name the skill in plain wo
 The [`@pre-commit-review`](skills/pre-commit-review/SKILL.md) report groups findings by urgency — all advisory, none block a commit:
 
 - 🐛 **Bugs** — fail at runtime regardless of rule (fix immediately)
-- 🔴 **Design Debt** — R1, R2, R4, R5, R6, R7, R8, R11, R12 (fix before commit recommended)
+- 🔴 **Design Debt** — R1, R2, R4, R5, R6, R7, R8, R11, R12, R13 (fix before commit recommended)
 - 🟡 **Readability Debt** — R3, R9, unclear naming (improves maintainability)
 - 🟢 **Polish** — minor idiomatic improvements, the skeptic's cheaper alternatives
 

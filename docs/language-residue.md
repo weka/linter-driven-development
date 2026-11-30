@@ -403,7 +403,7 @@ enforced in the linter phase through the repository's own `jsx-a11y` configurati
 the nine lint-coverable families are mechanical rows in the lint-fixer's table (an
 escalation when the honest fix is `role`, `tabIndex` and `onKeyDown` on a
 non-interactive element), and the review has no accessibility hunter, because the
-twelve rules have no accessibility rule and a binding cannot add one (hunters are
+thirteen rules have no accessibility rule and a binding cannot add one (hunters are
 spawned per core rule). What `jsx-a11y` cannot see — contrast, heading order, focus
 management, live regions — is the repository's axe run, which the plugin does not
 replace.

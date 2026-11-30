@@ -24,7 +24,7 @@ rendering, the same as for a plugin directory.
 | Section | Source |
 |---|---|
 | Mindset | nine maxims, chosen in the template, each rendered from its `**Ask:**` paragraph in `core/maxims.md` |
-| The twelve rules | per rule: the `## Principle` of `core/rules/Rn-*.md` through the binding's scalars; the binding's `handbook/Rn/example.md`, a before-and-after with an optional `> **In <Lang>:**` aside for the language's position, else the core default under `core/includes/handbook/Rn/`, the same shape in pseudocode closed by a `> **Spelling:**` aside that names the per-language form; the move names from the rule's Fix pattern |
+| The thirteen rules | per rule: the `## Principle` of `core/rules/Rn-*.md` through the binding's scalars; the binding's `handbook/Rn/example.md`, a before-and-after with an optional `> **In <Lang>:**` aside for the language's position, else the core default under `core/includes/handbook/Rn/`, the same shape in pseudocode closed by a `> **Spelling:**` aside that names the per-language form; the move names from the rule's Fix pattern |
 | House rules | first the shared rules `H1…`, each stated once in `core/includes/handbook/Hn/rule.md`, with the language's spelling aside and `**Review:**` line in the binding's `handbook/Hn/spelling.md` (a neutral core default stands in where a binding has none); then the binding's `handbook/house-rules.md`, the rules that exist only in that language (`G1…` for Go, `P1…` for Python), each a heading, a short principle and one `**Review:**` line |
 | Self-review | two or three question headlines per rule, chosen by number in the template from the binding's `rules/Rn/falsifying-questions.md`, plus every house rule's review line |
 | Mechanics | the profile's test, lint, lint-fix, suppression and doc-form scalars, plus the binding's `handbook/mechanics.md` rows |
@@ -109,7 +109,7 @@ in the binding's `profile.yaml` (a digest needs a handbook to point at) and writ
 `handbook/R1/example.md` to `handbook/R12/example.md`, `handbook/house-rules.md` and
 `handbook/mechanics.md` under `lang/<lang>/`. The examples have a core default, the
 pseudocode under `core/includes/handbook/`, so a language binding that leaves one out renders
-pseudocode where its readers expect their language: write all twelve. The house rules
+pseudocode where its readers expect their language: write all thirteen. The house rules
 and the mechanics rows have no core default, and a missing one fails the render with
 the include name. The shared house rules render from core defaults, and a binding
 adds `handbook/Hn/spelling.md` to replace the neutral spelling note with its own and

@@ -27,7 +27,7 @@ digest differs from its rendering.
 
 ## Templating
 
-Go `text/template` with the default delimiters. Core files use only three constructs:
+Go `text/template` with the default delimiters. Core files use only four constructs:
 
 - `{{.Plugin}}`, `{{.Lang}}`, `{{.CmdPrefix}}`, `{{.SrcGlob}}`, `{{.TestGlob}}`,
   `{{.ProjectMarker}}`, `{{.Nolint}}`, `{{.CommentPrefix}}`, `{{.DefaultTest}}`,
@@ -51,6 +51,10 @@ Go `text/template` with the default delimiters. Core files use only three constr
   but it may not include another file. An include sits at a block boundary — a bullet, paragraph,
   fence or table row — never inside a sentence; which text is an include and which is
   reworded in core is decided in `docs/language-residue.md`.
+- `{{invariantTable}}`, `{{invariantQuestions}}` and `{{invariantLabel "<rule>"}}` —
+  R13's invariant table, its falsifying questions and a setup-config comment, read
+  from `invariants.yaml`, the one source of the error invariants (`docs/generator.md`,
+  "The error invariants source"). That file is data and is never rendered.
 - `{{"{{"}}` — a literal `{{` in the rendered file. A core file that shows another
   tool's template text writes it this way: `{{"{{"}}.CLI_ARGS}}` renders to
   `{{.CLI_ARGS}}` (a Taskfile variable), and `${{"{{"}} github.base_ref }}` renders to
@@ -73,7 +77,7 @@ File-level rules the generator applies without template syntax:
   clean path inside the plugin is an error. `commands/wire-repo-brain.md` carries no
   prefix, so two installed bindings would both offer `/wire-repo-brain`; the second
   binding decides whether that command gets the prefix.
-- This README is documentation for `core/` itself and is never rendered. Editor and OS
+- This README and `invariants.yaml` are never rendered. Editor and OS
   droppings (`.DS_Store`, `._*`, `*.swp`, `*~`, `.#*`, `Thumbs.db`, `desktop.ini`) and
   any file or directory whose name the profile's `ignore` lists without a slash are never
   read as sources either.
