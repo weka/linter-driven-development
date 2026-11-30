@@ -624,9 +624,10 @@ else
   finish
 fi
 
-# A D-only diff on a plugin with no D row, with the plugin for any language
-# found in other ways: loaded with --plugin-dir, listed for another project,
-# listed for this project, or disabled in the settings.
+# Cases: a diff that changes only D files, on a plugin with no row for the D
+# language. Each case finds, or fails to find, the plugin for any language in
+# a different way.
+
 # plugin_entry <scope> <projectPath|-> — an installed-plugins file that lists
 # only linter-driven-development
 plugin_entry() {
@@ -666,9 +667,22 @@ lookup_case "the project settings.json enables a plugin the user settings disabl
 lookup_case "the project settings.local.json disables a plugin the project settings.json enables" 1 \
   "plugin_entry user -; set_project settings.json true; set_project settings.local.json false" \
   'expect_exit 1 && expect_has "is disabled in $REPO/.claude/settings.local.json"'
-lookup_case "an entry with no installPath does not count" 1 \
-  'plugin_entry user -; sed "/installPath/d; s/\"user\",/\"user\"/" "$BUNDLE/installed.json" > "$BUNDLE/x.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/x.json"' \
-  'expect_exit 1 && expect_not "at null"'
+NO_PATH='plugin_entry user -; sed "/installPath/d" "$BUNDLE/installed.json" > "$BUNDLE/x.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/x.json"'
+lookup_case "an entry with no installPath does not count, and the note says so" 1 \
+  "$NO_PATH" \
+  'expect_exit 1 && expect_has "linter-driven-development is listed with no installPath in $BUNDLE/x.json"'
+lookup_case "without jq, an entry with no installPath does not take the next plugin's folder" 0 \
+  "$NO_PATH"'; sed "s|^  }$|  , \"other@m\": [ { \"scope\": \"user\", \"installPath\": \"/other/plugin\" } ] }|" "$BUNDLE/x.json" > "$BUNDLE/y.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/y.json" LDD_JQ=/nonexistent/jq' \
+  'expect_exit 1 && expect_has "linter-driven-development is listed with no installPath in $BUNDLE/y.json" && expect_not "/other/plugin"'
+lookup_case "an entry with an unknown scope does not count, and the note names the scope" 1 \
+  'plugin_entry managed -' \
+  'expect_exit 1 && expect_has "listed with an unknown scope (managed)"'
+lookup_case "a zero-byte installed-plugins file is named as empty" 1 \
+  ': > "$BUNDLE/installed.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/installed.json"' \
+  'expect_exit 1 && expect_has "linter-driven-development: $BUNDLE/installed.json is empty"'
+lookup_case "an installed-plugins file jq cannot parse is named with the jq error" 1 \
+  'printf "{\n" > "$BUNDLE/installed.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/installed.json"' \
+  'expect_exit 1 && expect_has "linter-driven-development: jq cannot read $BUNDLE/installed.json: jq: "'
 lookup_case "an empty installed-plugins file names the plugin as not listed" 1 \
   'printf "{\"version\": 2, \"plugins\": {}}\n" > "$BUNDLE/installed.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/installed.json"' \
   'expect_exit 1 && expect_has "linter-driven-development is not listed in $BUNDLE/installed.json"'

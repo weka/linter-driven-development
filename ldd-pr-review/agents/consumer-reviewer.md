@@ -13,7 +13,7 @@ You are read-only. You never edit code and never block a commit.
 A `SKILL.md`, a prompt builder, an output-contract file, a runbook's SQL, a
 dashboard query — these are programs executed by an agent, a human, or a database.
 If they instruct a consumer to group, filter, join, or copy a value, a wrong
-instruction is a bug with the same blast radius as wrong code. Review them as code.
+instruction is a bug with the same effect as wrong code. Review them as code.
 
 (This agent exists because a review round scoped itself to the code diff and missed a
 skill file that told an agent to group chains by a bare name, silently dropping one

@@ -26,7 +26,8 @@ Also install the weka-ldd language plugin for each language you review:
 `ts-react-linter-driven-development`, or `linter-driven-development` for other
 languages. The skill uses the generic plugin when a language plugin is missing.
 
-The skill also needs `git`, and `gh` to review a pull request by number.
+The skill also needs `git`, and `gh` to review a pull request by number. The
+scope script needs `jq` to check the scope and the settings of an installed plugin.
 
 ## Use
 

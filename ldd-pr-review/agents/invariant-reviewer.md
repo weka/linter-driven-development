@@ -46,7 +46,7 @@ does damage. Hunt the second.
 - **Consistency with existing repo conventions is NOT a defence.** A pattern used
   fifteen times elsewhere can still be wrong here, because this diff just changed
   what the value means. Judge against the new contract, not the codebase's habits.
-  (This exact mistake is why this agent exists: a reviewer blessed a swallowed
+  (This exact mistake is why this agent exists: a reviewer accepted a swallowed
   write error because sibling code swallowed errors too, while the diff had just
   made absence of that value mean something specific.)
 - Every finding needs evidence — grep, file:line, traced path — plus a concrete

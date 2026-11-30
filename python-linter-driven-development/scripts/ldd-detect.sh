@@ -169,7 +169,7 @@ fi
 #   plugin_cmd_prefix <name>  the prefix of that plugin's commands, as in
 #                             /<prefix>-setup
 #   installed_plugin_dir <n>  the folder of plugin <n> that this session can
-#                             use, or "" when there is none (see below)
+#                             use, or "" when there is none
 #   plugin_absence_reason <n> why installed_plugin_dir found no folder
 GENERIC_PLUGIN='linter-driven-development'
 
@@ -262,10 +262,13 @@ _plugin_lookup() {
   [[ -f "$f" ]] || { printf 'why\t%s\n' "$name is not installed (no $f)"; return 0; }
   if [[ -z "$jq" ]]; then
     d=$(awk -v key="\"$name@" '
-      index($0, key) { found = 1; next }
-      found && /"installPath"/ { sub(/^[^:]*:[ \t]*"/, ""); sub(/".*$/, ""); print; exit }
+      index($0, key) { if (/"installPath"/) exit; found = 1; next }
+      found && /"[^"]*@[^"]*"[[:space:]]*:/ { exit }
+      found && /"installPath"/ { sub(/^[^:]*:[ \t]*"/, ""); sub(/".*$/, ""); print; done = 1; exit }
+      END { if (found && !done) print "-" }
     ' "$f")
-    if [[ -n "$d" ]]; then printf 'dir\t%s\n' "$d"
+    if [[ "$d" == "-" ]]; then printf 'why\t%s\n' "$name is listed with no installPath in $f"
+    elif [[ -n "$d" ]]; then printf 'dir\t%s\n' "$d"
     elif grep -q "\"$name@" "$f"; then printf 'why\t%s\n' "$name is in $f, but without jq the file must have one key per line"
     else printf 'why\t%s\n' "$name is not listed in $f"; fi
     return 0
@@ -273,15 +276,26 @@ _plugin_lookup() {
   local hits key path settings s v why=""
   # One line per entry: "dir TAB key TAB path" for an entry of this session,
   # else one "why" line.
-  hits=$("$jq" -r --arg n "$name@" --arg root "$root" '
+  if ! hits=$("$jq" -r --arg n "$name@" --arg root "$root" '
     [(.plugins // {}) | to_entries[] | select(.key | startswith($n)) | .key as $k | .value[] | . + {key: $k}] as $all
     | [$all[] | select(.installPath != null and (.scope == "user"
           or ((.scope == "project" or .scope == "local") and .projectPath != null
               and (.projectPath as $pp | $root == $pp or ($root | startswith($pp + "/"))))))] as $here
     | if ($here | length) > 0 then $here[] | "dir\t\(.key)\t\(.installPath)"
-      elif ($all | length) > 0 then "why\tlisted only for another project (\([$all[] | .projectPath // .scope] | join(", ")))"
-      else "why\tnot listed" end' "$f" 2>/dev/null) || hits=$'why\tnot readable'
+      elif ($all | length) > 0 then "why\t" + ([
+          ([$all[] | select(.installPath == null)] | select(length > 0) | "listed with no installPath"),
+          ([$all[] | select(.installPath != null and (.scope == "project" or .scope == "local") and .projectPath != null) | .projectPath]
+            | select(length > 0) | "listed only for another project (\(join(", ")))"),
+          ([$all[] | select(.installPath != null and (.scope == "project" or .scope == "local") and .projectPath == null)]
+            | select(length > 0) | "listed for a project with no projectPath"),
+          ([$all[] | select(.installPath != null and .scope != "user" and .scope != "project" and .scope != "local") | .scope // "none"]
+            | unique | select(length > 0) | "listed with an unknown scope (\(join(", ")))")
+        ] | join("; "))
+      else "why\tnot listed" end' "$f" 2>&1); then
+    printf 'why\t%s\n' "$name: jq cannot read $f: ${hits##*$'\n'}"; return 0
+  fi
   case "$hits" in
+    "") printf 'why\t%s\n' "$name: $f is empty"; return 0 ;;
     why*) printf 'why\t%s %s in %s\n' "$name is" "${hits#why	}" "$f"; return 0 ;;
   esac
   if [[ -n "${LDD_USER_SETTINGS+x}" ]]; then settings="$LDD_USER_SETTINGS"

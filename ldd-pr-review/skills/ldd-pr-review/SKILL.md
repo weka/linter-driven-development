@@ -78,6 +78,10 @@ Rules for the modes:
   Never fix, commit or push in this mode: the changes belong to the user.
 - **Branch and PR modes need a clean working tree.** Run `git status --porcelain`.
   If it prints a line, stop and tell the user. Phase 4 commits only the fixes.
+- **Branch mode never commits on the base branch.** Record the branch:
+  `git symbolic-ref --short HEAD`. Stop on a detached HEAD. Stop when the branch
+  is `<base>` without its `<remote>/` prefix, or the default branch of `origin`
+  (`git symbolic-ref --short refs/remotes/origin/HEAD`, without `origin/`).
 - **Shell variables do not live from one Bash call to the next.** Where this
   skill writes `$BASE`, `$BASE_SHA`, `$HOST` or `$PRE`, record the value when
   you get it, and write that value in each later command.
@@ -162,13 +166,17 @@ Coverage. Steps 3 and 4 get the whole diff, so they review the other files.
 The scope script puts code of a language with no row of its own in the group
 `other`, which the generic plugin reviews. It drops a file whose extension is on
 no list, and names those extensions on stderr. After it runs, compare the changed
-code files with the files it bundled (`files.txt` of each group; `groups.txt`
-lists the groups).
+code files with the files it bundled: `files.txt` of each group, minus the lines
+marked `not bundled`. With several groups, or with one group that another plugin
+reviews, or with one group that no plugin reviews, `groups.txt` lists the
+groups. Else there is no `groups.txt`, and the plugin you invoked reviewed the
+one group.
 
 The scope script routes each group by its own lookup, not by the skills this
-session loaded. It reads `~/.claude/plugins/installed_plugins.json`, keeps the
-entries for the whole user or for this project, and drops a plugin that the
-settings disable. A plugin loaded only with `claude --plugin-dir` is not in that
+session loaded. It reads `~/.claude/plugins/installed_plugins.json`. With `jq`,
+it keeps the entries for the whole user or for this project, and drops a plugin
+that the settings disable. Without `jq`, it takes the first entry of the plugin that has an
+`installPath`, for any project and with no settings check. A plugin loaded only with `claude --plugin-dir` is not in that
 file. To route to it, the user starts the session with `LDD_PLUGIN_DIRS` set to
 its folder (":" between several): `LDD_PLUGIN_DIRS=<dir> claude --plugin-dir <dir>`.
 In Coverage, name each group's reviewer from `groups.txt`,
@@ -187,7 +195,7 @@ are the roles whose absence let real bugs through.
 | A new or changed DB write, persisted mutation, or file write | `ldd-pr-review:write-dataflow-reviewer` | Write correct on the happy path only; replace-vs-merge data loss |
 | A value given new meaning: presence/absence asserting a fact, a sentinel, a new enum, a validated type | `ldd-pr-review:invariant-reviewer` | A swallowed failure turning a missing record into a confidently wrong one |
 | Any new or changed field, column, or API property | `ldd-pr-review:consumer-reviewer` | A reader — including a `SKILL.md` — that was never updated |
-| Any row-mutating migration (`UPDATE`/`DELETE`/backfill) | `ldd-pr-review:migration-reviewer` | An over-broad predicate rewriting an unknown value into a plausible lie |
+| Any row-mutating migration (`UPDATE`/`DELETE`/backfill) | `ldd-pr-review:migration-reviewer` | An over-broad predicate rewriting an unknown value into a wrong value that looks valid |
 | Any non-trivial PR | `ldd-pr-review:cold-adversary` | Whatever nobody enumerated |
 
 ### 4. General review agents (pr-review-toolkit)
@@ -210,7 +218,8 @@ Not spawned, on purpose:
 - `type-design-analyzer` — the ldd primitive-obsession, self-validating-types
   and mutation-discipline hunters, plus the over-abstraction skeptic, own type
   design. If step 2 did not bundle a changed code file (no weka-ldd plugin, an
-  excluded language group, or a code extension on no list), spawn
+  excluded language group, a code extension on no list, or a file that
+  `files.txt` marks `not bundled`), spawn
   `pr-review-toolkit:type-design-analyzer` for those files after step 2's scope
   script runs, and name the files in Coverage.
   Do not send a generated file. A file is generated when one of its first 10
@@ -254,7 +263,7 @@ The Result column takes one of these values:
 A reviewer that failed is never `clean`. If any row is `failed` or `partial`, say
 so in the first line under the `# Review` heading.
 
-**The unanswered-questions section is not filler** — it is where the next bug lives.
+**The unanswered-questions section is not filler** — a bug that no reviewer found is often in it.
 Never drop it.
 
 ## Phase 2 — FIX
@@ -279,8 +288,8 @@ Never drop it.
   - `gate-written`: a change a gate made that the repository needs, for example
     regenerated code or a formatter change.
   - `artifact`: a change the repository does not need, for example coverage
-    output or a cache. Remove it: `git restore --source=$PRE -- <path>` for a
-    tracked file, delete an untracked one. Never stage it.
+    output or a cache. Remove it: `git restore --staged --worktree --source=$PRE -- <path>`
+    for a tracked file, delete an untracked one. Never stage it.
 
   The `fix` and `gate-written` paths are the **reviewed list**. Record the
   content of each one: `git hash-object <path>`, or `deleted` for a path that
@@ -307,10 +316,12 @@ Outcome handling:
   leave them in the working tree.
 - Clean, or only polish: go to Phase 4.
 - A real bug in a fix: fix it, re-run the gates, go to Phase 4. No second Phase 3.
-  The Phase 2 rule for a failed gate applies here too. Add the paths of this fix
-  to the reviewed list, and record their content again.
+  The Phase 2 rule for a failed gate applies here too. Then classify the changed
+  paths again as in Phase 2: this is the new reviewed list, with its content
+  recorded again.
 - A fix that cannot be made safe without a design change: revert that fix
-  (`git restore --source=$PRE -- <path>`, or remove a new file), and keep the
+  (`git restore --staged --worktree --source=$PRE -- <path>`, or remove a new
+  file), and keep the
   other fixes. If the unsafe fix shares a file with a safe fix, revert only its
   lines. Then remove every `gate-written` change the same way, because a
   generator does not delete the output of a reverted input. Re-run the gates,
@@ -339,8 +350,11 @@ Report the path.
   - In PR mode, push to the PR's head: `git push <remote> HEAD:refs/heads/<headRefName>`.
     `<remote>` is the remote whose push URL ends in `/<head>` or `:<head>`, with
     or without `.git`, else the URL `https://$HOST/<head>.git`.
-  - In branch mode, push to the branch's upstream. If the branch has no
-    upstream, push with `-u` to `origin/<branch>`.
+  - In branch mode, push to the branch of the same name. When the upstream
+    has the same name, push to its remote: `git push <remote> HEAD:refs/heads/<branch>`.
+    Else push with `git push -u origin HEAD:refs/heads/<branch>`. Never push
+    to an upstream with another name: a branch made from `origin/main` has
+    `main` as its upstream.
 
   Read the exit code of `git push`. If it is not 0, report the error and the
   local commit, and do not report the commit as pushed.

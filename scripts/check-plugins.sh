@@ -30,12 +30,13 @@ check_name() {
   fi
 }
 
+command -v jq >/dev/null 2>&1 || { echo "check-plugins: jq is not installed"; exit 2; }
 if ! jq -e . "$manifest" >/dev/null 2>&1; then
   echo "check-plugins: $manifest is not valid JSON"
   exit 1
 fi
-# One line per plugin: name TAB source. A source that is not a relative path (a
-# GitHub or URL source) is not in this repo, so the script cannot check it.
+# One line per plugin: name TAB source. A source that is not a path (a GitHub or
+# URL source) fails the check: that plugin is not in this repo.
 if ! entries=$(jq -er '.plugins | if length == 0 then error("no plugins") else .[] end
     | [(.name // error("a plugin has no name")),
        (.source | if type == "string" then . else error("plugin \(.) has a source that is not a path") end)]

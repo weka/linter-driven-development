@@ -143,8 +143,10 @@ it:
 
 The report is one report with a section per language; a group with no findings is
 reported as such, never dropped. The same split applies in `/ldd-review`,
-`/ldd-quickfix`, `/ldd-analyze` and the orchestrator's review phase. Installed
-plugins are read from `~/.claude/plugins/installed_plugins.json`.
+`/ldd-quickfix`, `/ldd-analyze` and the orchestrator's review phase. A plugin
+counts when its own folder is in `LDD_PLUGIN_DIRS`, or when
+`~/.claude/plugins/installed_plugins.json` lists it. With `jq`, the entry must be
+for the user or this project, and the settings must not disable it.
 
 ## The Five-Phase Flow
 

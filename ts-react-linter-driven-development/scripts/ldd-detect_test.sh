@@ -42,6 +42,8 @@ NO_PLUGINS=$(mktemp)
 printf '{ "version": 2, "plugins": {} }\n' > "$NO_PLUGINS"
 SIBLINGS_FILE=$(mktemp)
 export LDD_INSTALLED_PLUGINS="$NO_PLUGINS"
+# The user's own session must not reach the cases.
+unset LDD_PLUGIN_DIRS LDD_USER_SETTINGS LDD_JQ
 trap 'rm -f "$NO_PLUGINS" "$SIBLINGS_FILE"' EXIT
 
 # ---------- harness ----------

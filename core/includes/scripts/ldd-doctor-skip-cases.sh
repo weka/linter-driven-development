@@ -21,6 +21,17 @@ else
     && { [[ -z "$OUT" ]] || bad "stdout is not empty"; } && ok
   finish
 
+  begin "doctor: with --root ., a plugin installed for this project takes its language"
+  if ! command -v jq >/dev/null 2>&1; then skip "jq is not installed"
+  else
+    mkdir -p "$REPO/plugin"; installed_fixture go-linter-driven-development
+    sed "s|\"scope\": \"user\",|\"scope\": \"project\", \"projectPath\": \"$REPO\",|" "$REPO/installed.json" > "$REPO/project.json"
+    write_src "src/a.go" 1
+    LDD_INSTALLED_PLUGINS="$REPO/project.json" LDD_JQ="$(command -v jq)" run_doctor --tsv
+    expect_exit 3 && expect_has "go-linter-driven-development is installed and checks this language" && ok
+  fi
+  finish
+
   begin "doctor: a language with no recommended config still ends the generic doctor with exit 2"
   mkdir -p "$REPO/plugin"; installed_fixture go-linter-driven-development
   write_src "src/a.go" 1; write_src "src/b.rs" 1

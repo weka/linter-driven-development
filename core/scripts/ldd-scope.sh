@@ -36,8 +36,10 @@
 # language with no installed plugin of its own is bundled here when this block
 # has a row for it, else by the linter-driven-development plugin when it is
 # installed, else the group is excluded and every one of its files is named on
-# stderr with the reason. The installed plugins are read from ~/.claude/plugins/installed_plugins.json
-# (LDD_INSTALLED_PLUGINS names another file).
+# stderr with the reason. A plugin is found as installed_plugin_dir in the
+# language table says: its folder in LDD_PLUGIN_DIRS, else an entry of the
+# installed-plugins file; with jq, only an entry for the user or this project
+# that the settings do not disable.
 #
 # One group reviewed here writes the bundle flat under --out. Several groups,
 # or one group another plugin reviews, write groups.txt under --out and one
