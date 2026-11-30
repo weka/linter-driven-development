@@ -23,9 +23,8 @@ and reporting: this skill spawns agents and reports; it never edits code, never 
 findings, never blocks a commit. Rule knowledge lives once in `../../rules/`; agents get
 the paths of their rules and read them themselves in their first turn — the parent never
 pastes a rule, and agents do not invoke skills. Each step's long form is in
-`reference.md` here. The Bash call the step already makes prints its heading lines with
-`grep -n`, and the Read tool reads the section by offset and limit — never the file
-whole, never `sed`: Claude Code refuses a `sed` with a pattern address on a plugin file.
+a file of its own here — `hunt-focus.md`, `agents.md`, `report.md` — which that step
+reads whole with the Read tool, at the moment it needs it, never before.
 </objective>
 
 <timing>
@@ -54,9 +53,8 @@ mid-implementation net; this pass is the verification net on finished work.
 In-context, cheap, no agents yet. One Bash command resolves the scope, writes the scope
 bundle and runs the detection pass over it — the plugin's two review scripts, never a
 recipe or a grep composed here in their place:
-`S=<this skill dir>/../../scripts; out=$(bash "$S/ldd-scope.sh" <rung>); code=$?; echo "$out"; case "$out" in *'nothing to review') ;; *) (( code == 0 )) && { B=${out##* }; bash "$S/ldd-detect.sh" "$B" && grep -n '^## ' <this skill dir>/reference.md; } ;; esac`
-Then read the **Hunt focus** section of `reference.md` with the Read tool: from its
-heading line to the line before `## Waiting for agents`.
+`S=<this skill dir>/../../scripts; out=$(bash "$S/ldd-scope.sh" <rung>); code=$?; echo "$out"; case "$out" in *'nothing to review') ;; *) (( code == 0 )) && { B=${out##* }; bash "$S/ldd-detect.sh" "$B"; } ;; esac`
+Then read `<this skill dir>/hunt-focus.md` with the Read tool.
 `<rung>` is the scope from `<inputs>` as `ldd-scope.sh` takes it: the explicit files
 or directories as arguments (a directory stands for the source files under it),
 `--base <ref>` for the branch against its base, `--all` for the whole repository,
@@ -132,8 +130,7 @@ test-file pattern when one was passed, `comments.txt`, `hits.tsv`, `hits-all.tsv
 written here. One Bash
 command, only when the scope is not empty, lists every rule path the prompts will
 carry and prints, with `grep -n '^##'`, the heading lines of the doctrine files that
-steps 3 and 3b name. Then one Read of `<this skill dir>/reference.md`, from
-`## Waiting for agents` to the line before `## The merged report`, gives how agents
+steps 3 and 3b name. Then one Read of `<this skill dir>/agents.md` gives how agents
 are waited for, what each returns and what their verdicts do — so steps 2, 3 and 3b
 cost one read. The bundle is the
 only thing this review writes; hunters and the critic get its path, the skeptic does
@@ -279,7 +276,7 @@ verdicts are 🟡 Readability Debt ("Critic verdicts", read in step 2).
 </step_3b_comment_critic>
 
 <step_4_merged_report>
-Before writing, read `reference.md` with the Read tool from `## The merged report` to its end — the cluster
+Before writing, read `<this skill dir>/report.md` with the Read tool — the cluster
 pass, the category map, the line shape, the reconciliation and the worked example —
 once, now. The contract it spells out, kept whatever the scope:
 
@@ -313,7 +310,7 @@ once, now. The contract it spells out, kept whatever the scope:
   are repeated under one `## <language> — <plugin>` heading per group, in the order
   of `groups.txt`. A group with no hit is one line under its heading — `no hits —
   <n> files` — and an excluded group one line with the scope script's reason; neither
-  is ever left out ("Several languages", read in `reference.md` before writing).
+  is ever left out ("Several languages", read in `report.md` before writing).
 - **Categories**: 🐛 Bugs · 🟠 New Practice · 🔴 Design Debt · 🟡 Readability Debt (R3,
   R9, the critic's non-KEEP verdicts) · 🟢 Polish (the skeptic's cheaper alternatives).
 - **One line per finding**: `file:line | R<N> Q<n>: evidence in the question's own
