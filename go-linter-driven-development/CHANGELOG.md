@@ -25,6 +25,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Fixed
 
+- **The mutation tool's install is pinned.** The `mutate` task that the setup
+  command recommends installed `gremlins@latest`, against R7's own rule that the
+  task installs a pinned version. It now installs `gremlins@v0.6.0`, the version
+  measured in the mutation tooling notes.
 - **The recommended golangci-lint config enables `bodyclose`.** R10 leaves unclosed
   response bodies to the linter, but `setup/golangci.yaml` did not enable
   `bodyclose`, so nothing reported them.

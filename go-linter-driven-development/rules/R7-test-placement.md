@@ -126,7 +126,7 @@ private-function test.
   that hold. In CI, `--threshold-efficacy` with the same `--timeout-coefficient` on that package only, never on `./...`, so
   orchestrator packages are not mutated. `/go-ldd-setup` recommends the install:
   a `mutate` target beside `test` and `lint` in the repository's Taskfile or Makefile
-  that runs `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest` and then
+  that runs `go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0` and then
   `gremlins unleash --timeout-coefficient 50 ./<leaf>`; with no task runner, that `go install` line for
   the developer to run. Never substitute a different invocation. When `gremlins` is
   not on `PATH` at the time of a check, do not install it and do not propose it: do
