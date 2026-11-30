@@ -204,6 +204,12 @@ func TestParse_Enabled(t *testing.T) {
 			off: []string{"B905"},
 		},
 		{
+			name: "ruff: a selector matches by linter, not by string prefix", linter: routing.Ruff,
+			config: "[lint]\nselect = [\"B\", \"S\", \"F\", \"PL\"]\n",
+			on:     []string{"B904", "S110", "F401", "PLR0913", "PLW0603"},
+			off:    []string{"BLE001", "SIM115", "FBT001", "PGH003"},
+		},
+		{
 			name: "ruff: a single-quoted ignore", linter: routing.Ruff, config: "[lint]\nextend-select = [\"B904\", \"C901\"]\nignore = ['B904']\n",
 			on:  []string{"C901"},
 			off: []string{"B904"},
@@ -300,6 +306,10 @@ func TestParse_Errors(t *testing.T) {
 		{name: "unknown linter", linter: "pylint", config: "x", want: "unknown linter"},
 		{name: "golangci not yaml", linter: routing.GolangciLint, config: "linters: [", want: "golangci-lint config"},
 		{name: "golangci enables nothing", linter: routing.GolangciLint, config: "version: \"2\"\n", want: "enables no rule"},
+		{name: "golangci default all", linter: routing.GolangciLint, config: "version: \"2\"\nlinters:\n  default: all\n", want: `linters.default "all" is not read by the check`},
+		{name: "golangci default fast", linter: routing.GolangciLint, config: "version: \"2\"\nlinters:\n  default: fast\n", want: `linters.default "fast"`},
+		{name: "ruff empty select", linter: routing.Ruff, config: "[lint]\nselect = [\"\"]\n", want: "select holds an empty selector"},
+		{name: "ruff empty ignore", linter: routing.Ruff, config: "[lint]\nextend-select = [\"B904\"]\nignore = [\" \"]\n", want: "ignore holds an empty selector"},
 		{name: "ruff unclosed array", linter: routing.Ruff, config: "extend-select = [\n  \"C901\",\n", want: "ruff config"},
 		{name: "ruff unclosed ignore", linter: routing.Ruff, config: "select = [\"C901\"]\nignore = [\n", want: "ruff config"},
 		{name: "eslint wrong file", linter: routing.ESLint, config: "# a ruff file\n", want: "enables no rule"},

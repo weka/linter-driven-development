@@ -335,6 +335,7 @@ fi
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 SETUP_DIR="$(cd "$(dirname "$0")/.." && pwd)/setup"
 cd "$ROOT" || exit 2
+ROOT=$(pwd)
 [[ -z "$OPT_CONFIG" || -f "$OPT_CONFIG" ]] || die "--config: not a file: $OPT_CONFIG"
 
 {{include "scripts/ldd-langs.sh"}}
