@@ -198,7 +198,7 @@ differently from the other bindings:
   language, else to this plugin's block, else to the generic plugin, else it is
   excluded and every file of it named. The detection script knows five detect
   kinds; `Detect-script: <script> <subcommand> [--flag …]` runs a sibling script
-  from an allowlist (today `ldd-lint`, with `file-length` or `package-size`) once
+  from an allowlist (today `ldd-lint`, with `file-length`, `package-size` or `error-text`) once
   per distinct line and records its findings as `script` rows. A script that
   exits other than 0 makes its counts row `inconclusive`, and the linter's
   threshold lines print under the `R9 gate:` line.

@@ -12,3 +12,5 @@
 | `PLR2004` on an enum-shaped string | rules/R1-primitive-obsession.md ("Name enum strings" move) |
 | ty `invalid-return-type` / mypy `return-value` on a `return None` from a `-> X` function | rules/R1-primitive-obsession.md (Q4 — a sentinel, never a `# ty: ignore` or `# type: ignore`) |
 | ty `invalid-argument-type` / mypy `arg-type` for `None` passed to an `X` parameter | rules/R2-self-validating-types.md (Q6 — fix the caller or introduce a Null Object; never widen the parameter to `X \| None`) |
+| `TRY400` / `TRY401` (logging in `except`) | rules/R13-error-invariants.md (Log at the Owner: rewrite the log call by hand, never ruff's fix alone) |
+| `TRY002` (a bare `Exception`); `scripts/ldd-lint.sh error-text` findings | rules/R13-error-invariants.md (raise a domain subclass; Move Function into the adapter) |

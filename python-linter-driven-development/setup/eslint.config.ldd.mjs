@@ -21,7 +21,9 @@
 // imports, formatting) are the repository's own choice, and so is
 // no-restricted-syntax on import.meta.env outside the config module (R8): the
 // config module's path is the repository's. A repository that sets its own
-// no-restricted-syntax replaces the selectors below: copy them into its list.
+// no-restricted-syntax replaces the selectors below: copy them into its list. An
+// error inside a template string is left to review: most of them are log lines,
+// and a log is not a trust boundary.
 //
 // Adopt it on an existing codebase with ESLint's bulk suppressions: run
 // `npx eslint --suppress-all` once to record today's violations, so only new ones
@@ -101,7 +103,7 @@ export default [
       'sonarjs/no-ignored-exceptions': 'error', // I4 (handle once, log once)
       // I1 (only an explicit public message crosses a trust boundary): no `error as AxiosError`
       '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
-      // I5 (inspect by identity, kind or behaviour, never by text)
+      // I1 (only an explicit public message crosses a trust boundary), I5 (inspect by identity, kind or behaviour, never by text)
       'no-restricted-syntax': ['error',
         {
           selector: "CallExpression[callee.property.name=/^(includes|startsWith|endsWith|match)$/] > MemberExpression.callee > MemberExpression.object[property.name='message'][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",

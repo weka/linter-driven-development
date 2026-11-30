@@ -203,8 +203,8 @@ Category mapping:
 
 - 🐛 **Bugs** — will fail at runtime regardless of rule (undefined returned as a value,
   cancellation severed by a manufactured root context, R10 async task leaks and
-  unguarded concurrent writes, R13 error text or a secret that reaches a client or a
-  log): fix immediately.
+  unguarded concurrent writes, R13 error text that reaches a client or a secret that
+  reaches an error or a log): fix immediately.
 - 🟠 **New Practice (when in Rome)** — the when-in-Rome check's findings: a
   mechanism, dependency, framework, or convention the host repo does not already
   use, introduced without discussion. Advisory like everything else, but flag it
@@ -213,8 +213,8 @@ Category mapping:
 - 🔴 **Design Debt** — R1, R2, R4, R6, R7, R8, R10's non-crash findings (production
   sleeps, fire-and-forget ownership, mutex placement), R11 (duplicated discriminators,
   boundary leaks), R12 (leaked mutable internals, unvalidated setters), R13's
-  findings other than a leak (an error's text or a secret that reaches a client or a
-  log is a 🐛 Bug), and R5
+  findings other than a leak (error text that reaches a client, or a secret that
+  reaches an error or a log, is a 🐛 Bug), and R5
   (advisory — never blocks; the user may have valid reasons): fix before commit
   recommended.
 - 🟡 **Readability Debt** — R3, R9, unclear naming, and the comment-critic's

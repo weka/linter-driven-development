@@ -15,5 +15,7 @@
 | `react/no-array-index-key` when the item has no id field | rules/R1-primitive-obsession.md (the list element has no identity — a missing type, not a key problem) |
 | `jsx-a11y/click-events-have-key-events` / `no-static-element-interactions` / `interactive-supports-focus` when the honest fix is `role` + `tabIndex` + `onKeyDown` on a non-interactive element | escalate — a design question for the component |
 | `import/no-mutable-exports` / `no-restricted-syntax` on `import.meta.env` outside the config module | rules/R8-no-globals.md |
+| `sonarjs/no-ignored-exceptions`; `@typescript-eslint/consistent-type-assertions` on a caught error; `no-restricted-syntax` on an error's `message`, `String(error)` or `JSON.stringify(error)` | rules/R13-error-invariants.md (Extract Gateway: the API client throws `AppError`; the view shows text from the kind table) |
+| `@typescript-eslint/consistent-type-assertions` elsewhere; `@typescript-eslint/only-throw-error` / `@typescript-eslint/prefer-promise-reject-errors` / `@typescript-eslint/use-unknown-in-catch-callback-variable` | rules/R2-self-validating-types.md (parse at the boundary; throw only `Error` subclasses) |
 | `no-param-reassign` / `sonarjs/prefer-read-only-props` / `react/no-direct-mutation-state` | rules/R12-mutation-discipline.md |
 | a `vi.mock` of an internal module (review-only) | rules/R6-test-only-interfaces.md |

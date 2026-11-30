@@ -64,10 +64,12 @@
 #                whole-repository review
 #   Detect-script: <script> <subcommand> [--flag ...]
 #                the gap linter's findings, from one run of a sibling script
-#                (today ldd-lint, with file-length or package-size) over the
-#                scope's files, forwarding --glob and --test-re. A hit's file
-#                is the path, its line is 0 and its excerpt is the linter's
-#                message, which carries the measurement and the limit's source.
+#                (today ldd-lint, with file-length, package-size or
+#                error-text) over the scope's files, forwarding --glob and
+#                --test-re. A hit's file is the path, its line is the
+#                linter's line (0 for a whole file or directory) and its
+#                excerpt is the linter's message, which carries the
+#                measurement and the limit's source.
 #                The linter's threshold lines print under the "R9 gate:" line,
 #                each as "ldd-lint: threshold: ...", so the report shows which
 #                limit applied, whether the repository's own linter holds it,

@@ -70,7 +70,8 @@ which the caller does not respawn. Never run past the budget to get to green.
 **Escalation contract (the core of this job):** mechanical issues you fix —
 formatting (`ruff format`), import ordering (`I`), unused imports/variables/arguments
 (`F401`, `F841`, `ARG`), exception chaining (`B904`: `raise X(...) from err`),
-narrowing a bare or broad `except` (`E722`, `BLE001`), magic values (`PLR2004` —
+narrowing a bare or broad `except` (`E722`, `BLE001`, `S110`, `S112`), a bare `raise`
+for `raise e` (`TRY201`), a deleted `except` that only re-raises (`TRY203`), magic values (`PLR2004` —
 mechanical ONLY when the repeated value is not an enum-shaped domain concept;
 enum-shaped hits like `== "READY"` status strings escalate, see the table), return
 style (`RET`), simplifications (`SIM`), a positional boolean made keyword-only
@@ -94,6 +95,8 @@ this table:
 | `PLR2004` on an enum-shaped string | rules/R1-primitive-obsession.md ("Name enum strings" move) |
 | ty `invalid-return-type` / mypy `return-value` on a `return None` from a `-> X` function | rules/R1-primitive-obsession.md (Q4 — a sentinel, never a `# ty: ignore` or `# type: ignore`) |
 | ty `invalid-argument-type` / mypy `arg-type` for `None` passed to an `X` parameter | rules/R2-self-validating-types.md (Q6 — fix the caller or introduce a Null Object; never widen the parameter to `X \| None`) |
+| `TRY400` / `TRY401` (logging in `except`) | rules/R13-error-invariants.md (Log at the Owner: rewrite the log call by hand, never ruff's fix alone) |
+| `TRY002` (a bare `Exception`); `scripts/ldd-lint.sh error-text` findings | rules/R13-error-invariants.md (raise a domain subclass; Move Function into the adapter) |
 
 **Hard limits:**
 - Never add `# noqa`, `# type: ignore`, or `# ty: ignore` — not even for issues you escalate.
@@ -102,6 +105,12 @@ this table:
   `ignore`, `per-file-ignores` or `overrides` entry.
 - Never touch test semantics: you may fix lint inside `test_*.py`/`*_test.py` files,
   but never weaken, remove, or reorder assertions.
+- Never change which error a caller can match: a translation of a foreign error at
+  an adapter, a new error type, or a removed identity changes which branch a caller
+  takes. Escalate it to rules/R13-error-invariants.md, where it is a Parallel Change
+  with characterization tests first.
+- Wrap an error in the style the surrounding code already uses; never introduce a
+  second wrapping style or an error library.
 
 **Report format** — the literal words at the start of the line, because the caller and
 the evals parse them; a report in any other shape is a report that did not happen:

@@ -61,7 +61,7 @@ invariants:
       a response, message or rendered text built from an error's default string,
       its arguments or its serialized form. A log line is not a trust boundary.
     enforced_by:
-      eslint: ["@typescript-eslint/consistent-type-assertions"]
+      eslint: ["@typescript-eslint/consistent-type-assertions", no-restricted-syntax]
       review: [the response source at each client-facing edge]
 
   - id: I2
@@ -134,9 +134,7 @@ invariants:
       text.
     question: Is an error inspected by its text?
     detect:
-      default: judgment
-      golangci-lint: "Detect-script: ldd-lint error-text"
-      ruff: "Detect-script: ldd-lint error-text"
+      default: "Detect-script: ldd-lint error-text"
       eslint: "Detect-grep: `\\.message\\.(includes|startsWith|endsWith|match)\\(|String\\((e|err|error)\\)\\.(includes|match)\\(`"
     detection: >-
       search the changed files for a test on an error's message: a substring

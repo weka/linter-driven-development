@@ -92,7 +92,7 @@ Merge the three gates into one report:
 - ✅/❌ **Tests**: pass/fail status with coverage
 - ✅/❌ **Linter**: clean / error count (with file:line and the failing linter)
 - ✅/⚠️ **Review**: clean / findings, categorized as the pre-commit-review report returns them:
-  - 🐛 **Bugs** — fail at runtime regardless of rule (incl. R10 concurrent task leaks and unguarded concurrent writes, and R13 error text or secrets that reach a client or a log)
+  - 🐛 **Bugs** — fail at runtime regardless of rule (incl. R10 concurrent task leaks and unguarded concurrent writes, and R13 error text that reaches a client, or a secret that reaches an error or a log)
   - 🔴 **Design Debt** — R1, R2, R4, R5, R6, R7, R8, R10's non-crash findings, R11, R12, R13's other findings (advisory)
   - 🟡 **Readability Debt** — R3, R9, unclear naming
   - 🟢 **Polish** — minor idiomatic improvements, the skeptic's cheaper alternatives

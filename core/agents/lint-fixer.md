@@ -75,6 +75,12 @@ this table:
 
 **Hard limits:**
 {{include "agents/lint-fixer/hard-limits.md"}}
+- Never change which error a caller can match: a translation of a foreign error at
+  an adapter, a new error type, or a removed identity changes which branch a caller
+  takes. Escalate it to rules/R13-error-invariants.md, where it is a Parallel Change
+  with characterization tests first.
+- Wrap an error in the style the surrounding code already uses; never introduce a
+  second wrapping style or an error library.
 
 **Report format** — the literal words at the start of the line, because the caller and
 the evals parse them; a report in any other shape is a report that did not happen:

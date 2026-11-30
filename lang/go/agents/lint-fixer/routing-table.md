@@ -11,4 +11,6 @@
 | `gochecknoglobals` / `gochecknoinits` | rules/R8-no-globals.md |
 | `ireturn` / interface lint on single-impl interfaces | rules/R6-test-only-interfaces.md |
 | `go test -race` failures; `govet` `copylocks` | rules/R10-concurrency-safety.md (via @refactoring) |
+| `errorlint` on an infrastructure error matched above its adapter; `scripts/ldd-lint.sh error-text` findings | rules/R13-error-invariants.md (Move Function into the adapter; Parallel Change when callers branch on it) |
+| `nilerr` | rules/R13-error-invariants.md (Log at the Owner) |
 | `goconst` (enum-shaped strings) | rules/R1-primitive-obsession.md ("Name enum strings" move) |
