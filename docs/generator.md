@@ -74,7 +74,8 @@ or a slash) must be enabled by the rendered config the block names, read the way
 linter reads it: a golangci-lint linter in `enable` or the running default set and not
 in `disable`, and a revive rule or govet analyzer only while its parent runs; a ruff
 code whose most specific `select` or `extend-select` selector beats its most specific
-`ignore` or `extend-ignore` one (a tie goes to the ignore), the config read as TOML
+`ignore` or `extend-ignore` one (a tie goes to the ignore; a selector matches by linter,
+so `B` selects `B904` but not `BLE001`), the config read as TOML
 from the root ruff reads (`[tool.ruff]` in a pyproject, else the top level) with each
 `[lint]` option overriding its deprecated top-level twin,
 and a preview-only code only under `preview = true` and, with
@@ -94,7 +95,7 @@ the profile documents entry by entry in its comments:
 
 - `default_set` — rules the linter runs with no line in the config: golangci-lint's
   standard set. It counts only while the config runs the default set (golangci-lint's
-  `linters.default` is `standard`, `all` or unset; ruff has no `select` key); a binding
+  `linters.default` is `standard` or unset; ruff has no `select` key); a binding
   that lists it under a config that does not fails. The Python binding lists none,
   because ruff's default set changes between releases and a repository's own
   `select =` replaces it, so the config names every code.
@@ -117,6 +118,18 @@ A code span with a rule's shape that is not a rule, such as `ctx` in a Go aside 
 `not_rules` with its reason. The generic binding has no block: its tables route by finding family and name
 no linter rule. The check lives in `routing.Check`; `routing.Parse` reads the enabled
 rules from a golangci-lint, ruff or ESLint config.
+
+Because the check reads the configs without running the linters, its reading is
+tested against theirs. The differential tests in `internal/routing` feed the
+recommended configs and edge-case variants to each linter and to `routing.Parse` and
+require the same answer: golangci-lint's enabled linters for every linter it knows,
+ruff's `linter.rules.enabled` for every stable and preview rule (the default set read
+from ruff itself for each preview setting), and, for ESLint, every rule entry, scope
+and severity as node evaluates the config with its plugin imports stubbed. A test skips
+when its tool is not on PATH; CI installs ruff and golangci-lint at the versions the
+eval fixtures pin and sets `LDD_REQUIRE_LINTERS`, so there a missing tool fails. The
+check does not read `linters.default: all` or `fast`, whose sets only the installed
+linter knows: a config that uses one fails.
 
 ## The generator
 

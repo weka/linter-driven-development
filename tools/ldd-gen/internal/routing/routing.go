@@ -195,12 +195,34 @@ func ruffSpecificity(code string, selectors []string) int {
 		switch {
 		case s == "ALL" && best < 0:
 			best = 0
-		case s != "ALL" && strings.HasPrefix(code, s) && len(s) > best:
+		case s != "ALL" && ruffSelects(s, code) && len(s) > best:
 			best = len(s)
 		}
 	}
 	return best
 }
+
+// ruffSelects reports whether a selector selects a code. ruff matches by
+// linter, not by string prefix: B (flake8-bugbear) selects B904 but not
+// BLE001 (flake8-blind-except), and S selects S110 but not SIM115. So the
+// selector must be the whole code, end inside its digits, or be followed in
+// the code by a digit; PL, the pylint linter, also selects its categories
+// PLC, PLE, PLR and PLW.
+func ruffSelects(selector, code string) bool {
+	if !strings.HasPrefix(code, selector) {
+		return false
+	}
+	rest := code[len(selector):]
+	switch {
+	case rest == "", isDigit(selector[len(selector)-1]), isDigit(rest[0]):
+		return true
+	case selector == "PL":
+		return len(rest) > 1 && strings.ContainsRune("CERW", rune(rest[0])) && isDigit(rest[1])
+	}
+	return false
+}
+
+func isDigit(b byte) bool { return b >= '0' && b <= '9' }
 
 // Options are the facts about the linter a binding's profile supplies.
 type Options struct {
@@ -263,7 +285,7 @@ type golangciConfig struct {
 }
 
 // parseGolangci returns the active linters (linters.enable, plus the default
-// set when linters.default runs it, minus linters.disable), the govet
+// set when linters.default is standard or unset, minus linters.disable), the govet
 // analyzers it enables when govet is active, and the revive rules not marked
 // disabled when revive is active.
 func parseGolangci(config []byte, defaultSet []string) (Enabled, error) {
@@ -274,8 +296,13 @@ func parseGolangci(config []byte, defaultSet []string) (Enabled, error) {
 	l := c.Linters
 	e := Enabled{on: map[string]bool{}, off: set(l.Disable)}
 	switch l.Default {
-	case "", "standard", "all":
+	case "", "standard":
 		e.defaults = true
+	case "none":
+	default:
+		// all and fast turn on sets only the installed linter knows, so the
+		// check cannot say which rules run.
+		return Enabled{}, fmt.Errorf("routing: golangci-lint config: linters.default %q is not read by the check; use standard or none and enable the rest by name", l.Default)
 	}
 	active := l.Enable
 	if e.defaults {
