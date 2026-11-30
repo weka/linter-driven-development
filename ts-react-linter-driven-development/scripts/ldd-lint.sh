@@ -347,8 +347,10 @@ cd "$ROOT" || exit 2
 #
 #   lang_of_path <path>       the language id of a source file, by extension:
 #                             "custom" for a file matching --glob (then nothing
-#                             else is a source file), "" for a file that is not
-#                             source (a manifest, a doc, a build file)
+#                             else is a source file), "other" for a code file
+#                             of a language with no row of its own (the
+#                             generic plugin reviews it), "" for a file that is
+#                             not source (a manifest, a doc, a build file, data)
 #   dedicated_plugin_for <id> the plugin written for that language, or ""
 #   GENERIC_PLUGIN            the plugin that reviews any language
 #   plugin_cmd_prefix <name>  the prefix of that plugin's commands, as in
@@ -391,6 +393,12 @@ lang_of_path() {
     *.ts|*.tsx)                             printf 'typescript' ;;
     *.js|*.jsx|*.mjs|*.cjs)                 printf 'javascript' ;;
     *.cs)                                   printf 'csharp' ;;
+    # Code of a language with no row above. The list is explicit: an
+    # extension on no list is not source, so data and docs stay out.
+    *.php|*.swift|*.scala|*.sc|*.lua|*.sql|*.pl|*.pm|*.r|*.R|*.ex|*.exs|\
+    *.erl|*.hrl|*.hs|*.ml|*.mli|*.clj|*.cljs|*.dart|*.groovy|*.gradle|\
+    *.vb|*.fs|*.fsx|*.zig|*.nim|*.jl|*.ps1|*.psm1|*.m|*.mm|*.vue|*.svelte|\
+    *.tf|*.proto|*.zsh|*.fish)              printf 'other' ;;
   esac
   return 0
 }
@@ -1586,6 +1594,9 @@ by_language() {
     [[ -n "$f" && -f "$f" ]] || continue
     id=$(lang_of_path "$f")
     [[ -n "$id" ]] || continue
+    # The "other" group holds many languages with different comment markers,
+    # so its line counts and file counts are not reliable: never measured.
+    [[ "$id" == other ]] && continue
     case " $LANG_NATIVE " in *" $id "*) ;; *) continue ;; esac
     printf '%s\t%s\n' "$id" "$f"
   done | LC_ALL=C sort -u

@@ -134,8 +134,12 @@ it:
   installed — is reviewed here, with that language's comment, test-file and
   suppression conventions (the review says so when a language's own plugin was not
   installed);
-- a file whose extension the language table does not know is not source and is not
-  reviewed; `--glob '<pattern>'` reviews such files as one group of their own.
+- code of a language with no row of its own — PHP, Swift, Scala, Lua, SQL and the
+  other extensions the language table lists as `other` — is one group, reviewed
+  here with the common comment and suppression conventions of many languages;
+- a file whose extension is on no list (data, docs, images, lockfiles) is not source
+  and is not reviewed, and the scope script names it; `--glob '<pattern>'` reviews
+  such files as one group of their own.
 
 The report is one report with a section per language; a group with no findings is
 reported as such, never dropped. The same split applies in `/ldd-review`,

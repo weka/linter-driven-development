@@ -103,7 +103,8 @@ mk_repo() { fx_write_marker "$REPO" fixture; fx_write_code; mk_docs; }
 #
 #   FX_ROWS            the row ids, space-separated
 #   FX_NATIVE          of the mixed repository's languages (d, go, python,
-#                      typescript), the ones this plugin's block reviews itself
+#                      typescript, other), the ones this plugin's block
+#                      reviews itself
 #   FX_GLOB            find(1) -name pattern for the row's source files
 #   FX_SRC_FILE        the production file under a layer directory: two sleep
 #                      calls and one suppression directive
@@ -154,7 +155,7 @@ mk_repo() { fx_write_marker "$REPO" fixture; fx_write_code; mk_docs; }
 #   fx_write_linter_config_value <text>  the config of fx_write_linter_config with
 #                                    <text> as the limit, such as 1_000
 FX_ROWS="go python"
-FX_NATIVE="go python d typescript"
+FX_NATIVE="go python d typescript other"
 
 use_row() {
   case "$1" in
@@ -340,6 +341,8 @@ MIXED_GO_TEST="s3/mc/main_test.go"
 MIXED_TS="web/src/App.tsx"
 MIXED_TS_TEST="web/src/App.test.tsx"
 MIXED_BAZEL="weka/management/BUILD.bazel"
+MIXED_PHP="web/api/handler.php"
+MIXED_JSON="web/api/settings.json"
 
 mk_mixed_repo() {
   mkdir -p "$REPO/weka/management/testing" "$REPO/qa/lib" "$REPO/qa/tests" "$REPO/s3/mc" "$REPO/web/src"
@@ -443,6 +446,16 @@ mixed_change() {
   printf '// added ts comment\n' >> "$REPO/$MIXED_TS"
   printf '# added bazel line\n' >> "$REPO/$MIXED_BAZEL"
   (cd "$REPO" && git -c user.name=t -c user.email=t@t commit -qam change)
+}
+
+# mixed_change_other commits a change to the Go file, a new PHP file (code of
+# a language with no row of its own) and a new JSON file (data, not source).
+mixed_change_other() {
+  mkdir -p "$REPO/web/api"
+  printf '// added go comment\n' >> "$REPO/$MIXED_GO"
+  printf '<?php\n// added php comment\necho "ok";\n' > "$REPO/$MIXED_PHP"
+  printf '{"debug": true}\n' > "$REPO/$MIXED_JSON"
+  (cd "$REPO" && git add -A && git -c user.name=t -c user.email=t@t commit -qm change-other)
 }
 
 mixed_change_d() {
@@ -724,6 +737,37 @@ if [[ -z "$other" ]]; then skip "this plugin has a row for every language of the
 else
   run_scope --lang "$other" --base HEAD~1
   expect_exit 2 && expect_has "no language block for $other" && ok
+  finish
+fi
+
+# check_other_group — the PHP file is the "other" group, sent to the plugin
+# for any language; the JSON file is in no group and stderr names it
+check_other_group() {
+  local who; who=$(expect_reviewer other)
+  expect_group go "$(expect_reviewer go)" || return 1
+  expect_group other "$who" || return 1
+  if [[ "$who" == "-" ]]; then
+    expect_has "$MIXED_PHP: no language block matched (.php)" || return 1
+  else
+    [[ "$(cat "$BUNDLE/scope-out/other/files.txt")" == "$MIXED_PHP" ]] || { bad "other files.txt should hold only $MIXED_PHP: $(cat "$BUNDLE/scope-out/other/files.txt")"; return 1; }
+    expect_file_has "$BUNDLE/scope-out/other/comments.txt" "added php comment" || return 1
+  fi
+  (( $(grep -c . "$BUNDLE/scope-out/groups.txt") == 2 )) || { bad "groups.txt should have 2 rows: $(cat "$BUNDLE/scope-out/groups.txt")"; return 1; }
+  ! grep -rqF -- "$MIXED_JSON" "$BUNDLE/scope-out" || { bad "$MIXED_JSON is in a bundle"; return 1; }
+  expect_has "1 file(s) not reviewed: not source by the language table (.json)"
+}
+
+begin "mixed repository: a PHP file goes to the plugin for any language, a JSON file is not reviewed, no sibling installed"
+mk_mixed_repo; mixed_change_other; run_scope --base HEAD~1
+check_other_group && ok
+finish
+
+begin "mixed repository: a PHP file goes to the plugin for any language, a JSON file is not reviewed"
+mk_mixed_repo; mixed_change_other
+if [[ -z "$SIBLINGS" ]]; then skip "no sibling plugin beside $PLUGIN_DIR"; finish
+else
+  with_siblings; run_scope --base HEAD~1
+  check_other_group && ok
   finish
 fi
 

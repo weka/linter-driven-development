@@ -603,6 +603,9 @@ by_language() {
     [[ -n "$f" && -f "$f" ]] || continue
     id=$(lang_of_path "$f")
     [[ -n "$id" ]] || continue
+    # The "other" group holds many languages with different comment markers,
+    # so its line counts and file counts are not reliable: never measured.
+    [[ "$id" == other ]] && continue
     case " $LANG_NATIVE " in *" $id "*) ;; *) continue ;; esac
     printf '%s\t%s\n' "$id" "$f"
   done | LC_ALL=C sort -u

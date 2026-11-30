@@ -4,7 +4,8 @@
 #
 #   FX_ROWS            the row ids, space-separated
 #   FX_NATIVE          of the mixed repository's languages (d, go, python,
-#                      typescript), the ones this plugin's block reviews itself
+#                      typescript, other), the ones this plugin's block
+#                      reviews itself
 #   FX_GLOB            find(1) -name pattern for the row's source files
 #   FX_SRC_FILE        the production file under a layer directory: two sleep
 #                      calls and one suppression directive

@@ -12,7 +12,9 @@
 #                       any other id is routed to the plugin that owns it
 #   lang_configure <id> sets the variables below for that id; "custom" is the
 #                       --glob override: a language the table does not know,
-#                       reviewed with the broad row at the end;
+#                       reviewed with the broad row at the end; "other" is a
+#                       code file the table lists with no row of its own,
+#                       reviewed with the same broad row;
 #                       exit 2 for an id this block has no row for
 #   LANG_EXCLUDE_RE     ERE over a relative path: directories never in scope
 #   LANG_SUPPRESS_RE    ERE: a lint-suppression directive on a source line
@@ -22,7 +24,7 @@
 #   LANG_DIRECTIVE_RE   ERE: a comment line that is a directive, not prose
 #   LANG_GENERATED_RE   ERE: a marker in a file's head that says it is generated
 #   lang_is_test <path> exit 0 iff the path is a test file (--test-re overrides)
-LANG_NATIVE="go python d rust c cpp java kotlin ruby shell typescript javascript csharp custom"
+LANG_NATIVE="go python d rust c cpp java kotlin ruby shell typescript javascript csharp other custom"
 LANG_ID=""
 
 lang_configure() {
@@ -94,9 +96,9 @@ lang_configure() {
       LANG_COMMENT_RE='(//|/[*])'
       LANG_DIRECTIVE_RE='ReSharper|#pragma'
       ;;
-    custom)
-      # A language the table does not know: every common comment marker and
-      # suppression spelling, so --glob reviews it without a row of its own.
+    other|custom)
+      # A language with no row of its own: every common comment marker and
+      # suppression spelling, so the review needs no row per language.
       LANG_EXCLUDE_RE='(^|/)(vendor|\.git|node_modules|\.venv|target|build|dist)/'
       LANG_SUPPRESS_RE='nolint|noqa|pylint:\s*disable|eslint-disable|#\[allow\(|@SuppressWarnings|type:\s*ignore|NOSONAR|rubocop:disable|shellcheck disable'
       LANG_COMMENT_RE='(//|#|/[*]|--|""")'
