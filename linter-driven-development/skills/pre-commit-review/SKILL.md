@@ -23,9 +23,9 @@ and reporting: this skill spawns agents and reports; it never edits code, never 
 findings, never blocks a commit. Rule knowledge lives once in `../../rules/`; agents get
 the paths of their rules and read them themselves in their first turn — the parent never
 pastes a rule, and agents do not invoke skills. Each step's long form is in
-`reference.md` here, read by `sed` range inside a Bash call the step already makes —
-never the file whole, never a call of its own — except the report's, read once before
-writing.
+`reference.md` here. The Bash call the step already makes prints its heading lines with
+`grep -n`, and the Read tool reads the section by offset and limit — never the file
+whole, never `sed`: Claude Code refuses a `sed` with a pattern address on a plugin file.
 </objective>
 
 <timing>
@@ -54,7 +54,9 @@ mid-implementation net; this pass is the verification net on finished work.
 In-context, cheap, no agents yet. One Bash command resolves the scope, writes the scope
 bundle and runs the detection pass over it — the plugin's two review scripts, never a
 recipe or a grep composed here in their place:
-`S=<this skill dir>/../../scripts; out=$(bash "$S/ldd-scope.sh" <rung>); code=$?; echo "$out"; case "$out" in *'nothing to review') ;; *) (( code == 0 )) && { B=${out##* }; bash "$S/ldd-detect.sh" "$B" && sed -n '/^## Hunt focus/,/^## Waiting for agents/p' <this skill dir>/reference.md; } ;; esac`
+`S=<this skill dir>/../../scripts; out=$(bash "$S/ldd-scope.sh" <rung>); code=$?; echo "$out"; case "$out" in *'nothing to review') ;; *) (( code == 0 )) && { B=${out##* }; bash "$S/ldd-detect.sh" "$B" && grep -n '^## ' <this skill dir>/reference.md; } ;; esac`
+Then read the **Hunt focus** section of `reference.md` with the Read tool: from its
+heading line to the line before `## Waiting for agents`.
 `<rung>` is the scope from `<inputs>` as `ldd-scope.sh` takes it: the explicit files
 or directories as arguments (a directory stands for the source files under it),
 `--base <ref>` for the branch against its base, `--all` for the whole repository,
@@ -131,9 +133,11 @@ The bundle exists (step 1 wrote it: `files.txt`, `diff.patch` on a scoped review
 test-file pattern when one was passed, `comments.txt`, `hits.tsv`, `hits-all.tsv`, `counts.tsv`); nothing is
 written here. One Bash
 command, only when the scope is not empty, lists every rule path the prompts will
-carry and prints `sed -n '/^## Waiting for agents/,/^## The merged report/p'
-<this skill dir>/reference.md` — how agents are waited for, what each returns and what
-their verdicts do — so steps 2, 3 and 3b cost no read of their own. The bundle is the
+carry and prints, with `grep -n '^##'`, the heading lines of the doctrine files that
+steps 3 and 3b name. Then one Read of `<this skill dir>/reference.md`, from
+`## Waiting for agents` to the line before `## The merged report`, gives how agents
+are waited for, what each returns and what their verdicts do — so steps 2, 3 and 3b
+cost one read. The bundle is the
 only thing this review writes; hunters and the critic get its path, the skeptic does
 not.
 
@@ -221,8 +225,9 @@ MUST contain:
 1. The extraction findings under review — the hunter blocks pasted verbatim,
    numbered, findings that share a file or a package adjacent, so one inspection call
    verifies them together.
-2. The absolute path of `../../rules/R1-primitive-obsession.md` and the range it reads:
-   `sed -n '/^### Juiciness scoring/,/^### Placement/p'`. Never the file whole.
+2. The absolute path of `../../rules/R1-primitive-obsession.md` and the lines it reads
+   with the Read tool: from `### Juiciness scoring` to the line before `### Placement`,
+   as an offset and a limit from step 2's heading lines. Never the file whole.
 3. The absolute path of `../../examples/overabstraction-cidr.md`; with R11 dispatch
    proposals under review, also `../../examples/anti-if-dispatch.md` and
    `../../examples/switch-to-polymorphism.md`.
@@ -252,12 +257,13 @@ comment-critic in the same hunter-free message as the skeptic (alone when no ske
 runs), foreground; it is waited for only by the call returning. Its spawn prompt MUST
 contain:
 
-1. The absolute path of `../../rules/R9-repo-brain.md` and the range of its **Comment
-   policy** section: `sed -n '/^### Comment policy/,/^### Edge conventions/p'`.
-2. The absolute path of `../documentation/reference.md` and the range of its **Comment
-   Value Toolbox** catalog:
-   `sed -n '/^## Comment Value Toolbox/,/^## Frontmatter Templates/p'`.
-   Neither file is read whole.
+1. The absolute path of `../../rules/R9-repo-brain.md` and the lines of its **Comment
+   policy** section: from `### Comment policy` to the line before `### Edge conventions`,
+   as an offset and a limit from step 2's heading lines.
+2. The absolute path of `../documentation/reference.md` and the lines of its **Comment
+   Value Toolbox** catalog: from `## Comment Value Toolbox` to the line before
+   `## Frontmatter Templates`, as an offset and a limit.
+   The critic reads both with the Read tool. Neither file is read whole.
 3. The absolute path of `../../examples/private-comment-noise.md`.
 4. The diff scope and the bundle's absolute path: the critic reads
    `<bundle>/comments.txt` in its first turn and opens a numbered `scope/` file only
@@ -275,7 +281,7 @@ verdicts are 🟡 Readability Debt ("Critic verdicts", read in step 2).
 </step_3b_comment_critic>
 
 <step_4_merged_report>
-Before writing, read `reference.md`, `sed -n '/^## The merged report/,$p'` — the cluster
+Before writing, read `reference.md` with the Read tool from `## The merged report` to its end — the cluster
 pass, the category map, the line shape, the reconciliation and the worked example —
 once, now. The contract it spells out, kept whatever the scope:
 

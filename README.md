@@ -106,6 +106,8 @@ For the PR review, install `ldd-pr-review` and its dependency `pr-review-toolkit
 
 **First steps:** [docs/quick-start.md](docs/quick-start.md) — from the one-line prompt that runs the whole workflow to a repository shared by two language plugins.
 
+**Headless runs (`claude -p`):** add the plugin folder with `--add-dir <plugin folder>`. The agents read rule sections from that folder with `grep -n` and the Read tool. Without `--add-dir`, Claude Code refuses each of these reads.
+
 **Update later:**
 ```
 /plugin update go-linter-driven-development@weka-ldd

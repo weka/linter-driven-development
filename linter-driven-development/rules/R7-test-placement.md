@@ -219,9 +219,10 @@ Test files are the ones the repository's test runner picks up (`*<test-file suff
    Detect: judgment
    Detection: for each new public method on a leaf type, search the test files for
    its name — is it exercised directly, or only through an orchestrator's test?
-   Then search the changed source for internal types. Score each one with R1's scorecard. Read the scorecard in the same Bash call
-   as the search: `sed -n '/^### Juiciness scoring/,/^### The over-abstraction trap/p'` over
-   `R1-primitive-obsession.md` in this rule file's directory. Do not judge or report
+   Then search the changed source for internal types. Score each one with R1's scorecard. In the same Bash call
+   as the search, print the heading lines of `R1-primitive-obsession.md` in this rule
+   file's directory with `grep -n '^### '`. Then read the scorecard with the Read tool,
+   from `### Juiciness scoring` to the line before `### The over-abstraction trap`. Do not judge or report
    a helper with a score of 3 or less. A test that calls an internal name is a
    Q2 finding, not a direct test. Old internal types in a touched file are in
    scope. A private function is not a finding: it is fine where it is.

@@ -108,7 +108,8 @@ The spawn payload carries the rule's path and the pre-filter leads, not the rule
 text. The hunter reads its rule in its first turn, once, in its own context. The
 parent never reads a rule file to build a payload; the pre-filter prints every rule's
 Falsifying questions section in one command. The skeptic and the comment critic get
-their doctrine the same way, as paths with the `sed` range of the section to read,
+their doctrine the same way, as paths with the section to read, as an offset and a limit
+for the Read tool,
 from every skill that spawns them, so neither reads a 30k-byte rule file whole for a
 4k-token section. The parent lists the resolved paths before spawning, and an agent
 whose doctrine does not read returns that instead of hunting from memory. The rule-hunter agent's description says the path, not the text. One effect the proof
@@ -157,11 +158,12 @@ keeps its protocol — the steps, the spawn-prompt items, the report and `Stop c
 contracts the graders read — and moves the long form into its `reference.md`: the
 hunt-focus table, agent output shapes, verdict rules, the cluster pass and report
 example for the review; the pattern index, file and package routing, preparatory
-mode, the stopping criteria in full and the multi-rule procedures for refactoring. Each step names the `sed` range it reads, and the range is printed inside
-a Bash call the step already makes — the pre-filter, the bundle write, the loop's first
-lint run, the Gates run of the exit — never as a call of its own, because a round trip
-at a 115k-token context costs more than any of these sections; only the report's long
-form is read on its own, once, before the report is written. Sections a step needs
+mode, the stopping criteria in full and the multi-rule procedures for refactoring. Each step names the section it reads. A Bash call the step already makes — the
+pre-filter, the bundle write, the loop's first lint run, the Gates run of the exit —
+prints the heading lines with `grep -n`, and the Read tool reads the section by offset
+and limit. Claude Code refuses a `sed` with a pattern address on a plugin file, so the
+read is a call of its own. It reads the section only, never the whole file. The
+report's long form is read once, before the report is written. Sections a step needs
 unconditionally and early, the bundle recipe and the suppression scan, stay inline.
 So the text enters the context once and late instead of on every call from the
 invocation on. Target: each SKILL.md at or under about 10k bytes

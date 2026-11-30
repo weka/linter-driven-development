@@ -110,10 +110,11 @@ unless an R9 Q6 check shows a doc citing the reshaped code.
    are in scope too. Its spawn prompt MUST contain: (a) the absolute path of
    `../../rules/R9-repo-brain.md` and the range of its comment-policy section
    (toolbox kinds, three-test standard, tiers, budget accounting, visibility
-   default): `sed -n '/^### Comment policy/,/^### Edge conventions/p'`; (b) the
-   absolute path of this skill's `reference.md` and the range of its Comment Value
-   Toolbox catalog: `sed -n '/^## Comment Value Toolbox/,/^## Frontmatter Templates/p'`
-   — the critic reads both ranges in its first turn, never a file whole; nothing is
+   default): from `### Comment policy` to the line before `### Edge conventions`; (b)
+   the absolute path of this skill's `reference.md` and the range of its Comment Value
+   Toolbox catalog: from `## Comment Value Toolbox` to the line before
+   `## Frontmatter Templates` — the critic finds both ranges with `grep -n` and reads
+   them with the Read tool, never a file whole; nothing is
    pasted, and this skill reads neither to spawn it; (c) the absolute path to
    `../../examples/private-comment-noise.md`; (d) the diff scope — this skill writes
    no scope bundle, so the critic builds its inventory from the diff in its first

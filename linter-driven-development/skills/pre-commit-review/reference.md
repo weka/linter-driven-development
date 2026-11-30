@@ -1,11 +1,12 @@
 # Pre-Commit Review — Reference
 
-`SKILL.md` holds the protocol; this file holds the long form each step reads by `sed`
-range at the moment it needs it, never the file whole and never before that step. The
-sections, in the order the steps use them: Hunt focus · Waiting for agents · Hunter
-output · Skeptic verdicts · Critic verdicts · The merged report · Report example. The
-first is printed by the Bash call step 1 already makes and the next four by step 2's,
-so they cost no round trip; the last two are read once, before the report is written.
+`SKILL.md` holds the protocol; this file holds the long form each step reads with the
+Read tool, by offset and limit, at the moment it needs it, never the file whole and never
+before that step. The sections, in the order the steps use them: Hunt focus · Waiting for
+agents · Hunter output · Skeptic verdicts · Critic verdicts · The merged report · Report
+example. The Bash call step 1 already makes prints their heading lines with `grep -n`.
+Step 1 reads the first, step 2 reads the next four in one read, and the last two are read
+once, before the report is written.
 
 ## Hunt focus
 

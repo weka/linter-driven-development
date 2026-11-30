@@ -209,7 +209,7 @@ escalation back through the Phase 2 REFACTOR step — invoke @refactoring, in th
 thread, with the routes; **never auto-redesign here, and never delegate the
 escalations to a subagent** (`<skill_invocation>`). Package-size escalations follow
 `<package_decomposition>` in @refactoring's `reference.md`
-(`sed -n '/^<package_decomposition>/,/^<\/package_decomposition>/p; /^### Package decomposition/,$p'`; decomposition
+(the section from `### Package decomposition` to the end; decomposition
 lands in its own commit). Repeat Phase 3 until the agent reports `LINT STATUS: green`,
 or until the respawn ceiling ends it with that list.
 </phase_3_full_lint>

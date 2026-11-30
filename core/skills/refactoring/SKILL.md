@@ -19,9 +19,11 @@ loops until green. Autonomous — no user confirmation between patterns or at th
 every invocation ends with the green tree committed and the `Stop check` block
 written; "ready for your review" is this skill failing, not finishing. A standalone
 invocation's report ends the turn. When a workflow command invoked this skill, its
-report does not end the turn: go back to the caller's next step. Each step's long form is in `reference.md` here, read by `sed` range inside
-a Bash call the step already makes — the loop's first lint run, the Gates run of the
-exit — never the file whole and never a call of its own. Forward counterpart:
+report does not end the turn: go back to the caller's next step. Each step's long form is in `reference.md` here. A Bash call the step already makes — the
+loop's first lint run, the Gates run of the exit — prints its heading lines with
+`grep -n '^##' <this skill dir>/reference.md`, and the Read tool reads the section by
+offset and limit — never the file whole, never `sed`: Claude Code refuses a `sed` with
+a pattern address on a plugin file. Forward counterpart:
 @code-designing.
 </objective>
 
@@ -41,13 +43,13 @@ of step 4 below.
 Each named move is owned by one rule's **Fix pattern** section — apply it from there,
 never from memory. Which rule owns which move, the shape of Introduce Null Object, and
 why Extract Function prefers the tested function that already exists over a sibling —
-print it in the same Bash call as the loop's opening linter run (step 2, before any
-move), never as a call of its own: `sed -n '/^## Pattern index/,/^## File and package routing/p' <this skill dir>/reference.md`.
-Add to that call, when a file-length or package-size failure is routed,
-`sed -n '/^## File and package routing/,/^## Preparatory mode/p; /^### Package decomposition/,$p'`
-(`<file_and_package_routing>`, `<package_decomposition>` and the procedure), and when
-several rules are routed on one function,
-`sed -n '/^## Multi-rule procedures/,$p'` (sequencing, god-object and package decomposition).
+read it after the loop's opening linter run (step 2, before any move), whose Bash call
+also prints the heading lines: from `## Pattern index` to the line before
+`## File and package routing`. When a file-length or package-size failure is routed,
+also read from `## File and package routing` to the line before `## Preparatory mode`,
+and from `### Package decomposition` to the end (`<file_and_package_routing>` and the
+decomposition procedure). When several rules are routed on one function, also read from
+`## Multi-rule procedures` to the end (sequencing, god-object and package decomposition).
 </pattern_index>
 
 <preparatory_mode>
@@ -57,8 +59,9 @@ before the first RED, so the feature lands add-only. Invoked by @linter-driven-d
 touch-point files and findings that already passed the four PREPARE gates; this mode
 re-runs none of them. The trigger is the plan, not the linter; characterization tests
 come before motion; the stop is the landing shape (add-only), not lint; prep lands in
-its own commits. In full, printed in the loop's opening lint call (step 2) when this
-mode is the one invoked, before any move: `sed -n '/^## Preparatory mode/,/^## Stopping criteria/p' <this skill dir>/reference.md`.
+its own commits. In full, read after the loop's opening lint call (step 2) when this
+mode is the one invoked, before any move: from `## Preparatory mode` to the line before
+`## Stopping criteria` in `<this skill dir>/reference.md`.
 </preparatory_mode>
 
 <iteration_loop>
@@ -93,10 +96,10 @@ mode is the one invoked, before any move: `sed -n '/^## Preparatory mode/,/^## S
 Linter green is where stopping begins. The exit is six actions over the code this
 session touched, in order; each ends by writing its line of the `Stop check` block
 (`<output_format>`) — the line is the receipt, written when the action finishes, never
-from memory at the end. The Gates run (step 1) prints the six steps in full in the same
-Bash call as the lint and tests, never a call of their own:
-`sed -n '/^## Stopping criteria, in full/,/^## Integration/p' <this skill dir>/reference.md`;
-they govern steps 2 to 6.
+from memory at the end. The Gates run (step 1) prints the heading lines in the same
+Bash call as the lint and tests; then read the six steps in full, from
+`## Stopping criteria, in full` to the line before `## Integration` in
+`<this skill dir>/reference.md`. They govern steps 2 to 6.
 
 1. **Gates.** Linter 0 issues; tests green; functions <50 LOC, nesting ≤2; no red-zone
    packages. Line `1 gates`: the four measurements.
@@ -117,8 +120,9 @@ they govern steps 2 to 6.
    and verdict — `none scored ≥2` when nothing qualified, never a blank.
 4. **The comment critic.** Spawn one `{{.Plugin}}:comment-critic` (Agent tool,
    foreground) over the touched files, its spawn prompt carrying, as absolute paths,
-   `../../rules/R9-repo-brain.md` with `sed -n '/^### Comment policy/,/^### Edge conventions/p'`,
-   `../documentation/reference.md` with `sed -n '/^## Comment Value Toolbox/,/^## Frontmatter Templates/p'`,
+   `../../rules/R9-repo-brain.md` with its section from `### Comment policy` to the line
+   before `### Edge conventions`, `../documentation/reference.md` with its section from
+   `## Comment Value Toolbox` to the line before `## Frontmatter Templates`,
    and `../../examples/private-comment-noise.md`, and the scope stated as *every
    comment in each touched file*. Apply its TRIM / REWRITE / DELETE verdicts; route
    `DELETE → route R3` back to step 3. Line `4 critic`: verdicts applied and routed.
@@ -169,5 +173,6 @@ Every `Stop check` line renders, in this order, opening with its number and keyw
 exactly as shown — `1 gates` … `6 commit` — with its result on the same line; a missing
 line means the step did not run and the STATUS is not final. `BROADER CONTEXT` lists
 every hit step 2 reported rather than fixed, or `none`. Who invokes this skill and what
-it invokes: `sed -n '/^## Integration/,/^## Multi-rule procedures/p' <this skill dir>/reference.md`.
+it invokes: from `## Integration` to the line before `## Multi-rule procedures` in
+`<this skill dir>/reference.md`.
 </output_format>

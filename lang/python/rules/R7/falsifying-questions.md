@@ -32,9 +32,10 @@
    Detect-grep: `^\s*class _[a-zA-Z]`
    Detection: the hits are the underscore-prefixed classes of
    the scope's non-test files.
-   Score each hit with R1's scorecard. Read the scorecard in the same Bash call as
-   the hits: `sed -n '/^### Juiciness scoring/,/^### The over-abstraction trap/p'`
-   over `R1-primitive-obsession.md` in this rule file's directory. A hit with a score
+   Score each hit with R1's scorecard. In the same Bash call as
+   the hits, print the heading lines of `R1-primitive-obsession.md` in this rule file's
+   directory with `grep -n '^### '`. Then read the scorecard with the Read tool, from
+   `### Juiciness scoring` to the line before `### The over-abstraction trap`. A hit with a score
    of 3 or less is not a finding. Old underscore-prefixed types in a touched file are in scope. A private
    function is not a hit: it is fine where it is.
    A test that imports a hit is a Q2 finding, not a direct test.

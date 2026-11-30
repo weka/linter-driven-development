@@ -1,11 +1,11 @@
 # Refactoring — Reference
 
-`SKILL.md` holds the loop and the exit; this file holds what a step reads by `sed`
-range when it needs it, never the file whole: the pattern index (which rule owns each
-move), file and package routing, preparatory mode, the stopping criteria in full, who
-invokes what, and the multi-rule procedures. Each range is printed inside a Bash call
-the skill already makes — the loop's first lint run, the Gates run of the exit — so it
-costs no round trip of its own. Single-rule moves live in the rules'
+`SKILL.md` holds the loop and the exit; this file holds what a step reads with the Read
+tool, by offset and limit, when it needs it, never the file whole: the pattern index
+(which rule owns each move), file and package routing, preparatory mode, the stopping
+criteria in full, who invokes what, and the multi-rule procedures. A Bash call the skill
+already makes — the loop's first lint run, the Gates run of the exit — prints the
+heading lines with `grep -n`. Single-rule moves live in the rules'
 **Fix pattern** sections and are applied from there; deep worked case law is under
 `../../examples/`.
 
