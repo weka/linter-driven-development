@@ -87,8 +87,8 @@ func Render(core fs.FS, b binding.Binding) (Tree, error) {
 }
 
 type renderer struct {
-	core      fs.FS
-	binding   binding.Binding
+	core       fs.FS
+	binding    binding.Binding
 	overrides  fs.FS
 	invariants invariants.Set
 	tree       Tree

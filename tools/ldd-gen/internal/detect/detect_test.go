@@ -153,3 +153,42 @@ func TestLint_ProblemsAreSortedByPathAndLine(t *testing.T) {
 	assert.Equal(t, "lang/go/rules/R1/falsifying-questions.md", problems[2].Path)
 	assert.Equal(t, "core/includes/rules/R1/falsifying-questions.md:8: question 2 has no detect line (Detect-grep, Detect-path, Detect-gate, Detect-script or Detect: judgment)", problems[0].String())
 }
+
+const invariantSource = `invariants:
+  - id: I5
+    name: never by text
+    sentence: Errors are inspected by kind.
+    question: Is an error inspected by its text?
+    detect:
+      default: judgment
+      ruff: "Detect-script: ldd-lint %s"
+    detection: search for a test on a message.
+    violation: a branch on text.
+    enforced_by:
+      review: [each branch]
+`
+
+func TestLint_ExpandsTheInvariantQuestionsPerLinter(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, sub string
+		want      []string
+	}{
+		{name: "every variant is well formed", sub: "error-text"},
+		{name: "a linter's bad detect line is found", sub: "no-such", want: []string{`has no subcommand "no-such"`}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			problems, err := detect.Lint(repo(map[string]string{
+				"core/invariants.yaml":                            strings.Replace(invariantSource, "%s", tc.sub, 1),
+				"core/includes/rules/R13/falsifying-questions.md": "Preamble.\n\n{{invariantQuestions}}\n\n2. **Inverse?**\n   Detect: judgment\n",
+			}))
+			require.NoError(t, err)
+			require.Len(t, problems, len(tc.want), problems)
+			for i, w := range tc.want {
+				assert.Contains(t, problems[i].String(), w)
+			}
+		})
+	}
+}

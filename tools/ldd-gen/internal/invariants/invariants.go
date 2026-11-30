@@ -105,17 +105,20 @@ func (inv Invariant) validate() error {
 	return nil
 }
 
-// Linters returns every linter that some invariant names under enforced_by,
-// sorted.
+// Linters returns every linter that some invariant names under enforced_by
+// or detect, sorted.
 func (s Set) Linters() []string {
 	seen := map[string]bool{}
 	for _, inv := range s {
 		for key := range inv.EnforcedBy {
-			if key != reviewKey {
-				seen[key] = true
-			}
+			seen[key] = true
+		}
+		for key := range inv.Detect {
+			seen[key] = true
 		}
 	}
+	delete(seen, reviewKey)
+	delete(seen, defaultDetect)
 	out := make([]string, 0, len(seen))
 	for l := range seen {
 		out = append(out, l)

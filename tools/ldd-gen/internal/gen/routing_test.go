@@ -2,6 +2,7 @@ package gen_test
 
 import (
 	"bytes"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -77,4 +78,57 @@ func TestCheck_LintRoutingConfigMustBeRendered(t *testing.T) {
 	require.NoError(t, repo.Generate("p"))
 	_, err = repo.Check(&bytes.Buffer{})
 	require.ErrorContains(t, err, `lint_routing.config "setup/golangci.yaml" is not a file of the rendering`)
+}
+
+const invariantsYAML = `invariants:
+  - id: I4
+    name: handle once
+    sentence: An error is handled once.
+    question: Is an error both logged and passed on?
+    detect:
+      default: judgment
+    detection: find the owner.
+    violation: logged and returned.
+    enforced_by:
+      ruff: [%s]
+      review: [the owner]
+`
+
+func TestCheck_InvariantRulesMustBeEnabled(t *testing.T) {
+	t.Parallel()
+	lr := "lint_routing:\n  config: setup/ruff.toml\n  linter: ruff\n  default_set: [S110, B904]\n"
+	cases := []struct {
+		name, rules, report string
+		want                int
+	}{
+		{name: "an enabled rule passes", rules: "C901", want: 0},
+		{name: "a rule the config leaves off fails", rules: "TRY400", want: 1,
+			report: "invariants.yaml:1: `TRY400` is relied on here"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := routingRepo(t, lr)
+			write(t, root, "core/invariants.yaml", fmt.Sprintf(invariantsYAML, tc.rules))
+			repo, err := gen.Open(root)
+			require.NoError(t, err)
+			require.NoError(t, repo.Generate("p"))
+			var out bytes.Buffer
+			n, err := repo.Check(&out)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, n, out.String())
+			assert.Contains(t, out.String(), tc.report)
+		})
+	}
+}
+
+func TestCheck_InvariantRuleOfTheWrongShapeIsAnError(t *testing.T) {
+	t.Parallel()
+	root := routingRepo(t, "lint_routing:\n  config: setup/ruff.toml\n  linter: ruff\n  default_set: [S110, B904]\n")
+	write(t, root, "core/invariants.yaml", fmt.Sprintf(invariantsYAML, "not a rule"))
+	repo, err := gen.Open(root)
+	require.NoError(t, err)
+	require.NoError(t, repo.Generate("p"))
+	_, err = repo.Check(&bytes.Buffer{})
+	require.ErrorContains(t, err, `"not a rule" is not a ruff rule name`)
 }
