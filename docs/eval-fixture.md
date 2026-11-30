@@ -131,7 +131,9 @@ The manifest has three consumers, so a fact lives once:
    named, and the grader fails only when one of the control's files is cited as a
    finding location, `file:line`, in a row that names the control's rule; a control
    that correct reports cite as the fix route takes this mode, and a row that leaves
-   its rule id to the section header escapes it, so the mode is lenient by design).
+   its rule id to the section header escapes it, so the mode is lenient by design;
+   `precision: lead` fails only when a control file is the first location of such a
+   row, for a control that correct findings on other files cite as the owner).
    Never hand-edit the generated files; edit the manifest
    and regenerate. The evals repository's pull-request check fails when the
    committed graders differ from the manifest.

@@ -13,7 +13,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   is handled and logged once; errors are inspected by kind, never by text. The
   mechanism (error type, wrapping style, logger) stays the repository's choice. The
   rule has seven Fix patterns, from Parallel Change to Log at the Owner, and seven
-  falsifying questions. The tests-and-dependencies hunter reviews it.
+  falsifying questions. The tests-and-dependencies hunter reviews it. Two
+  questions have a grep lead: a bug returned as an error starts from each
+  validated type (`__post_init__`, `__new__`, a pydantic validator), and a foreign
+  error above the adapter starts from `__cause__`, `errno` and catches of a file,
+  database or HTTP client error outside a repository or an adapter.
 - **One source for the invariants.** `core/invariants.yaml` holds each invariant's
   sentence, review question and enforcing linter rules. The generator renders the
   rule's table and questions and the comments of the setup configs from it, and

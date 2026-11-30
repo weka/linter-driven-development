@@ -30,10 +30,12 @@ invariants:
     question: Is a bug returned as an error?
     detect:
       default: judgment
+      ruff: "Detect-grep: `def __post_init__|def __new__|@(model|field)_validator`"
     detection: >-
       in the changed files, read each new error value, raise or throw. Ask whether
       the state it reports can happen when the code's own constructors and callers
-      are correct.
+      are correct. The common case is a method that raises for a state its own
+      constructor already rejects.
     violation: >-
       an error returned or raised for a state the code's own types make impossible
       (a negative total from a constructor that forbids it, an unknown kind after
@@ -74,6 +76,7 @@ invariants:
     question: Does code above an adapter inspect an infrastructure error?
     detect:
       default: judgment
+      ruff: "Detect-grep: `__cause__|\\.errno\\b|except +\\(?(FileNotFoundError|PermissionError|sqlite3\\.|psycopg|requests\\.|httpx\\.|botocore\\.)` exclude-path=(^|/)repository(/|\\.py$),(^|/)adapters?/"
     detection: >-
       for each error check in the changed files outside an adapter (an identity
       test, a type test, a catch clause), name the package the matched error

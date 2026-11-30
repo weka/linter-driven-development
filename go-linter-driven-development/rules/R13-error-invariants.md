@@ -214,7 +214,8 @@ one external dependency.
    Detect: judgment
    Detection: in the changed files, read each new error value, raise or throw. Ask
    whether the state it reports can happen when the code's own constructors and
-   callers are correct.
+   callers are correct. The common case is a method that raises for a state its own
+   constructor already rejects.
    Violation: an error returned or raised for a state the code's own types make
    impossible (a negative total from a constructor that forbids it, an unknown kind
    after an exhaustive parse). The caller cannot act on it, and the bug hides as an

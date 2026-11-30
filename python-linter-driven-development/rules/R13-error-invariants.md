@@ -193,10 +193,11 @@ where a request enters and a response leaves; "adapter" means the code that talk
 one external dependency.
 
 1. **Is a bug returned as an error?** (I0)
-   Detect: judgment
+   Detect-grep: `def __post_init__|def __new__|@(model|field)_validator`
    Detection: in the changed files, read each new error value, raise or throw. Ask
    whether the state it reports can happen when the code's own constructors and
-   callers are correct.
+   callers are correct. The common case is a method that raises for a state its own
+   constructor already rejects.
    Violation: an error returned or raised for a state the code's own types make
    impossible (a negative total from a constructor that forbids it, an unknown kind
    after an exhaustive parse). The caller cannot act on it, and the bug hides as an
@@ -211,7 +212,7 @@ one external dependency.
    string, its arguments or its serialized form. A log line is not a trust boundary.
 
 3. **Does code above an adapter inspect an infrastructure error?** (I2)
-   Detect: judgment
+   Detect-grep: `__cause__|\.errno\b|except +\(?(FileNotFoundError|PermissionError|sqlite3\.|psycopg|requests\.|httpx\.|botocore\.)` exclude-path=(^|/)repository(/|\.py$),(^|/)adapters?/
    Detection: for each error check in the changed files outside an adapter (an
    identity test, a type test, a catch clause), name the package the matched error
    comes from.
