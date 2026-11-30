@@ -1,5 +1,5 @@
 // Recommended ESLint flat-config fragment of the linter-driven-development
-// plugins: every rule the plugin's routing table routes to one of the twelve
+// plugins: every rule the plugin's routing table routes to one of the thirteen
 // design rules, at the limits the rules name. Each rule line says which rule its
 // failures feed. The lint-setup skill proposes it, and writes it only after the
 // user agrees. The repository's owners can also copy it, or the parts they want,
@@ -20,7 +20,8 @@
 // the authority for every threshold it holds. Rules this file leaves out (style,
 // imports, formatting) are the repository's own choice, and so is
 // no-restricted-syntax on import.meta.env outside the config module (R8): the
-// config module's path is the repository's.
+// config module's path is the repository's. A repository that sets its own
+// no-restricted-syntax replaces the selectors below: copy them into its list.
 //
 // Adopt it on an existing codebase with ESLint's bulk suppressions: run
 // `npx eslint --suppress-all` once to record today's violations, so only new ones
@@ -94,6 +95,32 @@ export default [
       'sonarjs/no-nested-switch': 'error',
       'sonarjs/max-switch-cases': 'error',
       'sonarjs/no-small-switch': 'error',
+      // R13 error invariants
+      'preserve-caught-error': 'error', // {{invariantLabel "preserve-caught-error"}}
+      'no-useless-catch': 'error', // {{invariantLabel "no-useless-catch"}}
+      'sonarjs/no-ignored-exceptions': 'error', // {{invariantLabel "sonarjs/no-ignored-exceptions"}}
+      // {{invariantLabel "@typescript-eslint/consistent-type-assertions"}}: no `error as AxiosError`
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+      // {{invariantLabel "no-restricted-syntax"}}
+      'no-restricted-syntax': ['error',
+        {
+          selector: "CallExpression[callee.property.name=/^(includes|startsWith|endsWith|match)$/] > MemberExpression.callee > MemberExpression.object[property.name='message'][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
+          message: 'Inspect an error by its kind or type, never by its message text (R13).',
+        },
+        {
+          selector: "CallExpression[callee.name='String'] > Identifier.arguments[name=/^(e|err|error|ex|exc|exception|reason)$/]",
+          message: 'Show text from the kind-to-message table, never the error itself (R13).',
+        },
+        {
+          selector: "CallExpression[callee.object.name='JSON'][callee.property.name='stringify'] > Identifier.arguments[name=/^(e|err|error|ex|exc|exception|reason)$/]",
+          message: 'Never serialize an error: it can carry the request and its credentials (R13).',
+        },
+      ],
+      // R2 self-validating types: only Error values are thrown and rejected
+      '@typescript-eslint/only-throw-error': 'error',
+      'prefer-promise-reject-errors': 'off',
+      '@typescript-eslint/prefer-promise-reject-errors': 'error',
+      '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
       // R12 mutation discipline
       'no-param-reassign': ['error', { props: true }],
       'sonarjs/prefer-read-only-props': 'error',
@@ -111,6 +138,7 @@ export default [
       'no-magic-numbers': 'off',
       'react/no-multi-comp': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
+      '@typescript-eslint/consistent-type-assertions': 'off',
     },
   },
 ]

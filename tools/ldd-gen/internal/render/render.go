@@ -14,6 +14,7 @@ import (
 	"text/template"
 
 	"github.com/weka/linter-driven-development/tools/ldd-gen/internal/binding"
+	"github.com/weka/linter-driven-development/tools/ldd-gen/internal/invariants"
 )
 
 // README.md documents core/ itself; every other core file is a template,
@@ -63,7 +64,11 @@ func Render(core fs.FS, b binding.Binding) (Tree, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := renderer{core: core, binding: b, overrides: overrides, tree: Tree{}, seen: map[string]bool{}}
+	inv, err := invariants.Load(core)
+	if err != nil {
+		return nil, err
+	}
+	r := renderer{core: core, binding: b, overrides: overrides, invariants: inv, tree: Tree{}, seen: map[string]bool{}}
 	skip := func(name string) bool { return isDropping(name, b.Profile().IgnoredName) }
 	if err := walkFiles(core, skip, r.renderCore); err != nil {
 		return nil, err
@@ -84,13 +89,14 @@ func Render(core fs.FS, b binding.Binding) (Tree, error) {
 type renderer struct {
 	core      fs.FS
 	binding   binding.Binding
-	overrides fs.FS
-	tree      Tree
-	seen      map[string]bool // core paths visited, to detect orphan overrides
+	overrides  fs.FS
+	invariants invariants.Set
+	tree       Tree
+	seen       map[string]bool // core paths visited, to detect orphan overrides
 }
 
 func (r *renderer) renderCore(core fs.FS, path string) error {
-	if path == coreReadme || strings.HasPrefix(path, includesDir+"/") || strings.HasPrefix(path, handbookDir+"/") {
+	if path == coreReadme || path == invariants.File || strings.HasPrefix(path, includesDir+"/") || strings.HasPrefix(path, handbookDir+"/") {
 		return nil
 	}
 	r.seen[path] = true
@@ -145,7 +151,9 @@ func (r *renderer) include(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out, err := r.executeWith(name, body, template.FuncMap{includeFunc: noNestedInclude})
+	funcs := r.invariantFuncs()
+	funcs[includeFunc] = noNestedInclude
+	out, err := r.executeWith(name, body, funcs)
 	if err != nil {
 		return "", err
 	}
@@ -175,7 +183,22 @@ func (r *renderer) includeSource(name string) (string, error) {
 }
 
 func (r *renderer) execute(name, text string) ([]byte, error) {
-	return r.executeWith(name, text, template.FuncMap{includeFunc: r.include})
+	funcs := r.invariantFuncs()
+	funcs[includeFunc] = r.include
+	return r.executeWith(name, text, funcs)
+}
+
+// invariantFuncs are the template functions every core file and include may
+// call to render core/invariants.yaml: the rule's invariant table and
+// falsifying questions for the binding's linter, and the label a config
+// comment gives a linter rule.
+func (r *renderer) invariantFuncs() template.FuncMap {
+	linter := r.binding.Profile().LintRouting.Linter
+	return template.FuncMap{
+		"invariantTable":     func() (string, error) { return r.invariants.Table(linter) },
+		"invariantQuestions": func() (string, error) { return r.invariants.Questions(linter) },
+		"invariantLabel":     r.invariants.Label,
+	}
 }
 
 func (r *renderer) executeWith(name, text string, funcs template.FuncMap) ([]byte, error) {

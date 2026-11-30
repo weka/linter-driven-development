@@ -67,8 +67,6 @@ lint_routing:
   config: setup/eslint.config.ldd.mjs
   linter: eslint
   # The fragment spreads no shared preset, so ESLint runs only what it names.
-  left_to_repository:
-    - no-restricted-syntax  # on import.meta.env outside the config module (R8): only the repository knows that module's path
   not_rules:
     - package-size     # a subcommand of scripts/ldd-lint.sh, the plugin's gap linter
     - eslint-disable   # a suppression directive (house rule H1)

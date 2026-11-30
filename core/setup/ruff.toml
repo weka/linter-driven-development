@@ -1,5 +1,5 @@
 # Recommended ruff configuration of the linter-driven-development plugins:
-# every rule the plugin's routing table routes to one of the twelve design
+# every rule the plugin's routing table routes to one of the thirteen design
 # rules, at the limits the rules name. Each rule says which rule its failures
 # feed. The lint-setup skill proposes it, and writes it only after the user
 # agrees. The repository's owners can also copy it, or the parts they want, into
@@ -40,13 +40,19 @@ extend-select = [
   "PLW0603",  # R8 no globals: a global statement
   "B006",     # R12 mutation discipline: a mutable default argument
   "B008",     # R12 mutation discipline: a call in a default argument
-  # The neighbors R10 and house rule H2 leave to the linter. ruff 0.16 turns most
-  # of them on by default, but not B904, earlier releases only E722, and a
-  # repository's own select = drops the defaults: each is named here.
-  "B904",     # H2, R10's neighbor: a raise inside except without from
-  "BLE001",   # H2, R10's neighbor: a broad except Exception swallows the bug
-  "E722",     # R10's neighbor: a bare except:
-  "S110",     # R10's neighbor: try-except-pass swallows the failure
+  # The neighbors R10, R13 and house rule H2 leave to the linter. ruff 0.16 turns
+  # most of them on by default, but not B904 or TRY400, earlier releases only
+  # E722, and a repository's own select = drops the defaults: each is named here.
+  "B904",     # R13 {{invariantLabel "B904"}}: a raise inside except without from
+  "BLE001",   # H2 catch narrowly, R10's neighbor: a broad except Exception
+  "E722",     # H2 catch narrowly, R10's neighbor: a bare except:
+  "S110",     # H2 catch narrowly, R10's neighbor: try-except-pass
+  "S112",     # H2 catch narrowly: try-except-continue
+  "TRY002",   # R13 {{invariantLabel "TRY002"}}: raise of a bare Exception
+  "TRY201",   # R13 {{invariantLabel "TRY201"}}: raise e where raise keeps the traceback
+  "TRY203",   # R13 {{invariantLabel "TRY203"}}: an except that only re-raises
+  "TRY400",   # R13 {{invariantLabel "TRY400"}}: logging.error in except; rewrite the log call
+  "TRY401",   # R13 {{invariantLabel "TRY401"}}: the exception repeated in logging.exception
   "SIM115",   # R10's neighbor: a file opened without a with block
   "PGH003",   # H1 suppressions: a bare # type: ignore names no rule
 ]

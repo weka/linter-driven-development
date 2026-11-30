@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/weka/linter-driven-development/tools/ldd-gen/internal/binding"
+	"github.com/weka/linter-driven-development/tools/ldd-gen/internal/invariants"
 	"github.com/weka/linter-driven-development/tools/ldd-gen/internal/render"
 	"github.com/weka/linter-driven-development/tools/ldd-gen/internal/routing"
 )
@@ -48,6 +49,11 @@ func (r Repo) checkRouting(w io.Writer, lang string, tree render.Tree) (int, err
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", filepath.Join(langDir, lang), err)
 	}
+	invSource, err := invariantSource(core, routing.Linter(lr.Linter))
+	if err != nil {
+		return 0, err
+	}
+	sources = append(sources, invSource)
 	pol := routing.Policy{
 		Linter:           routing.Linter(lr.Linter),
 		DefaultSet:       lr.DefaultSet,
@@ -98,6 +104,25 @@ func routingSources(core fs.FS, b binding.Binding) ([]routing.Source, error) {
 		}
 	}
 	return sources, nil
+}
+
+// invariantSource lists, one code span per line, the rules core/invariants.yaml
+// says the linter enforces, so the check holds them to the config like any
+// routing text. A listed name that does not have the shape of the linter's
+// rule names is an error: the check would skip it without a word.
+func invariantSource(core fs.FS, l routing.Linter) (routing.Source, error) {
+	set, err := invariants.Load(core)
+	if err != nil {
+		return routing.Source{}, err
+	}
+	var b strings.Builder
+	for _, rule := range set.Rules(string(l)) {
+		if !l.Shape(rule) {
+			return routing.Source{}, fmt.Errorf("%s: %q is not a %s rule name", invariants.File, rule, l)
+		}
+		fmt.Fprintf(&b, "`%s`\n", rule)
+	}
+	return routing.Source{Name: invariants.File, Kind: routing.Prose, Text: b.String()}, nil
 }
 
 // includesDir is where core keeps the language-neutral include defaults.

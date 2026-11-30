@@ -1,0 +1,150 @@
+# The error invariants of rules/R13-error-invariants.md: the one source of
+# each invariant's sentence, review question and enforcing linter rules.
+# tools/ldd-gen reads this file and renders it into the rule's invariant
+# table and falsifying questions and into the comments of the setup configs;
+# it is never copied into a plugin. The routing check fails when a linter
+# rule listed under enforced_by is off in that linter's setup config.
+#
+# residue-exempt: keys each enforcing rule by its linter, so it names every linter.
+#
+# Fields per invariant:
+#   id         I0…I5, stable: rule text, configs and reviews cite it
+#   name       a short label for a config comment and a table cell
+#   sentence   the invariant, one sentence, in the rule's words
+#   question   the falsifying question's bold headline
+#   detect     the question's detect line: judgment, or a detect line of
+#              ldd-detect.sh; per linter where the languages differ
+#   detection  how a reviewer looks for a violation
+#   violation  what counts as a violation
+#   enforced_by  per linter (golangci-lint, ruff, eslint): the rules that
+#              really check the invariant; review lists what only a reader checks
+
+invariants:
+  - id: I0
+    name: a bug is not an error
+    sentence: >-
+      A broken invariant inside the trusted code is a bug: it fails fast (a panic,
+      an assertion, a throw) and is never returned as a domain error; one
+      last-resort handler at the process edge logs it once and answers with the
+      generic public message.
+    question: Is a bug returned as an error?
+    detect:
+      default: judgment
+    detection: >-
+      In the changed files, read each new error value, raise or throw. Ask whether
+      the state it reports can happen when the code's own constructors and callers
+      are correct.
+    violation: >-
+      An error returned or raised for a state the code's own types make impossible
+      (a negative total from a constructor that forbids it, an unknown kind after
+      an exhaustive parse). The caller cannot act on it, and the bug hides as an
+      expected failure.
+    enforced_by:
+      review: [the bug versus expected-failure question, the edge's last-resort handler]
+
+  - id: I1
+    name: only an explicit public message crosses a trust boundary
+    sentence: >-
+      No error's default text crosses a trust boundary (a client response, a
+      message to another service or queue, text shown to a user); what crosses
+      comes from a source written for that audience, with a generic fallback and
+      a correlation ID.
+    question: Can an error's text cross a trust boundary?
+    detect:
+      default: judgment
+    detection: >-
+      Find the client-facing edges in the changed files (request handlers, RPC
+      servers, queue publishers, rendered error text). Follow each error that
+      reaches a response, a published message or rendered text back to where its
+      text comes from.
+    violation: >-
+      A response, message or rendered text built from an error's default string,
+      its arguments or its serialized form. A log line is not a trust boundary.
+    enforced_by:
+      eslint: ["@typescript-eslint/consistent-type-assertions"]
+      review: [the response source at each client-facing edge]
+
+  - id: I2
+    name: foreign errors stop at the adapter
+    sentence: >-
+      No code above an adapter imports an infrastructure package to inspect its
+      errors; the adapter classifies a foreign failure into domain terms and keeps
+      the original only for the log, and the standard cancellation and timeout
+      signals keep their meaning.
+    question: Does code above an adapter inspect an infrastructure error?
+    detect:
+      default: judgment
+    detection: >-
+      For each error check in the changed files outside an adapter (an identity
+      test, a type test, a catch clause), name the package the matched error
+      comes from.
+    violation: >-
+      Business or edge code that imports a database, SDK or transport package to
+      match its error. The adapter, not its callers, decides what the failure
+      means.
+    enforced_by:
+      review: [the layer of each error check, until the repository maps its layers]
+
+  - id: I3
+    name: secrets redact themselves
+    sentence: >-
+      A credential, token or connection string lives in a type that redacts its
+      own text and log form, so it never reaches an error's text or a log line;
+      logger redaction is the backstop.
+    question: Can a secret reach an error's text or a log line?
+    detect:
+      default: judgment
+    detection: >-
+      For each new error message and log call in the changed files, list the
+      values it formats. Trace each one that holds a credential, a token or a
+      connection string back to its type.
+    violation: >-
+      A secret formatted into an error or a log line as plain text, or a
+      secret held in a plain string where the code formats it.
+    enforced_by:
+      review: [the type of each value an error or a log line formats]
+
+  - id: I4
+    name: handle once, log once
+    sentence: >-
+      An error is handled once and logged once, with full detail, where it is
+      handled; everywhere else adds context and passes it on, and cancellation is
+      not logged as an error.
+    question: Is an error both logged and passed on, swallowed, or cancellation logged as a failure?
+    detect:
+      default: judgment
+    detection: >-
+      For each catch, error check and log call in the changed files, find the
+      owner of the failure: the one place that decides what happens next. Read
+      what the other places do with it.
+    violation: >-
+      An error logged and then returned or re-raised, an error dropped without a
+      decision, a re-raise that loses its cause, or a cancelled operation logged
+      as a failure.
+    enforced_by:
+      golangci-lint: [nilerr]
+      ruff: [B904, TRY002, TRY201, TRY203, TRY400, TRY401]
+      eslint: [preserve-caught-error, no-useless-catch, sonarjs/no-ignored-exceptions]
+      review: [the owner of each failure]
+
+  - id: I5
+    name: inspect by identity, kind or behaviour, never by text
+    sentence: >-
+      Errors are inspected by identity, kind or behaviour, never by their message
+      text.
+    question: Is an error inspected by its text?
+    detect:
+      default: judgment
+      golangci-lint: "Detect-script: ldd-lint error-text"
+      ruff: "Detect-script: ldd-lint error-text"
+      eslint: "Detect-grep: `\\.message\\.(includes|startsWith|endsWith|match)\\(|String\\((e|err|error)\\)\\.(includes|match)\\(`"
+    detection: >-
+      Search the changed files for a test on an error's message: a substring
+      check, an equality, a regular expression or a prefix test on its text.
+    violation: >-
+      Any branch that depends on an error's message text. A reworded message then
+      changes which branch runs, and no test or type check sees it.
+    enforced_by:
+      golangci-lint: [errorlint]
+      eslint: [no-restricted-syntax]
+      review: [each branch on an error]
