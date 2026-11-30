@@ -231,9 +231,11 @@ const { config } = await import(process.argv[3])
 console.log(JSON.stringify(config.map(o => ({ files: o.files ?? null, rules: o.rules ?? {} }))))
 `
 
+// evaluatedObject is one config object as node printed it. The rules stay
+// raw so their order, which a Go map would lose, is read from the JSON.
 type evaluatedObject struct {
-	Files []string                   `json:"files"`
-	Rules map[string]json.RawMessage `json:"rules"`
+	Files []string        `json:"files"`
+	Rules json.RawMessage `json:"rules"`
 }
 
 // nodeSettings is what node says the config holds, as the settings the
@@ -250,8 +252,8 @@ func nodeSettings(t *testing.T, config string) []eslintSetting {
 	var settings []eslintSetting
 	for _, o := range objects {
 		scope := nodeScope(o.Files)
-		for _, rule := range objectKeysInOrder(t, out, o) {
-			settings = append(settings, eslintSetting{rule: rule, scope: scope, off: nodeOff(t, o.Rules[rule])})
+		for _, entry := range orderedEntries(t, o.Rules) {
+			settings = append(settings, eslintSetting{rule: entry.key, scope: scope, off: nodeOff(t, entry.value)})
 		}
 	}
 	return settings
@@ -278,47 +280,26 @@ func nodeOff(t *testing.T, raw json.RawMessage) bool {
 	return v == "off" || v == float64(0)
 }
 
-// objectKeysInOrder recovers the rule order of one object, which a Go map
-// loses: JSON keeps it, so the keys are read back with a decoder.
-func objectKeysInOrder(t *testing.T, out []byte, o evaluatedObject) []string {
-	t.Helper()
-	var raw []struct {
-		Rules json.RawMessage `json:"rules"`
-	}
-	require.NoError(t, json.Unmarshal(out, &raw))
-	for _, r := range raw {
-		order := orderedKeys(t, r.Rules)
-		if len(order) == len(o.Rules) && sameKeys(order, o.Rules) {
-			return order
-		}
-	}
-	require.Fail(t, "rules object not found")
-	return nil
+type entry struct {
+	key   string
+	value json.RawMessage
 }
 
-func orderedKeys(t *testing.T, obj json.RawMessage) []string {
+// orderedEntries reads a JSON object's entries in the order they appear.
+func orderedEntries(t *testing.T, obj json.RawMessage) []entry {
 	t.Helper()
 	dec := json.NewDecoder(strings.NewReader(string(obj)))
 	_, err := dec.Token() // {
 	require.NoError(t, err)
-	var keys []string
+	var entries []entry
 	for dec.More() {
 		k, err := dec.Token()
 		require.NoError(t, err)
-		keys = append(keys, k.(string))
-		var skip json.RawMessage
-		require.NoError(t, dec.Decode(&skip))
+		var v json.RawMessage
+		require.NoError(t, dec.Decode(&v))
+		entries = append(entries, entry{key: k.(string), value: v})
 	}
-	return keys
-}
-
-func sameKeys(order []string, m map[string]json.RawMessage) bool {
-	for _, k := range order {
-		if _, ok := m[k]; !ok {
-			return false
-		}
-	}
-	return true
+	return entries
 }
 
 func TestDiff_ESLint(t *testing.T) {
@@ -347,6 +328,9 @@ export default [
     files: ['**/*.test.ts'],
   },
   { files: ['**/*'], rules: { 'max-params': 'off' } },
+  // the same keys as the next object, in the other order
+  { files: ['a/**'], rules: { 'max-params': 'error', 'sonarjs/no-small-switch': 'off' } },
+  { files: ['b/**'], rules: { 'sonarjs/no-small-switch': 'error', 'max-params': 'off' } },
 ]
 `,
 	}
