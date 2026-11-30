@@ -91,6 +91,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Fixed
 
+- **The review names every file it skips.** A file with no extension (a Makefile, a
+  script with a shebang) was dropped from the review with no word on stderr, and a
+  dot in a directory name was read as the file's extension. The scope script now
+  counts every file that is not source and names it by the extension of its base
+  name, or as `no extension`.
 - **The recommended ruff config names the exception rules the plugin relies on.**
   R10 leaves swallowed exceptions, bare `except:`, a `raise` without `from` and
   unclosed files to the linter, and house rule H2 names `BLE001` and `B904`, but

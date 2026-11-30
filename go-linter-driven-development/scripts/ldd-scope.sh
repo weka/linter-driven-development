@@ -29,7 +29,8 @@
 # Languages: a file's language is told by its extension (the language table
 # below). A code file of a language with no row of its own is in the group
 # "other", which the linter-driven-development plugin reviews. A file with no
-# source extension is not in scope; stderr names its extension. Every language
+# source extension is not in scope; stderr names its extension, or that it has
+# none. Every language
 # group goes to the plugin that reviews it: a language this plugin's block
 # serves is bundled here; a language another installed plugin is written for
 # goes to that plugin's ldd-scope.sh, which writes the group's bundle; a
@@ -326,31 +327,48 @@ CLASSIFIED=$(mktemp)
 n_candidates=0
 unknown_exts=""
 n_unknown=0
+no_ext=""
 while IFS= read -r f; do
   f="${f#./}"
   [[ -z "$f" ]] && continue
   n_candidates=$((n_candidates + 1))
   id=$(lang_of_path "$f")
   if [[ -z "$id" ]]; then
-    case "$f" in *.*) n_unknown=$((n_unknown + 1)); ext=".${f##*.}"; case " $unknown_exts " in *" $ext "*) ;; *) unknown_exts="$unknown_exts $ext" ;; esac ;; esac
+    # Every file that is not source is counted and named by its extension,
+    # read from the base name so a dotted directory is not taken for one; a
+    # file with none (a Makefile, a script with a shebang) is named as such.
+    n_unknown=$((n_unknown + 1))
+    base="${f##*/}"
+    case "$base" in
+      *.*) ext=".${base##*.}"; case " $unknown_exts " in *" $ext "*) ;; *) unknown_exts="$unknown_exts $ext" ;; esac ;;
+      *)    no_ext=1 ;;
+    esac
     continue
   fi
   [[ -n "$OPT_LANG" && "$id" != "$OPT_LANG" ]] && continue
   printf '%s\t%s\n' "$id" "$f" >> "$CLASSIFIED"
 done < "$CANDIDATES"
 LC_ALL=C sort -u -o "$CLASSIFIED" "$CLASSIFIED"
+# not_source_kinds — the extensions of the files that are not source, comma
+# separated, with "no extension" last when such a file was seen
+not_source_kinds() {
+  local kinds="${unknown_exts# }"
+  kinds="${kinds// /, }"
+  [[ -n "$no_ext" ]] && kinds="${kinds:+$kinds, }no extension"
+  printf '%s' "$kinds"
+}
 
 GROUP_IDS=$(cut -f1 "$CLASSIFIED" | LC_ALL=C sort -u)
 if [[ -z "$GROUP_IDS" ]]; then
   echo "$SCRIPT_NAME: nothing to review"
-  if [[ -n "$unknown_exts" && -z "$OPT_LANG" ]]; then
-    echo "$SCRIPT_NAME: $n_candidates file(s) in the rung, none with a source extension the language table knows (${unknown_exts# }); pass --glob '<pattern>' to review one of them as a language of its own" >&2
+  if (( n_unknown > 0 )) && [[ -z "$OPT_LANG" ]]; then
+    echo "$SCRIPT_NAME: $n_candidates file(s) in the rung, none with a source extension the language table knows ($(not_source_kinds)); pass --glob '<pattern>' to review one of them as a language of its own" >&2
   fi
   exit 0
 fi
 n_groups=$(printf '%s\n' "$GROUP_IDS" | grep -c .)
-if [[ -n "$unknown_exts" && -z "$OPT_LANG" && -z "$OPT_GLOB" ]]; then
-  echo "$SCRIPT_NAME: $n_unknown file(s) not reviewed: not source by the language table (${unknown_exts# })" >&2
+if (( n_unknown > 0 )) && [[ -z "$OPT_LANG" && -z "$OPT_GLOB" ]]; then
+  echo "$SCRIPT_NAME: $n_unknown file(s) not reviewed: not source by the language table ($(not_source_kinds))" >&2
 fi
 
 # ---------- one bundle ----------
