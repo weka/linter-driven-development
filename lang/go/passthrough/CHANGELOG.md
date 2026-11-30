@@ -28,10 +28,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 - **The recommended golangci-lint config enables `bodyclose`.** R10 leaves unclosed
   response bodies to the linter, but `setup/golangci.yaml` did not enable
   `bodyclose`, so nothing reported them.
-- **The lint-fixer's routing table routes `errcheck` and `wrapcheck`.** The
-  refactoring skill's table routes both as mechanical, and says the lint-fixer's copy
-  must stay consistent with it. The lint-fixer's copy had no row for them; it now has
-  one.
 - **gremlins runs with `--timeout-coefficient 50`.** gremlins gives each mutant a
   timeout of three times the duration of the coverage run. On a fast host a mutant's
   compile takes longer, so mutants timed out at random. R7 now runs gremlins with the

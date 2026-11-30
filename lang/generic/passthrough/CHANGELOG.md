@@ -98,7 +98,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   Python plugin's R10 leaves swallowed exceptions, bare `except:`, a `raise` without
   `from` and unclosed files to the linter, and its house rule H2 names `BLE001` and
   `B904`, but `setup/ruff.toml` selected none of them. ruff 0.16 runs most of them by default,
-  but not `B904`; ruff 0.15 runs none of them; and a repository with its own
+  but not `B904`; ruff 0.15 runs only `E722`; and a repository with its own
   `select =` loses the defaults. `extend-select` now names `B904`, `BLE001`, `E722`,
   `S110` and `SIM115`, and `PGH003`, which H1 names for a bare `# type: ignore`.
 

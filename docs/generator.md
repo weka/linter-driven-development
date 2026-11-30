@@ -107,7 +107,10 @@ the profile documents entry by entry in its comments:
   `PLR1702`; ruff only.
 
 An entry of `left_to_repository` the config enables, or an entry of any of the last
-four lists that no source names any more, fails too, so the lists cannot go stale. The generic binding has no block: its tables route by finding family and name
+four lists that no source names any more, fails too, so the lists cannot go stale.
+A code span with a rule's shape that is not a rule, such as `ctx` in a Go aside or
+`SQL` in a Python one, fails the check. Write the word without backticks, or add it to
+`not_rules` with its reason. The generic binding has no block: its tables route by finding family and name
 no linter rule. The check lives in `routing.Check`; `routing.Parse` reads the enabled
 rules from a golangci-lint, ruff or ESLint config.
 
