@@ -8,6 +8,9 @@
 # Exit:   0 all cases pass · 1 any failure (details on stdout)
 
 set -u
+# A fixed git identity: without one, git looks up the host name for each reflog
+# entry, and on some machines that lookup waits 5 s
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 unset GIT_DIR GIT_WORK_TREE
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 

@@ -17,6 +17,9 @@
 # Uses only POSIX-portable tools, like the script under test.
 
 set -u
+# A fixed git identity: without one, git looks up the host name for each reflog
+# entry, and on some machines that lookup waits 5 s
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 GATE="${1:-$HERE/check-repo-brain.sh}"
