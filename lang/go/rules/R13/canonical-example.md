@@ -1,0 +1,78 @@
+### Before — the service matches the driver, the handler sends its text
+
+```go
+func (s *Service) User(ctx context.Context, id user.ID) (user.User, error) {
+    u, err := s.repo.User(ctx, id) // returns pgx's error as it is
+    if errors.Is(err, pgx.ErrNoRows) { // the service imports the driver
+        return user.User{}, ErrNotFound
+    }
+    if err != nil {
+        log.Printf("get user %s: %v", id, err) // logged here, and again by the caller
+        return user.User{}, err
+    }
+    return u, nil
+}
+
+func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
+    u, err := h.svc.User(r.Context(), user.ID(r.PathValue("id")))
+    if err != nil {
+        http.Error(w, err.Error(), http.StatusInternalServerError) // the driver's text reaches the client
+        return
+    }
+    writeJSON(w, u)
+}
+```
+
+Three defects: the service inspects a `pgx` error, so the business layer knows the
+driver (I2); the failure is logged twice, once by a layer that does not own it (I4);
+and the client reads the driver's message (I1).
+
+### After — the adapter keeps behaviour and hides identity; the edge maps the kind
+
+```go
+func (r *pgRepo) User(ctx context.Context, id user.ID) (user.User, error) {
+    u, err := r.q.GetUser(ctx, id)
+    switch {
+    case err == nil:
+        return toDomain(u), nil
+    case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+        return user.User{}, err // stdlib behaviour, not infrastructure identity
+    case errors.Is(err, pgx.ErrNoRows):
+        return user.User{}, &user.Error{Kind: user.NotFound, Op: "get user"}
+    default:
+        return user.User{}, &user.Error{Kind: user.Unavailable, Op: "get user", cause: err} // no Unwrap
+    }
+}
+
+func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
+    u, err := h.svc.User(r.Context(), user.ID(r.PathValue("id")))
+    if err != nil {
+        h.fail(w, r, err) // the edge: log once, answer from the kind table
+        return
+    }
+    writeJSON(w, u)
+}
+
+func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
+    ref := requestID(r)
+    var e *user.Error
+    if !errors.As(err, &e) {
+        h.log.Error("unexpected failure", "ref", ref, "err", err)
+        http.Error(w, "internal error (ref "+ref+")", http.StatusInternalServerError)
+        return
+    }
+    h.log.Error("request failed", "ref", ref, "op", e.Op, "kind", e.Kind, "cause", e.Cause())
+    switch e.Kind { // closed by exhaustive
+    case user.NotFound:
+        http.Error(w, "user not found (ref "+ref+")", http.StatusNotFound)
+    case user.Unavailable:
+        http.Error(w, "service unavailable, retry later (ref "+ref+")", http.StatusServiceUnavailable)
+    }
+}
+```
+
+The `cause` field has no `Unwrap`, so no caller can match `pgx.ErrNoRows` through the
+domain error; `Cause()` hands it to the log line only. Moving existing callers off
+the driver's identity is the Parallel Change: for one release `user.Error` also has
+an `Is` method that matches `sql.ErrNoRows`, each caller switches to the domain
+predicate in its own commit, and then the `Is` clause goes.

@@ -48,52 +48,66 @@ text reaches a client.
 
 ## Canonical example
 
-### Before — a driver error leaks up, and its text reaches the client
+### Before — the route catches everything and sends its text
 
-```text
-UserRepo.get(id):
-    return db.query("select … where id = ?", id)     # the driver's error goes up as it is
-
-UserService.get(id):
-    user, err = repo.get(id)
-    if err is db.NoRows: return NotFound             # the service imports the driver
-    if err: log(err); return err                     # logged here, and again by the caller
-
-handleGetUser(request):
-    user, err = service.get(request.id)
-    if err: respond(500, err.text)                   # the driver's text crosses to the client
+```python
+@router.get("/users/{user_id}")
+def get_user(user_id: UUID, repo: UserRepo = Depends()) -> UserOut:
+    try:
+        return UserOut.from_domain(repo.get(user_id))
+    except Exception as e:  # BLE001: the bug is swallowed with the failure
+        logger.error("get user failed: %s", e)  # logged here, and again by the server
+        raise HTTPException(500, detail=str(e))  # the driver's text reaches the client
 ```
 
-Three defects: the service inspects a database error, so the business layer knows the
-driver (I2); the failure is logged twice, once by a layer that does not own it (I4);
-and the client reads the driver's message, which can name tables, hosts or input
-(I1).
-
-### After — the adapter classifies, the edge decides and logs once
-
-```text
-UserRepo.get(id):                                    # the adapter, one per dependency
-    row, err = db.query(…)
-    cancelled or deadline → return err               # standard signals keep their meaning
-    db.NoRows             → return Error(NotFound, op="get user")
-    other err             → return Error(Unavailable, op="get user", cause=err)  # cause: log only
-    return toDomain(row)
-
-UserService.get(id):
-    return repo.get(id)                              # not the owner: no log, no inspection
-
-handleGetUser(request):                              # the edge, the owner
-    user, err = service.get(request.id)
-    if err:
-        log once(err, full detail, request.id)
-        respond(status(err.kind), message(err.kind), request.id)   # public text only
+```python
+class UserService:
+    def rename(self, user_id: UUID, name: str) -> None:
+        try:
+            self.repo.rename(user_id, name)
+        except psycopg.Error as e:  # the service imports the driver
+            if "duplicate key" in str(e):  # and branches on its text
+                raise NameTaken(name)
+            raise
 ```
 
-The client sees `404 "User not found (ref 7f3a)"` or `503 "Service unavailable, retry
-later (ref 7f3a)"`; the log line under `7f3a` holds the operation, the kind, the
-driver's full error and the stack. The domain error keeps the cause for the log but
-does not expose it to matching, so no caller above the adapter can branch on the
-driver again.
+Four defects: a broad catch at the route (H2), a log line beside a re-raise (I4), the
+driver's message in the response (I1), and a service that imports the driver and
+reads its text (I2, I5).
+
+### After — the adapter raises domain subclasses; one handler per class at the app
+
+```python
+class UserError(Exception):
+    public_message: ClassVar[str] = "The request failed"
+
+class UserNotFound(UserError):
+    public_message: ClassVar[str] = "User not found"
+
+class NameTaken(UserError):
+    public_message: ClassVar[str] = "That name is taken"
+
+class PgUserRepo:  # the adapter
+    def rename(self, user_id: UUID, name: str) -> None:
+        try:
+            self.conn.execute(RENAME, (name, user_id))
+        except UniqueViolation as err:  # the driver's error code, not its text
+            raise NameTaken(name) from err  # the cause chain keeps the traceback
+
+@router.get("/users/{user_id}")
+def get_user(user_id: UUID, repo: UserRepo = Depends()) -> UserOut:
+    return UserOut.from_domain(repo.get(user_id))  # no try: the app's handlers decide
+
+@app.exception_handler(UserError)
+async def user_error(request: Request, exc: UserError) -> JSONResponse:
+    ref = request.state.request_id
+    logger.exception("request failed", extra={"ref": ref})  # the one log line
+    return JSONResponse({"detail": exc.public_message, "ref": ref}, status_code=STATUS[type(exc)])
+```
+
+`str(exc)` goes to the log only; the client reads `public_message`. Starlette resolves
+a handler by the class hierarchy, so `UserError` is the fallback for every subclass
+without its own handler, and anything else falls to the app's 500 handler.
 
 ## Design guidance
 
@@ -130,9 +144,15 @@ where the change already edits it.
 - **One house convention.** The codebase picks one wrapping style, one error shape
   (one type per category or one type with a kind), one logger and one wire format,
   and new code follows them. Each accepted alternative is fine; two at once are not.
-- **The mechanics follow the repository's error model.** Name the error type, the
-  wrapping form, the logger and the edge handler the repository already uses, and
-  never introduce an error library the repository does not already depend on.
+- **The mechanics in Python.** Domain errors are subclasses only, each with a
+  `public_message: ClassVar[str]`; an optional `kind: ClassVar` serves an exhaustive
+  mapping, never a constructor argument. An adapter raises with `from err`, which
+  keeps the traceback without exposing the driver to a caller's `except`. The edge
+  registers one exception handler per class, with the base class mapped to a logged
+  500; an `ExceptionGroup` falls to the 500; either the handler or the server logs,
+  never both. FastAPI's 422 echoes the input, so a request with secret fields gets
+  its own validation handler. ruff's `TRY400` and `TRY401` know a logger by name:
+  the repository's logger object goes into `lint.logger-objects`.
 - Forward design of the domain error type and the redacting secret type:
   @code-designing. Failure as a value: `R2-self-validating-types.md`.
 
@@ -156,7 +176,7 @@ characterization tests first, never a one-line mechanical fix.
   the kind-to-message table, with a generic fallback and the correlation ID; the
   detail goes to the one log line.
 - **Replace Error with Crash**: an error returned for a state the code's own types
-  make impossible becomes a panic, an assertion or a throw; the edge's last-resort
+  make impossible becomes a crash: an assertion, a throw or an abort; the edge's last-resort
   handler covers it.
 - **Log at the Owner**: a log line beside a return or a re-raise is deleted once the
   caller that handles the failure is confirmed to log it.

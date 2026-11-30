@@ -156,7 +156,7 @@ characterization tests first, never a one-line mechanical fix.
   the kind-to-message table, with a generic fallback and the correlation ID; the
   detail goes to the one log line.
 - **Replace Error with Crash**: an error returned for a state the code's own types
-  make impossible becomes a panic, an assertion or a throw; the edge's last-resort
+  make impossible becomes a crash: an assertion, a throw or an abort; the edge's last-resort
   handler covers it.
 - **Log at the Owner**: a log line beside a return or a re-raise is deleted once the
   caller that handles the failure is confirmed to log it.

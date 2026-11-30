@@ -48,52 +48,84 @@ text reaches a client.
 
 ## Canonical example
 
-### Before — a driver error leaks up, and its text reaches the client
+### Before — the service matches the driver, the handler sends its text
 
-```text
-UserRepo.get(id):
-    return db.query("select … where id = ?", id)     # the driver's error goes up as it is
+```go
+func (s *Service) User(ctx context.Context, id user.ID) (user.User, error) {
+    u, err := s.repo.User(ctx, id) // returns pgx's error as it is
+    if errors.Is(err, pgx.ErrNoRows) { // the service imports the driver
+        return user.User{}, ErrNotFound
+    }
+    if err != nil {
+        log.Printf("get user %s: %v", id, err) // logged here, and again by the caller
+        return user.User{}, err
+    }
+    return u, nil
+}
 
-UserService.get(id):
-    user, err = repo.get(id)
-    if err is db.NoRows: return NotFound             # the service imports the driver
-    if err: log(err); return err                     # logged here, and again by the caller
-
-handleGetUser(request):
-    user, err = service.get(request.id)
-    if err: respond(500, err.text)                   # the driver's text crosses to the client
+func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
+    u, err := h.svc.User(r.Context(), user.ID(r.PathValue("id")))
+    if err != nil {
+        http.Error(w, err.Error(), http.StatusInternalServerError) // the driver's text reaches the client
+        return
+    }
+    writeJSON(w, u)
+}
 ```
 
-Three defects: the service inspects a database error, so the business layer knows the
+Three defects: the service inspects a `pgx` error, so the business layer knows the
 driver (I2); the failure is logged twice, once by a layer that does not own it (I4);
-and the client reads the driver's message, which can name tables, hosts or input
-(I1).
+and the client reads the driver's message (I1).
 
-### After — the adapter classifies, the edge decides and logs once
+### After — the adapter keeps behaviour and hides identity; the edge maps the kind
 
-```text
-UserRepo.get(id):                                    # the adapter, one per dependency
-    row, err = db.query(…)
-    cancelled or deadline → return err               # standard signals keep their meaning
-    db.NoRows             → return Error(NotFound, op="get user")
-    other err             → return Error(Unavailable, op="get user", cause=err)  # cause: log only
-    return toDomain(row)
+```go
+func (r *pgRepo) User(ctx context.Context, id user.ID) (user.User, error) {
+    u, err := r.q.GetUser(ctx, id)
+    switch {
+    case err == nil:
+        return toDomain(u), nil
+    case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+        return user.User{}, err // stdlib behaviour, not infrastructure identity
+    case errors.Is(err, pgx.ErrNoRows):
+        return user.User{}, &user.Error{Kind: user.NotFound, Op: "get user"}
+    default:
+        return user.User{}, &user.Error{Kind: user.Unavailable, Op: "get user", cause: err} // no Unwrap
+    }
+}
 
-UserService.get(id):
-    return repo.get(id)                              # not the owner: no log, no inspection
+func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
+    u, err := h.svc.User(r.Context(), user.ID(r.PathValue("id")))
+    if err != nil {
+        h.fail(w, r, err) // the edge: log once, answer from the kind table
+        return
+    }
+    writeJSON(w, u)
+}
 
-handleGetUser(request):                              # the edge, the owner
-    user, err = service.get(request.id)
-    if err:
-        log once(err, full detail, request.id)
-        respond(status(err.kind), message(err.kind), request.id)   # public text only
+func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
+    ref := requestID(r)
+    var e *user.Error
+    if !errors.As(err, &e) {
+        h.log.Error("unexpected failure", "ref", ref, "err", err)
+        http.Error(w, "internal error (ref "+ref+")", http.StatusInternalServerError)
+        return
+    }
+    h.log.Error("request failed", "ref", ref, "op", e.Op, "kind", e.Kind, "cause", e.Cause())
+    switch e.Kind { // closed by exhaustive
+    case user.NotFound:
+        http.Error(w, "user not found (ref "+ref+")", http.StatusNotFound)
+    case user.Unavailable:
+        http.Error(w, "service unavailable, retry later (ref "+ref+")", http.StatusServiceUnavailable)
+    }
+}
 ```
 
-The client sees `404 "User not found (ref 7f3a)"` or `503 "Service unavailable, retry
-later (ref 7f3a)"`; the log line under `7f3a` holds the operation, the kind, the
-driver's full error and the stack. The domain error keeps the cause for the log but
-does not expose it to matching, so no caller above the adapter can branch on the
-driver again.
+The `cause` field has no `Unwrap`, so no caller can match `pgx.ErrNoRows` through the
+domain error; `Cause()` hands it to the log line only. Moving existing callers off
+the driver's identity is the Parallel Change: for one release `user.Error` also has
+an `Is` method that matches `sql.ErrNoRows`, each caller switches to the domain
+predicate in its own commit, and then the `Is` clause goes.
 
 ## Design guidance
 
@@ -130,9 +162,15 @@ where the change already edits it.
 - **One house convention.** The codebase picks one wrapping style, one error shape
   (one type per category or one type with a kind), one logger and one wire format,
   and new code follows them. Each accepted alternative is fine; two at once are not.
-- **The mechanics follow the repository's error model.** Name the error type, the
-  wrapping form, the logger and the edge handler the repository already uses, and
-  never introduce an error library the repository does not already depend on.
+- **The mechanics in Go.** An adapter returns one domain `*Error` with a `Kind`, an
+  `Op` and an unexported `cause` with no `Unwrap`, and passes `context.Canceled` and
+  `context.DeadlineExceeded` through. Callers use a predicate (`user.IsNotFound(err)`)
+  or a small interface (`RetryAfter() time.Duration`), not the concrete type. The edge
+  uses `errors.As` and a `switch Kind` closed by `exhaustive`, logs the cause
+  explicitly (a `LogValue` method does not run through `%w` wrappers), and a recover
+  middleware is the last-resort handler for panics. The default string may carry the
+  cause's text, for the server log only. Wrap with the style the package already uses
+  (`fmt.Errorf("…: %w")`, `oops`, `cockroachdb/errors`), never a second one.
 - Forward design of the domain error type and the redacting secret type:
   @code-designing. Failure as a value: `R2-self-validating-types.md`.
 
@@ -156,7 +194,7 @@ characterization tests first, never a one-line mechanical fix.
   the kind-to-message table, with a generic fallback and the correlation ID; the
   detail goes to the one log line.
 - **Replace Error with Crash**: an error returned for a state the code's own types
-  make impossible becomes a panic, an assertion or a throw; the edge's last-resort
+  make impossible becomes a crash: an assertion, a throw or an abort; the edge's last-resort
   handler covers it.
 - **Log at the Owner**: a log line beside a return or a re-raise is deleted once the
   caller that handles the failure is confirmed to log it.

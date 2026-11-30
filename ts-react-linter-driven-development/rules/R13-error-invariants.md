@@ -48,52 +48,60 @@ text reaches a client.
 
 ## Canonical example
 
-### Before — a driver error leaks up, and its text reaches the client
+### Before — the component renders the transport's message
 
-```text
-UserRepo.get(id):
-    return db.query("select … where id = ?", id)     # the driver's error goes up as it is
+```tsx
+export function DeviceList() {
+  const { data, error } = useQuery({ queryKey: ['devices'], queryFn: fetchDevices })
+  if (error) {
+    console.error(error) // logged here, and again by the query cache
+    return <p role="alert">{(error as AxiosError).message}</p> // the server's text reaches the user
+  }
+  return <Table rows={data ?? []} />
+}
 
-UserService.get(id):
-    user, err = repo.get(id)
-    if err is db.NoRows: return NotFound             # the service imports the driver
-    if err: log(err); return err                     # logged here, and again by the caller
-
-handleGetUser(request):
-    user, err = service.get(request.id)
-    if err: respond(500, err.text)                   # the driver's text crosses to the client
+async function fetchDevices(): Promise<Device[]> {
+  const res = await http.get('/devices') // throws the raw AxiosError
+  return res.data as Device[]
+}
 ```
 
-Three defects: the service inspects a database error, so the business layer knows the
-driver (I2); the failure is logged twice, once by a layer that does not own it (I4);
-and the client reads the driver's message, which can name tables, hosts or input
-(I1).
+Three defects: the component asserts the transport's error type, so the view knows
+the HTTP client (I2); the failure is logged twice (I4); and the user reads a message
+the server wrote for no one in particular, while `AxiosError#toJSON` carries the
+request headers (I1).
 
-### After — the adapter classifies, the edge decides and logs once
+### After — the API client throws AppError; the view shows text from the kind table
 
-```text
-UserRepo.get(id):                                    # the adapter, one per dependency
-    row, err = db.query(…)
-    cancelled or deadline → return err               # standard signals keep their meaning
-    db.NoRows             → return Error(NotFound, op="get user")
-    other err             → return Error(Unavailable, op="get user", cause=err)  # cause: log only
-    return toDomain(row)
+```tsx
+export class AppError extends Error {
+  constructor(readonly kind: ErrorKind, message: string, options: { cause: unknown }) {
+    super(message, options) // cause is required: tsc enforces it
+  }
+}
+export const isAppError = (e: unknown): e is AppError => e instanceof AppError
 
-UserService.get(id):
-    return repo.get(id)                              # not the owner: no log, no inspection
+async function fetchDevices(): Promise<Device[]> { // the adapter
+  try {
+    return DeviceList.parse((await http.get('/devices')).data)
+  } catch (cause) {
+    throw new AppError(kindOf(cause), 'GET /devices failed', { cause })
+  }
+}
 
-handleGetUser(request):                              # the edge, the owner
-    user, err = service.get(request.id)
-    if err:
-        log once(err, full detail, request.id)
-        respond(status(err.kind), message(err.kind), request.id)   # public text only
+export function DeviceList() {
+  const { data, error } = useQuery({ queryKey: ['devices'], queryFn: fetchDevices })
+  if (error) return <p role="alert">{messageFor(isAppError(error) ? error.kind : 'internal')}</p>
+  return <Table rows={data ?? []} />
+}
+
+// one place logs: the query cache
+new QueryClient({ queryCache: new QueryCache({ onError: (error) => report(error) }) })
 ```
 
-The client sees `404 "User not found (ref 7f3a)"` or `503 "Service unavailable, retry
-later (ref 7f3a)"`; the log line under `7f3a` holds the operation, the kind, the
-driver's full error and the stack. The domain error keeps the cause for the log but
-does not expose it to matching, so no caller above the adapter can branch on the
-driver again.
+`messageFor` is one exhaustive `switch (kind)`, closed by
+`@typescript-eslint/switch-exhaustiveness-check`. `AppError` has no `toJSON`, and the
+raw `AxiosError` never leaves the client module.
 
 ## Design guidance
 
@@ -130,9 +138,16 @@ where the change already edits it.
 - **One house convention.** The codebase picks one wrapping style, one error shape
   (one type per category or one type with a kind), one logger and one wire format,
   and new code follows them. Each accepted alternative is fine; two at once are not.
-- **The mechanics follow the repository's error model.** Name the error type, the
-  wrapping form, the logger and the edge handler the repository already uses, and
-  never introduce an error library the repository does not already depend on.
+- **The mechanics in TypeScript + React.** The API client parses each response with a
+  schema and throws one `AppError` with a `kind` union; `cause` is a required
+  constructor argument, and no `toJSON()` is defined. Views narrow with an
+  `isAppError` guard (`instanceof` is safe only inside one bundle) and show text from
+  the app's kind-to-message table; server `detail` is shown only where the schema
+  marks it public. Errors reach one logging place: the `QueryCache` or
+  `MutationCache` `onError`, `throwOnError` to an error boundary, React 19's
+  `onCaughtError` and `onUncaughtError`, and an `unhandledrejection` listener as the
+  last resort. Expected outcomes in pure code may be a discriminated-union result;
+  `queryFn` and `mutationFn` still throw.
 - Forward design of the domain error type and the redacting secret type:
   @code-designing. Failure as a value: `R2-self-validating-types.md`.
 
@@ -156,7 +171,7 @@ characterization tests first, never a one-line mechanical fix.
   the kind-to-message table, with a generic fallback and the correlation ID; the
   detail goes to the one log line.
 - **Replace Error with Crash**: an error returned for a state the code's own types
-  make impossible becomes a panic, an assertion or a throw; the edge's last-resort
+  make impossible becomes a crash: an assertion, a throw or an abort; the edge's last-resort
   handler covers it.
 - **Log at the Owner**: a log line beside a return or a re-raise is deleted once the
   caller that handles the failure is confirmed to log it.
