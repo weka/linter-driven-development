@@ -318,48 +318,83 @@ func set(items []string) map[string]bool {
 	return m
 }
 
-// ruffLint is the part of a ruff.toml (or of pyproject.toml's tool.ruff)
-// that decides which rules run: the [lint] table, or the same keys at the top
-// level, where older configs put them.
+// ruffLint is the part of a ruff config that decides which rules run. Every
+// field is a pointer, so an option the config leaves out is told apart from
+// one it sets empty or false.
 type ruffLint struct {
 	Select          *[]string `toml:"select"`
-	ExtendSelect    []string  `toml:"extend-select"`
-	Ignore          []string  `toml:"ignore"`
-	ExtendIgnore    []string  `toml:"extend-ignore"`
-	Preview         bool      `toml:"preview"`
-	ExplicitPreview bool      `toml:"explicit-preview-rules"`
+	ExtendSelect    *[]string `toml:"extend-select"`
+	Ignore          *[]string `toml:"ignore"`
+	ExtendIgnore    *[]string `toml:"extend-ignore"`
+	Preview         *bool     `toml:"preview"`
+	ExplicitPreview *bool     `toml:"explicit-preview-rules"`
+}
+
+// ruffRoot is one place ruff reads its options from: the deprecated
+// top-level keys and the [lint] table that overrides them.
+type ruffRoot struct {
+	ruffLint
+	Lint ruffLint `toml:"lint"`
 }
 
 type ruffConfig struct {
-	ruffLint
-	Lint ruffLint `toml:"lint"`
+	ruffRoot
 	Tool struct {
-		Ruff struct {
-			ruffLint
-			Lint ruffLint `toml:"lint"`
-		} `toml:"ruff"`
+		Ruff ruffRoot `toml:"ruff"`
 	} `toml:"tool"`
 }
 
-// parseRuff reads the selectors and the preview switches. Per-file ignores
-// are left out: they do not switch a rule off.
+// parseRuff reads the selectors and the preview switches from the root ruff
+// reads: [tool.ruff] in a pyproject.toml, else the top level of a ruff.toml.
+// Within that root an option set under [lint] overrides its deprecated
+// top-level twin. Per-file ignores are left out: they do not switch a rule
+// off.
 func parseRuff(config []byte) (Enabled, error) {
 	var c ruffConfig
-	if _, err := toml.Decode(string(config), &c); err != nil {
+	md, err := toml.Decode(string(config), &c)
+	if err != nil {
 		return Enabled{}, fmt.Errorf("routing: ruff config: %w", err)
 	}
-	e := Enabled{defaults: true} // ruff's defaults run until a select replaces them
-	for _, l := range []ruffLint{c.ruffLint, c.Lint, c.Tool.Ruff.ruffLint, c.Tool.Ruff.Lint} {
-		if l.Select != nil {
-			e.defaults = false
-			e.selects = append(e.selects, *l.Select...)
-		}
-		e.selects = append(e.selects, l.ExtendSelect...)
-		e.ignores = append(append(e.ignores, l.Ignore...), l.ExtendIgnore...)
-		e.preview = e.preview || l.Preview
-		e.explicitPreview = e.explicitPreview || l.ExplicitPreview
+	root := c.ruffRoot
+	if md.IsDefined("tool", "ruff") {
+		root = c.Tool.Ruff
 	}
+	l := root.effective()
+	e := Enabled{defaults: l.Select == nil} // ruff's defaults run until a select replaces them
+	e.selects = append(deref(l.Select), deref(l.ExtendSelect)...)
+	e.ignores = append(deref(l.Ignore), deref(l.ExtendIgnore)...)
+	e.preview = l.Preview != nil && *l.Preview
+	e.explicitPreview = l.ExplicitPreview != nil && *l.ExplicitPreview
 	return e, nil
+}
+
+// effective takes each option from [lint] when the config sets it there, else
+// from the top level.
+func (r ruffRoot) effective() ruffLint {
+	return ruffLint{
+		Select:          firstSet(r.Lint.Select, r.Select),
+		ExtendSelect:    firstSet(r.Lint.ExtendSelect, r.ExtendSelect),
+		Ignore:          firstSet(r.Lint.Ignore, r.Ignore),
+		ExtendIgnore:    firstSet(r.Lint.ExtendIgnore, r.ExtendIgnore),
+		Preview:         firstSet(r.Lint.Preview, r.Preview),
+		ExplicitPreview: firstSet(r.Lint.ExplicitPreview, r.ExplicitPreview),
+	}
+}
+
+func firstSet[T any](values ...*T) *T {
+	for _, v := range values {
+		if v != nil {
+			return v
+		}
+	}
+	return nil
+}
+
+func deref(list *[]string) []string {
+	if list == nil {
+		return nil
+	}
+	return append([]string{}, *list...)
 }
 
 // Policy is a binding's lint_routing block: which linter, which config, and

@@ -223,9 +223,32 @@ func TestParse_Enabled(t *testing.T) {
 			off: []string{"PLR1702"},
 		},
 		{
-			name: "ruff: the top level and pyproject's tool.ruff count", linter: routing.Ruff,
+			name: "ruff: a pyproject reads only tool.ruff", linter: routing.Ruff,
 			config: "extend-select = [\"C901\"]\n[tool.ruff.lint]\nextend-select = [\"B904\"]\n",
-			on:     []string{"C901", "B904"},
+			on:     []string{"B904"},
+			off:    []string{"C901"},
+		},
+		{
+			name: "ruff: a ruff.toml reads the top level", linter: routing.Ruff,
+			config: "extend-select = [\"C901\"]\n",
+			on:     []string{"C901"},
+		},
+		{
+			name: "ruff: [lint] select overrides the top-level select", linter: routing.Ruff,
+			config: "select = [\"B904\"]\n[lint]\nselect = [\"C901\"]\n",
+			on:     []string{"C901"},
+			off:    []string{"B904"},
+		},
+		{
+			name: "ruff: [lint] preview = false overrides a top-level preview", linter: routing.Ruff,
+			config: "preview = true\n[lint]\npreview = false\nextend-select = [\"PLR1702\"]\n",
+			off:    []string{"PLR1702"},
+		},
+		{
+			name: "ruff: an empty [lint] select still replaces the defaults", linter: routing.Ruff,
+			config: "[lint]\nselect = []\nextend-select = [\"C901\"]\n",
+			on:     []string{"C901"},
+			off:    []string{"E722"},
 		},
 		{
 			name: "ruff: no select keeps the default set", linter: routing.Ruff, config: "[lint]\nextend-select = [\"C901\"]\n",
@@ -500,5 +523,17 @@ func TestParse_ESLintMalformedEnds(t *testing.T) {
 				t.Fatalf("Parse did not return on %q", c)
 			}
 		})
+	}
+}
+
+func TestParse_ESLintSeverityMustBeALiteral(t *testing.T) {
+	t.Parallel()
+	for _, c := range []string{
+		"const OFF = 0\nexport default [ { rules: { 'max-params': OFF } } ]",
+		"export default [ { rules: { 'max-params': [level, 4] } } ]",
+		"export default [ { rules: { 'max-params': 'Off' } } ]",
+	} {
+		_, err := routing.Parse(routing.ESLint, []byte(c), routing.Options{})
+		require.ErrorContains(t, err, `rule "max-params" has severity`, c)
 	}
 }

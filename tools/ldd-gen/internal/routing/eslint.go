@@ -1,6 +1,7 @@
 package routing
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"unicode"
@@ -111,6 +112,9 @@ func readString(src string, i int) (string, int) {
 type eslintSetting struct {
 	rule, scope string
 	off         bool
+	// severity is the value's severity token when it is not one ESLint
+	// spells as a literal (off, warn, error, 0, 1, 2), such as a constant.
+	unread string
 }
 
 // parseESLint reads the settings and decides each rule: it is on when some
@@ -119,6 +123,11 @@ type eslintSetting struct {
 // production files another entry enables it for.
 func parseESLint(config []byte) (Enabled, error) {
 	settings := eslintSettings(tokenize(string(config)))
+	for _, s := range settings {
+		if s.unread != "" {
+			return Enabled{}, fmt.Errorf("routing: ESLint config: rule %q has severity %s, which is not a literal; write 'off', 'warn' or 'error' (or 0, 1, 2) so the check can read it", s.rule, s.unread)
+		}
+	}
 	e := Enabled{on: map[string]bool{}}
 	for i, s := range settings {
 		if !s.off && strings.ContainsAny(s.rule, "-/") && !offLater(settings[i+1:], s) {
@@ -195,7 +204,8 @@ func configObject(toks []token, open int) []eslintSetting {
 		case "rules":
 			if value < len(toks) && toks[value].is("{") {
 				forEachProperty(toks, value, func(rule string, v int) {
-					entries = append(entries, eslintSetting{rule: rule, off: isOff(toks, v)})
+					off, unread := severity(toks, v)
+					entries = append(entries, eslintSetting{rule: rule, off: off, unread: unread})
 				})
 			}
 		}
@@ -247,8 +257,9 @@ func bracketDelta(t token) int {
 }
 
 // filesScope normalizes a files value: its string globs, sorted and joined,
-// so the quote style and the line breaks do not matter. A value that is not
-// an array literal is kept as its first token's text.
+// so the quote style and the line breaks do not matter. A list holding a glob
+// that matches every file is the every-file scope "". A value that is not an
+// array literal is kept as its first token's text.
 func filesScope(toks []token, value int) string {
 	if value >= len(toks) {
 		return ""
@@ -258,23 +269,49 @@ func filesScope(toks []token, value int) string {
 	}
 	var globs []string
 	for i := value + 1; i < len(toks) && !toks[i].is("]"); i++ {
-		if toks[i].kind == tokString {
-			globs = append(globs, toks[i].text)
+		if toks[i].kind != tokString {
+			continue
 		}
+		if isUniversalGlob(toks[i].text) {
+			return ""
+		}
+		globs = append(globs, toks[i].text)
 	}
 	sort.Strings(globs)
 	return strings.Join(globs, "\x00")
 }
 
-// isOff reads a rule value's severity: the value itself, or the first element
-// of an array.
-func isOff(toks []token, value int) bool {
+// isUniversalGlob reports whether a files glob matches every file.
+func isUniversalGlob(glob string) bool { return glob == "**" || glob == "**/*" }
+
+// literalSeverity reports whether a token is a severity ESLint spells as a
+// literal, a string or a number, and whether that severity is off. A bare
+// word such as a constant is not one: the check does not run the config.
+func literalSeverity(t token) (off, ok bool) {
+	switch {
+	case t.kind == tokString && (t.text == "warn" || t.text == "error"),
+		t.kind == tokWord && (t.text == "1" || t.text == "2"):
+		return false, true
+	case t.kind == tokString && t.text == "off", t.kind == tokWord && t.text == "0":
+		return true, true
+	}
+	return false, false
+}
+
+// severity reads a rule value's severity: the value itself, or the first
+// element of an array. It returns whether the rule is off, and the token's
+// text when it is not a literal severity.
+func severity(toks []token, value int) (bool, string) {
 	if value >= len(toks) {
-		return false
+		return false, ""
 	}
 	sev := toks[value]
 	if sev.is("[") && value+1 < len(toks) {
 		sev = toks[value+1]
 	}
-	return sev.text == "off" || sev.text == "0"
+	off, ok := literalSeverity(sev)
+	if !ok {
+		return false, sev.text
+	}
+	return off, ""
 }
