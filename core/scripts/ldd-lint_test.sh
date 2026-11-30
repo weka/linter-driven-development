@@ -30,6 +30,8 @@ MAX_FILES={{.PackageMaxFiles}}
 NO_PLUGINS=$(mktemp)
 printf '{ "version": 2, "plugins": {} }\n' > "$NO_PLUGINS"
 export LDD_INSTALLED_PLUGINS="$NO_PLUGINS"
+# The user's own session must not reach the cases.
+unset LDD_PLUGIN_DIRS LDD_USER_SETTINGS LDD_JQ
 
 pass=0 failed=0 skipped=0
 CASE=""

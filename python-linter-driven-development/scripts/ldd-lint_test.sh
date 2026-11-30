@@ -30,6 +30,8 @@ MAX_FILES=13
 NO_PLUGINS=$(mktemp)
 printf '{ "version": 2, "plugins": {} }\n' > "$NO_PLUGINS"
 export LDD_INSTALLED_PLUGINS="$NO_PLUGINS"
+# The user's own session must not reach the cases.
+unset LDD_PLUGIN_DIRS LDD_USER_SETTINGS LDD_JQ
 
 pass=0 failed=0 skipped=0
 CASE=""
@@ -3236,6 +3238,17 @@ else
   LDD_INSTALLED_PLUGINS="$REPO/installed.json" run_doctor --tsv
   expect_exit 3 && expect_has "doctor: go — go-linter-driven-development is installed and checks this language; run /go-ldd-setup" \
     && { [[ -z "$OUT" ]] || bad "stdout is not empty"; } && ok
+  finish
+
+  begin "doctor: with --root ., a plugin installed for this project takes its language"
+  if ! command -v jq >/dev/null 2>&1; then skip "jq is not installed"
+  else
+    mkdir -p "$REPO/plugin"; installed_fixture go-linter-driven-development
+    sed "s|\"scope\": \"user\",|\"scope\": \"project\", \"projectPath\": \"$REPO\",|" "$REPO/installed.json" > "$REPO/project.json"
+    write_src "src/a.go" 1
+    LDD_INSTALLED_PLUGINS="$REPO/project.json" LDD_JQ="$(command -v jq)" run_doctor --tsv
+    expect_exit 3 && expect_has "go-linter-driven-development is installed and checks this language" && ok
+  fi
   finish
 
   begin "doctor: a language with no recommended config still ends the generic doctor with exit 2"

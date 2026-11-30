@@ -3,8 +3,8 @@ version: '3'
 # The plugin directories are generated: edit core/ and lang/<binding>/, then run
 # `task generate` (Go), `task generate BINDING=generic`, `task generate
 # BINDING=python` and `task generate BINDING=ts-react`, and commit all four. CI runs
-# `task check`, `task lint-core`, `task docs:check` and `task test-gate`, plus the
-# generator's tests and linter.
+# `task check`, `task lint-core`, `task docs:check`, `task test-gate` and
+# `task check-plugins`, plus the generator's tests and linter.
 
 tasks:
   generate:
@@ -53,6 +53,12 @@ tasks:
       - bash linter-driven-development/scripts/ldd-ledger_test.sh
       - bash python-linter-driven-development/scripts/ldd-ledger_test.sh
       - bash ts-react-linter-driven-development/scripts/ldd-ledger_test.sh
+
+  check-plugins:
+    desc: Fail when a plugin the marketplace lists has an invalid manifest, a name that disagrees with its file, or a reference to an agent, skill or command it does not have
+    cmds:
+      - bash scripts/check-plugins.sh
+      - bash scripts/check-plugins_test.sh
 
   test-gen:
     desc: Unit tests and lint for the generator
