@@ -89,6 +89,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 - **`/ldd-quickfix` runs the repository's mutation tool** on a leaf that the fix
   changes. When the tool cannot run, it writes a ledger row.
 
+### Fixed
+
+- **The recommended golangci-lint config enables `bodyclose`.** The Go plugin's R10
+  leaves unclosed response bodies to the linter, but `setup/golangci.yaml` did not
+  enable `bodyclose`, so nothing reported them.
+- **The recommended ruff config names the exception rules the plugins rely on.** The
+  Python plugin's R10 leaves swallowed exceptions, bare `except:`, a `raise` without
+  `from` and unclosed files to the linter, and its house rule H2 names `BLE001` and
+  `B904`, but `setup/ruff.toml` selected none of them. ruff 0.16 runs most of them by default,
+  but not `B904`; ruff 0.15 runs only `E722`; and a repository with its own
+  `select =` loses the defaults. `extend-select` now names `B904`, `BLE001`, `E722`,
+  `S110` and `SIM115`, and `PGH003`, which H1 names for a bare `# type: ignore`.
+
 ## [0.7.0] - 2026-10-29
 
 ### Added

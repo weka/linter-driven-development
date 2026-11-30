@@ -16,7 +16,7 @@ tasks:
       - go run . -root {{.ROOT_DIR}} -lang {{.BINDING}}
 
   check:
-    desc: Fail when any plugin directory, coding-rules handbook or digest on disk differs from its rendering
+    desc: Fail when any plugin directory, coding-rules handbook or digest on disk differs from its rendering, or a routing table relies on a linter rule its binding's setup config leaves off
     dir: tools/ldd-gen
     cmds:
       - go run . -root {{.ROOT_DIR}} -check

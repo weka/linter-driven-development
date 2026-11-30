@@ -25,6 +25,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Fixed
 
+- **The recommended golangci-lint config enables `bodyclose`.** R10 leaves unclosed
+  response bodies to the linter, but `setup/golangci.yaml` did not enable
+  `bodyclose`, so nothing reported them.
 - **gremlins runs with `--timeout-coefficient 50`.** gremlins gives each mutant a
   timeout of three times the duration of the coverage run. On a fast host a mutant's
   compile takes longer, so mutants timed out at random. R7 now runs gremlins with the
@@ -35,6 +38,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   with no end, and R7 counts it as killed. Anywhere else the mutant is unresolved and
   gets a `mutation-not-run` ledger row. `LIVED` and `NOT COVERED` lines are findings
   in every run.
+- **The ruff config this plugin also carries** names `B904`, `BLE001`, `E722`, `S110`,
+  `SIM115` and `PGH003`, the rules the Python plugin's R10 and house rules rely on.
 
 ### Added
 

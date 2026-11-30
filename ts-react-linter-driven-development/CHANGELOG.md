@@ -89,6 +89,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 - **`/tsr-ldd-quickfix` runs the mutation tool** (Stryker) on a leaf that the fix
   changes. When the tool cannot run, it writes a ledger row.
 
+### Fixed
+
+- **The lint-fixer's routing table gives full ESLint rule ids.** Its R2 row named
+  `no-unsafe-*`, `no-non-null-assertion` and `no-unnecessary-condition` without the
+  `@typescript-eslint/` prefix, and the refactoring table named `no-floating-promises`
+  without it. A bare id names a different rule, or none. Both tables now give the
+  full ids that `setup/eslint.config.ldd.mjs` enables.
+- **The golangci-lint and ruff configs this plugin also carries** enable `bodyclose`,
+  and `B904`, `BLE001`, `E722`, `S110`, `SIM115` and `PGH003`: the rules the Go and
+  Python plugins' R10 and house rules rely on.
+
 ## [2.2.0] - 2026-10-29
 
 ### Added

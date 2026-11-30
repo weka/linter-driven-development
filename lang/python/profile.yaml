@@ -44,3 +44,12 @@ digest: coding-rules/python.digest.md
 ignore:
   - evals/*
   - .DS_Store
+lint_routing:
+  config: setup/ruff.toml
+  linter: ruff
+  # No default set: ruff's changes between releases (0.15 runs E4, E7, E9 and F;
+  # 0.16 many more) and a repository's own select = replaces it, so the config
+  # names every code the docs rely on.
+  # ruff codes the tables route that run only in preview mode: the config needs
+  # preview = true, and under explicit-preview-rules a selector naming the code.
+  preview_rules: [PLR1702]

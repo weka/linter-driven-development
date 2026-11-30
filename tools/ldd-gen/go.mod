@@ -3,6 +3,7 @@ module github.com/weka/linter-driven-development/tools/ldd-gen
 go 1.25
 
 require (
+	github.com/BurntSushi/toml v1.5.0
 	github.com/stretchr/testify v1.11.1
 	gopkg.in/yaml.v3 v3.0.1
 )

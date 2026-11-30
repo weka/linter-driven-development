@@ -40,6 +40,15 @@ extend-select = [
   "PLW0603",  # R8 no globals: a global statement
   "B006",     # R12 mutation discipline: a mutable default argument
   "B008",     # R12 mutation discipline: a call in a default argument
+  # The neighbors R10 and house rule H2 leave to the linter. ruff 0.16 turns most
+  # of them on by default, but not B904, earlier releases only E722, and a
+  # repository's own select = drops the defaults: each is named here.
+  "B904",     # H2, R10's neighbor: a raise inside except without from
+  "BLE001",   # H2, R10's neighbor: a broad except Exception swallows the bug
+  "E722",     # R10's neighbor: a bare except:
+  "S110",     # R10's neighbor: try-except-pass swallows the failure
+  "SIM115",   # R10's neighbor: a file opened without a with block
+  "PGH003",   # H1 suppressions: a bare # type: ignore names no rule
 ]
 
 [lint.mccabe]

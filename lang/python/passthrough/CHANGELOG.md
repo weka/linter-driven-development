@@ -89,6 +89,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 - **`/py-ldd-quickfix` runs the mutation tool** (mutmut) on a leaf that the fix
   changes. When the tool cannot run, it writes a ledger row.
 
+### Fixed
+
+- **The recommended ruff config names the exception rules the plugin relies on.**
+  R10 leaves swallowed exceptions, bare `except:`, a `raise` without `from` and
+  unclosed files to the linter, and house rule H2 names `BLE001` and `B904`, but
+  `setup/ruff.toml` selected none of them. ruff 0.16 runs most of them by default,
+  but not `B904`; ruff 0.15 runs only `E722`; and a repository with its own
+  `select =` loses the defaults. `extend-select` now names `B904`, `BLE001`, `E722`,
+  `S110` and `SIM115`, and `PGH003`, which H1 names for a bare `# type: ignore`.
+- **The golangci-lint config this plugin also carries** enables `bodyclose`, which
+  the Go plugin's R10 relies on.
+
 ## [0.6.0] - 2026-10-29
 
 ### Added

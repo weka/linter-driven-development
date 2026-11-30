@@ -40,6 +40,7 @@ linters:
     - revive            # R1 types, R5 vertical slice: the rules below
     - errcheck          # mechanical: an error that is not handled
     - wrapcheck         # mechanical: an error without the context of its layer
+    - bodyclose         # mechanical, R10's neighbor: an HTTP response body never closed
     - goconst           # mechanical; an enum-shaped string is R1's "Name enum strings"
   settings:
     gocyclo:
