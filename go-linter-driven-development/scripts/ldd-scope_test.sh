@@ -777,6 +777,24 @@ else
   finish
 fi
 
+begin "a file with no extension is named as not reviewed, and a dotted directory is no extension"
+mk_mixed_repo; mixed_change_other
+mkdir -p "$REPO/tools/hooks.d"
+printf 'all:\n\ttrue\n' > "$REPO/tools/hooks.d/Makefile"
+(cd "$REPO" && git add -A && git -c user.name=t -c user.email=t@t commit -qm no-ext)
+run_scope --base HEAD~2
+expect_has "2 file(s) not reviewed: not source by the language table (.json, no extension)" && ok
+finish
+
+begin "--glob that matches nothing stays quiet about the files it leaves out"
+mk_mixed_repo
+mkdir -p "$REPO/tools"
+printf 'all:\n\ttrue\n' > "$REPO/tools/Makefile"
+(cd "$REPO" && git add -A && git -c user.name=t -c user.email=t@t commit -qm makefile-only)
+run_scope --glob '*.nomatch' --base HEAD~1
+expect_exit 0 && expect_has "nothing to review" && expect_not "none with a source extension" && ok
+finish
+
 begin "--glob overrides the split: the matching files are the one group"
 mk_mixed_repo; mixed_change; run_scope --glob '*.d' --base HEAD~1
 expect_exit 0 && expect_flat custom && expect_has "1 files bundled" \
