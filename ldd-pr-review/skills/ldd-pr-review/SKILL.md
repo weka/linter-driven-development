@@ -289,8 +289,10 @@ Never drop it.
 - If a gate exits non-zero, fix the cause and run it again. If it still fails,
   stop before Phase 4: do not commit or push. Report the gate, its exit code and
   its output.
-- After the gates pass, list every changed path: `git diff --name-only $PRE`
-  and `git ls-files --others --exclude-standard`. Gates can write files too
+- After the gates pass, list every changed path:
+  `git diff --no-renames --name-only $PRE` and
+  `git ls-files --others --exclude-standard`. With `--no-renames`, a rename
+  shows both its old and its new path. Gates can write files too
   (formatters, `lint --fix`, code generators, test fixtures). Put each path in
   one class:
   - `fix`: a file you changed to fix a finding.
@@ -348,8 +350,9 @@ Report the path.
 - Clear the index first: `git reset -q -- .`. A gate can stage a change that
   is not in the working tree, and nobody reviewed it.
 - Stage exactly the reviewed list: `git add <path>...`. Never `git add -A`.
-- Make sure `git diff --cached --name-only` prints exactly the reviewed list,
-  and that `git diff --name-only` prints nothing for those paths. Else stop.
+- Make sure `git diff --cached --no-renames --name-only` prints exactly the
+  reviewed list, and that `git diff --no-renames --name-only` prints nothing
+  for those paths. Else stop.
 - When the reviewed list is empty, skip the commit and the push, and say so.
 - Record the staged tree: `TREE=$(git write-tree)`.
 - Commit the fixes with a plain-English message (what the product does now, not
