@@ -36,6 +36,8 @@ NO_PLUGINS=$(mktemp)
 printf '{ "version": 2, "plugins": {} }\n' > "$NO_PLUGINS"
 SIBLINGS_FILE=$(mktemp)
 export LDD_INSTALLED_PLUGINS="$NO_PLUGINS"
+# The user's own session must not reach the cases.
+unset LDD_PLUGIN_DIRS LDD_USER_SETTINGS LDD_JQ
 trap 'rm -f "$NO_PLUGINS" "$SIBLINGS_FILE"' EXIT
 
 # ---------- harness ----------
@@ -609,6 +611,87 @@ else
     && expect_file_has "$BUNDLE/scope-out/d/comments.txt" "added d comment" && ok
   finish
 fi
+
+# Cases: a diff that changes only D files, on a plugin with no row for the D
+# language. Each case finds, or fails to find, the plugin for any language in
+# a different way.
+
+# plugin_entry <scope> <projectPath|-> — an installed-plugins file that lists
+# only linter-driven-development
+plugin_entry() {
+  local pp=""; [[ "$2" != "-" ]] && pp=$(printf ',\n        "projectPath": "%s"' "$2")
+  printf '{\n  "version": 2,\n  "plugins": {\n    "linter-driven-development@weka-ldd": [\n      {\n        "scope": "%s"%s,\n        "installPath": "%s",\n        "version": "test"\n      }\n    ]\n  }\n}\n' "$1" "$pp" "$GENERIC_DIR" > "$BUNDLE/installed.json"
+  export LDD_INSTALLED_PLUGINS="$BUNDLE/installed.json"
+}
+GENERIC_DIR=$(cd "$PLUGIN_DIR/../linter-driven-development" 2>/dev/null && pwd)
+lookup_case() { # <name> <needs jq: 1|0> <setup command> <check command>
+  begin "plugin lookup: $1"
+  if is_native d; then skip "this plugin has its own D row"; finish; return; fi
+  if [[ -z "$GENERIC_DIR" || ! -f "$GENERIC_DIR/scripts/ldd-scope.sh" ]]; then skip "no linter-driven-development beside $PLUGIN_DIR"; finish; return; fi
+  if [[ "$2" == 1 ]] && ! command -v jq >/dev/null 2>&1; then skip "jq is not installed"; finish; return; fi
+  mk_mixed_repo; mixed_change_d
+  eval "$3"; run_scope --base HEAD~1
+  eval "$4" && ok
+  unset LDD_PLUGIN_DIRS LDD_USER_SETTINGS LDD_JQ
+  finish
+}
+DISABLE_USER='printf "{\"enabledPlugins\": {\"linter-driven-development@weka-ldd\": false}}\n" > "$BUNDLE/settings.json"; export LDD_USER_SETTINGS="$BUNDLE/settings.json"'
+set_project() { mkdir -p "$REPO/.claude"; printf '{"enabledPlugins": {"linter-driven-development@weka-ldd": %s}}\n' "$2" > "$REPO/.claude/$1"; }
+lookup_case "a folder in LDD_PLUGIN_DIRS reviews the group when no file lists it" 0 \
+  'export LDD_PLUGIN_DIRS="/nonexistent:$GENERIC_DIR"' \
+  'expect_exit 0 && expect_group d linter-driven-development'
+# COMPACT_COPY: a copy of the generic plugin whose plugin.json is on one line,
+# with a nested "name" before the top-level one.
+COMPACT_COPY='cp -R "$GENERIC_DIR" "$BUNDLE/p" && printf "{\"author\":{\"name\":\"x\"},\"name\":\"linter-driven-development\"}" > "$BUNDLE/p/.claude-plugin/plugin.json"'
+lookup_case "without jq, a one-line plugin.json in LDD_PLUGIN_DIRS names its plugin" 0 \
+  "$COMPACT_COPY"'; export LDD_PLUGIN_DIRS="$BUNDLE/p" LDD_JQ=/nonexistent/jq' \
+  'expect_exit 0 && expect_group d linter-driven-development'
+lookup_case "a relative folder in LDD_PLUGIN_DIRS does not count" 0 \
+  'ln -s "$GENERIC_DIR" "$REPO/.git/plug"; export LDD_PLUGIN_DIRS=".git/plug"' \
+  'expect_exit 1 && expect_group d -'
+lookup_case "an entry for this project reviews the group" 1 \
+  'plugin_entry project "$REPO"' \
+  'expect_exit 0 && expect_group d linter-driven-development'
+lookup_case "an entry for another project does not count, and the note says so" 1 \
+  'plugin_entry project /some/other/project' \
+  'expect_exit 1 && expect_has "listed only for another project (/some/other/project)"'
+lookup_case "an entry the user settings disable does not count, and the note says so" 1 \
+  "plugin_entry user -; $DISABLE_USER" \
+  'expect_exit 1 && expect_has "is disabled in $BUNDLE/settings.json"'
+lookup_case "the project settings.json enables a plugin the user settings disable" 1 \
+  "plugin_entry user -; $DISABLE_USER; set_project settings.json true" \
+  'expect_exit 0 && expect_group d linter-driven-development'
+lookup_case "the project settings.local.json disables a plugin the project settings.json enables" 1 \
+  "plugin_entry user -; set_project settings.json true; set_project settings.local.json false" \
+  'expect_exit 1 && expect_has "is disabled in $REPO/.claude/settings.local.json"'
+NO_PATH='plugin_entry user -; sed "/installPath/d" "$BUNDLE/installed.json" > "$BUNDLE/x.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/x.json"'
+lookup_case "an entry with no installPath does not count, and the note says so" 1 \
+  "$NO_PATH" \
+  'expect_exit 1 && expect_has "linter-driven-development is listed with no installPath in $BUNDLE/x.json"'
+lookup_case "without jq, an entry with no installPath does not take the next plugin's folder" 0 \
+  "$NO_PATH"'; sed "s|^  }$|  , \"other@m\": [ { \"scope\": \"user\", \"installPath\": \"/other/plugin\" } ] }|" "$BUNDLE/x.json" > "$BUNDLE/y.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/y.json" LDD_JQ=/nonexistent/jq' \
+  'expect_exit 1 && expect_has "linter-driven-development is listed with no installPath in $BUNDLE/y.json" && expect_not "/other/plugin"'
+lookup_case "an entry with an unknown scope does not count, and the note names the scope" 1 \
+  'plugin_entry managed -' \
+  'expect_exit 1 && expect_has "listed with an unknown scope (managed)"'
+lookup_case "a zero-byte installed-plugins file is named as empty" 1 \
+  ': > "$BUNDLE/installed.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/installed.json"' \
+  'expect_exit 1 && expect_has "linter-driven-development: $BUNDLE/installed.json is empty"'
+lookup_case "an installed-plugins file jq cannot parse is named with the jq error" 1 \
+  'printf "{\n" > "$BUNDLE/installed.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/installed.json"' \
+  'expect_exit 1 && expect_has "linter-driven-development: jq cannot read $BUNDLE/installed.json: jq: "'
+lookup_case "an empty installed-plugins file names the plugin as not listed" 1 \
+  'printf "{\"version\": 2, \"plugins\": {}}\n" > "$BUNDLE/installed.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/installed.json"' \
+  'expect_exit 1 && expect_has "linter-driven-development is not listed in $BUNDLE/installed.json"'
+lookup_case "an installed-plugins file on one line is read" 1 \
+  'plugin_entry user -; tr -d "\n" < "$BUNDLE/installed.json" > "$BUNDLE/one.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/one.json"' \
+  'expect_exit 0 && expect_group d linter-driven-development'
+lookup_case "without jq, a file with one key per line is read" 0 \
+  'plugin_entry user -; export LDD_JQ=/nonexistent/jq' \
+  'expect_exit 0 && expect_group d linter-driven-development'
+lookup_case "without jq, a file on one line names the real cause" 0 \
+  'plugin_entry user -; tr -d "\n" < "$BUNDLE/installed.json" > "$BUNDLE/one.json"; export LDD_INSTALLED_PLUGINS="$BUNDLE/one.json" LDD_JQ=/nonexistent/jq' \
+  'expect_exit 1 && expect_has "without jq the file must have one key per line"'
 
 begin "mixed repository: a directory argument takes every language under it"
 mk_mixed_repo; run_scope weka

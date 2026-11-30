@@ -195,12 +195,34 @@ func ruffSpecificity(code string, selectors []string) int {
 		switch {
 		case s == "ALL" && best < 0:
 			best = 0
-		case s != "ALL" && strings.HasPrefix(code, s) && len(s) > best:
+		case s != "ALL" && ruffSelects(s, code) && len(s) > best:
 			best = len(s)
 		}
 	}
 	return best
 }
+
+// ruffSelects reports whether a selector selects a code. ruff matches by
+// linter, not by string prefix: B (flake8-bugbear) selects B904 but not
+// BLE001 (flake8-blind-except), and S selects S110 but not SIM115. So the
+// selector must be the whole code, end inside its digits, or be followed in
+// the code by a digit; PL, the pylint linter, also selects its categories
+// PLC, PLE, PLR and PLW.
+func ruffSelects(selector, code string) bool {
+	if !strings.HasPrefix(code, selector) {
+		return false
+	}
+	rest := code[len(selector):]
+	switch {
+	case rest == "", isDigit(selector[len(selector)-1]), isDigit(rest[0]):
+		return true
+	case selector == "PL":
+		return len(rest) > 1 && strings.ContainsRune("CERW", rune(rest[0])) && isDigit(rest[1])
+	}
+	return false
+}
+
+func isDigit(b byte) bool { return b >= '0' && b <= '9' }
 
 // Options are the facts about the linter a binding's profile supplies.
 type Options struct {
@@ -249,8 +271,7 @@ type golangciConfig struct {
 		Disable  []string `yaml:"disable"`
 		Settings struct {
 			Govet struct {
-				Enable  []string `yaml:"enable"`
-				Disable []string `yaml:"disable"`
+				Enable []string `yaml:"enable"`
 			} `yaml:"govet"`
 			Revive struct {
 				Rules []struct {
@@ -263,9 +284,9 @@ type golangciConfig struct {
 }
 
 // parseGolangci returns the active linters (linters.enable, plus the default
-// set when linters.default runs it, minus linters.disable), the govet
-// analyzers it enables when govet is active, and the revive rules not marked
-// disabled when revive is active.
+// set when linters.default is standard or unset, minus linters.disable), the govet
+// analyzers govet.enable names when govet is active, and the revive rules not
+// marked disabled when revive is active.
 func parseGolangci(config []byte, defaultSet []string) (Enabled, error) {
 	var c golangciConfig
 	if err := yaml.Unmarshal(config, &c); err != nil {
@@ -274,8 +295,13 @@ func parseGolangci(config []byte, defaultSet []string) (Enabled, error) {
 	l := c.Linters
 	e := Enabled{on: map[string]bool{}, off: set(l.Disable)}
 	switch l.Default {
-	case "", "standard", "all":
+	case "", "standard":
 		e.defaults = true
+	case "none":
+	default:
+		// all and fast turn on sets only the installed linter knows, so the
+		// check cannot say which rules run.
+		return Enabled{}, fmt.Errorf("routing: golangci-lint config: linters.default %q is not read by the check; use standard or none and enable the rest by name", l.Default)
 	}
 	active := l.Enable
 	if e.defaults {
@@ -283,7 +309,10 @@ func parseGolangci(config []byte, defaultSet []string) (Enabled, error) {
 	}
 	e.turnOn(active, e.off)
 	if e.on["govet"] {
-		e.turnOn(l.Settings.Govet.Enable, set(l.Settings.Govet.Disable))
+		// An analyzer govet.enable names runs even when govet.disable names
+		// it too. govet's own default analyzers run unnamed, but which they
+		// are depends on the version, so the check credits only named ones.
+		e.turnOn(l.Settings.Govet.Enable, nil)
 	}
 	if e.on["revive"] {
 		e.turnOn(enabledReviveRules(c), nil)
@@ -360,12 +389,28 @@ func parseRuff(config []byte) (Enabled, error) {
 		root = c.Tool.Ruff
 	}
 	l := root.effective()
+	if err := requireSelectors(l); err != nil {
+		return Enabled{}, err
+	}
 	e := Enabled{defaults: l.Select == nil} // ruff's defaults run until a select replaces them
 	e.selects = append(deref(l.Select), deref(l.ExtendSelect)...)
 	e.ignores = append(deref(l.Ignore), deref(l.ExtendIgnore)...)
 	e.preview = l.Preview != nil && *l.Preview
 	e.explicitPreview = l.ExplicitPreview != nil && *l.ExplicitPreview
 	return e, nil
+}
+
+// requireSelectors rejects an empty selector, which ruff rejects too and
+// which matches no code.
+func requireSelectors(l ruffLint) error {
+	for key, list := range map[string]*[]string{"select": l.Select, "extend-select": l.ExtendSelect, "ignore": l.Ignore, "extend-ignore": l.ExtendIgnore} {
+		for _, sel := range deref(list) {
+			if strings.TrimSpace(sel) == "" {
+				return fmt.Errorf("routing: ruff config: %s holds an empty selector", key)
+			}
+		}
+	}
+	return nil
 }
 
 // effective takes each option from [lint] when the config sets it there, else

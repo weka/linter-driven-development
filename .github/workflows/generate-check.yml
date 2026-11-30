@@ -28,10 +28,22 @@ jobs:
         run: task test-gate
       - name: Documentation gate
         run: task docs:check
+      - name: Marketplace plugins load and their names agree
+        run: task check-plugins
       - name: Script tests
         run: task test-scripts
+      # The routing check reads the linters' configs without running them; its
+      # differential tests compare that reading with each linter's own. Install
+      # the versions the eval fixtures pin, and fail rather than skip when one
+      # is missing. node is on the runner already.
+      - name: Linters for the routing check's differential tests
+        run: |
+          pipx install ruff==0.15.22
+          curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "$(go env GOPATH)/bin" v2.11.4
       - name: Generator tests
         working-directory: tools/ldd-gen
+        env:
+          LDD_REQUIRE_LINTERS: "1"
         run: go test ./...
       - uses: golangci/golangci-lint-action@v8
         with:

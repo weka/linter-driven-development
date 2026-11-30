@@ -8,6 +8,9 @@ them by hand: edit the sources, run `task generate`, `task generate BINDING=gene
 of them. `task check` fails on any drift. The templating contract and the list of
 files that stay in a binding are in core/README.md.
 
+`ldd-pr-review/` is not generated. Edit it by hand; `task check` does not read it.
+`task check-plugins` checks it, and every other plugin the marketplace lists.
+
 ## Documentation
 @AGENTS.md
 @docs/index.md
