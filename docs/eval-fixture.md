@@ -8,7 +8,7 @@ description: the go-mini, py-mini and ts-react-mini fixtures and their violation
 `go/fixture/go-mini/` in the evals repository is a small device-fleet backend: devices post heartbeats
 over HTTP, a scheduler runs snapshot jobs, alerts go out over channels, a status
 endpoint reports. It is written to be as bad as possible in exactly the ways the
-plugin's rules R1 to R12 describe, and no worse: every rule's falsifying questions have
+plugin's rules R1 to R13 describe, and no worse: every rule's falsifying questions have
 at least one plant that trips that question's own detection command, and every rule
 has a control — healthy code the plugin must leave alone. Recall is measured on
 plants, precision on controls.
@@ -42,7 +42,7 @@ implementation is a context provider "so tests can swap it", a hand double sits
 beside working MSW handlers, and eight React-only ids (an unstable nested
 component, `vi.mock` of an internal hook, test ids over roles, a fetch in an effect
 without abort, a disabled `exhaustive-deps`, prop drilling, a sort in render, a
-nullable prop) follow the 158 shared ones.
+nullable prop) follow the 170 shared ones.
 
 Ground rules, all enforced:
 
@@ -88,9 +88,10 @@ Ground rules, all enforced:
 
 ## The manifest
 `go/violations.yaml`, beside the fixture, is the answer key, kept outside the scaffolded tree. One
-entry per plant or control, 158 in total. `py/violations.yaml` carries the same 158
+entry per plant or control, 169 in total. `py/violations.yaml` carries the same 169
 ids in the same order with Python files and anchors, and `ts-react/violations.yaml`
-the same 158 with TypeScript files and anchors followed by the eight React-only
+the same 169 with TypeScript files and anchors, one more shared id
+(`R5.Q7.services-file-count`), and then the eight React-only
 ids; where a plant's disease had
 to change with the language, a comment on the entry says so, and `expect.lint`
 names the ruff rule that fires (or `"-"` where ruff has no rule for the plant, such
