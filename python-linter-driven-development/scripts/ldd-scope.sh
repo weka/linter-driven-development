@@ -364,7 +364,7 @@ not_source_kinds() {
 GROUP_IDS=$(cut -f1 "$CLASSIFIED" | LC_ALL=C sort -u)
 if [[ -z "$GROUP_IDS" ]]; then
   echo "$SCRIPT_NAME: nothing to review"
-  if (( n_unknown > 0 )) && [[ -z "$OPT_LANG" ]]; then
+  if (( n_unknown > 0 )) && [[ -z "$OPT_LANG" && -z "$OPT_GLOB" ]]; then
     echo "$SCRIPT_NAME: $n_candidates file(s) in the rung, none with a source extension the language table knows ($(not_source_kinds)); pass --glob '<pattern>' to review one of them as a language of its own" >&2
   fi
   exit 0
