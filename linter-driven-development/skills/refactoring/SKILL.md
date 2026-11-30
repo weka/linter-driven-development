@@ -52,7 +52,8 @@ lint-fixer agent embeds a compact copy of this table in `../../agents/lint-fixer
 | Mutable global variable; import-time side effect | `../../rules/R8-no-globals.md` |
 | Interface, protocol or abstract class with a single implementation; returning an interface | `../../rules/R6-test-only-interfaces.md` |
 | Data race; copied lock; unsynchronized shared state | `../../rules/R10-concurrency-safety.md` |
-| Unchecked error, missing error context, magic constant, early-return style, unused symbol, shadowed variable, renames, formatting, import order | Mechanical — fix directly (handle the error, add context when wrapping it, extract the constant, invert & return early, delete or rename). Enum-shaped repeated strings → R1's "Name enum strings" move. |
+| An error matched by type or identity where a wrapper hides it; an error that is checked and then dropped; a branch on an error's message text (`scripts/ldd-lint.sh error-text`); a raise or throw that drops the caught cause; a catch that only logs or holds only a comment | `../../rules/R13-error-invariants.md` — the fix in place when it stays inside one module; a check on a foreign error above its adapter is Move Function into the adapter, and the Parallel Change when callers branch on it |
+| Unchecked error, missing error context, magic constant, early-return style, unused symbol, shadowed variable, renames, formatting, import order | Mechanical — fix directly (handle the error, add context when wrapping it in the style the module already uses, extract the constant, invert & return early, delete or rename). Enum-shaped repeated strings → R1's "Name enum strings" move. |
 | A finding no row above describes | Never silenced, never guessed: escalate it to the rule its *message* describes and name the linter it came from. |
 </routing_table>
 

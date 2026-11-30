@@ -180,6 +180,11 @@ ROW
   commit) stays uncovered, with a one-line comment at the branch that says why. Never
   add a test-only interface to reach it (`R6-test-only-interfaces.md`). No mutation
   run: put the logic that needs one in a leaf.
+- **Error paths of an adapter and an edge**: each translation an adapter makes (a
+  foreign failure into a domain kind) and each row of the edge's kind-to-response
+  mapping has its own case. The adapter's cases assert the kind and that the foreign
+  error cannot be matched; the edge's cases assert the status and the public message,
+  and that the error's text is not in the response (`R13-error-invariants.md`).
 - **Orchestrating types**: integration-style tests wiring real collaborators — real
   store over an embedded DB, real client against an in-process HTTP server — never
   interface-injected doubles (`R6-test-only-interfaces.md`). They cover the seams;
