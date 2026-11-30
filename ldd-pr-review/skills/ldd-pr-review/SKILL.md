@@ -71,18 +71,43 @@ of the spawn prompt, not of the agent.
 |---|---|---|---|
 | none | working tree (report only) | `git diff --name-only HEAD` plus `git ls-files --others --exclude-standard` | no argument |
 | a base branch `<base>` | branch | `git diff --name-only <base>...HEAD` | `--base <base>` |
-| a PR number `<n>` | PR | as branch mode, with `<base>` = `origin/<baseRefName>` | `--base origin/<baseRefName>` |
+| a PR number `<n>` or a PR URL | PR | as branch mode, with `<base>` = `$BASE_SHA` | `--base $BASE_SHA` |
 
 Rules for the modes:
 - **Working-tree mode is report only.** Run Phase 1, write the report, and stop.
   Never fix, commit or push in this mode: the changes belong to the user.
 - **Branch and PR modes need a clean working tree.** Run `git status --porcelain`.
   If it prints a line, stop and tell the user. Phase 4 commits only the fixes.
-- **PR mode checks out the PR first,** after the clean-tree check. Run
-  `gh pr view <n> --json headRefName,headRefOid,baseRefName`, then
-  `gh pr checkout <n>`, then `git fetch origin <baseRefName>`. Make sure
-  `git rev-parse HEAD` equals `headRefOid`. If it does not, stop: the review and
-  the push must be on the PR's head.
+- **Shell variables do not live from one Bash call to the next.** Where this
+  skill writes `$BASE`, `$BASE_SHA`, `$HOST` or `$PRE`, record the value when
+  you get it, and write that value in each later command.
+- **PR mode finds the base repository first.** Do not assume that `origin` is
+  the base: in a clone of a fork, `origin` is the fork.
+  - A PR URL `https://<host>/<owner>/<repo>/pull/<n>` names it:
+    `HOST=<host>` and `BASE=<owner>/<repo>`.
+  - With a PR number, `HOST=github.com` and `BASE` is the stdout of
+    `gh repo set-default --view`. If stdout is not one `<owner>/<repo>` line,
+    stop and ask the user for the PR URL. Then run
+    `gh repo view "$BASE" --json isFork,parent`. If `isFork` is true, the default
+    is a fork: set `BASE` to `parent.owner.login/parent.name`.
+- **PR mode then checks out the PR,** after the clean-tree check:
+  1. `gh pr view <n> -R "$HOST/$BASE" --json url,headRefName,headRefOid,baseRefName,headRepository,headRepositoryOwner,isCrossRepository,maintainerCanModify`.
+     Write `url` in the report, so the user sees which PR was reviewed. Below,
+     `<head>` is `headRepositoryOwner.login/headRepository.name`.
+  2. `gh pr checkout <n> -R "$HOST/$BASE"`
+  3. Fetch the base branch from the base repository, not from `origin`. Use the
+     remote whose fetch URL ends in `/$BASE` or `:$BASE`, with or without `.git`
+     (`git remote -v`). If there is none, use the URL `https://$HOST/$BASE.git`.
+     Run `git fetch <remote or URL> <baseRefName>`, then
+     `BASE_SHA=$(git rev-parse FETCH_HEAD)`.
+  4. Make sure `git rev-parse HEAD` equals `headRefOid`. If it does not, stop:
+     the review and the push must be on the PR's head.
+- **A PR that you cannot push to is report only.** Run
+  `gh repo view "$HOST/<head>" --json viewerPermission`. You can push when the
+  value is `ADMIN`, `MAINTAIN` or `WRITE`. For a fork PR with
+  `maintainerCanModify` true, you can also push when your value for
+  `"$HOST/$BASE"` is one of these. Else run Phase 1, write the report, say why,
+  and stop.
 - **A failed `git` or `gh` command stops the skill,** in every phase. Show its
   error. A failed command is not an empty scope.
 
@@ -137,6 +162,15 @@ Coverage. Steps 3 and 4 get the whole diff, so they review the other files.
 The scope script drops a file whose extension is not in its language table, and
 it does not always say so. After it runs, compare the changed code files with the
 files it bundled (`files.txt` of each group; `groups.txt` lists the groups).
+
+The scope script routes each group by its own lookup, not by the skills this
+session loaded. It reads `~/.claude/plugins/installed_plugins.json`, keeps the
+entries for the whole user or for this project, and drops a plugin that the
+settings disable. A plugin loaded only with `claude --plugin-dir` is not in that
+file. To route to it, the user starts the session with `LDD_PLUGIN_DIRS` set to
+its folder (":" between several): `LDD_PLUGIN_DIRS=<dir> claude --plugin-dir <dir>`.
+In Coverage, name each group's reviewer from `groups.txt`,
+and copy the note of an excluded group: it says why no plugin took the group.
 
 The invocation spawns its own single-obsession rule hunters, over-abstraction
 skeptic and comment critic. Let it complete.
@@ -235,6 +269,20 @@ Never drop it.
 - If a gate exits non-zero, fix the cause and run it again. If it still fails,
   stop before Phase 4: do not commit or push. Report the gate, its exit code and
   its output.
+- After the gates pass, list every changed path: `git diff --name-only $PRE`
+  and `git ls-files --others --exclude-standard`. Gates can write files too
+  (formatters, `lint --fix`, code generators, test fixtures). Put each path in
+  one class:
+  - `fix`: a file you changed to fix a finding.
+  - `gate-written`: a change a gate made that the repository needs, for example
+    regenerated code or a formatter change.
+  - `artifact`: a change the repository does not need, for example coverage
+    output or a cache. Remove it: `git restore --source=$PRE -- <path>` for a
+    tracked file, delete an untracked one. Never stage it.
+
+  The `fix` and `gate-written` paths are the **reviewed list**. Record the
+  content of each one: `git hash-object <path>`, or `deleted` for a path that
+  no longer exists.
 
 ## Phase 3 — VERIFY the fixes (one agent)
 
@@ -245,6 +293,8 @@ entered a PR exactly this way.
 Spawn exactly ONE `pr-review-toolkit:code-reviewer` with:
 
 - the fix diff only (`git diff $PRE` and the new untracked files from Phase 2),
+- the `gate-written` paths by name, with the request to confirm that each change
+  is mechanical and that the repository needs it,
 - the Phase 1 **Bugs** list as the author's claims to falsify: for each one, did the
   fix remove the failure scenario, and did it add a new path that is wrong,
 - the prompt-hygiene rules from section 0.
@@ -255,23 +305,43 @@ Outcome handling:
   leave them in the working tree.
 - Clean, or only polish: go to Phase 4.
 - A real bug in a fix: fix it, re-run the gates, go to Phase 4. No second Phase 3.
-  The Phase 2 rule for a failed gate applies here too.
+  The Phase 2 rule for a failed gate applies here too. Add the paths of this fix
+  to the reviewed list, and record their content again.
 - A fix that cannot be made safe without a design change: revert that fix
   (`git restore --source=$PRE -- <path>`, or remove a new file), and keep the
   other fixes. If the unsafe fix shares a file with a safe fix, revert only its
-  lines. Re-run the gates. Leave the original finding open, say so in the
-  summary, and go to Phase 4. Phase 4 must not stage the reverted change.
+  lines. Then remove every `gate-written` change the same way, because a
+  generator does not delete the output of a reverted input. Re-run the gates,
+  and classify the changed paths again as in Phase 2: this is the new reviewed
+  list. Leave the original finding open, say so in the summary, and go to
+  Phase 4.
+
+Before Phase 4, list the changed paths again, as in Phase 2, and remove new
+artifacts. Stop before Phase 4 if a path is not in the reviewed list, or if its
+content differs from the recorded content. A gate that ran after the review made that change, and nobody reviewed it.
+Report the path.
 
 ## Phase 4 — PUSH
 
-- Stage only the files the fixes changed: `git add <path>...`. Never `git add -A`.
-- When there are no fixes, skip the commit and the push, and say so.
+- Stage exactly the reviewed list: `git add <path>...`. Never `git add -A`.
+- When the reviewed list is empty, skip the commit and the push, and say so.
+- Record the staged tree: `TREE=$(git write-tree)`.
 - Commit the fixes with a plain-English message (what the product does now, not
   review history). Read the exit code of `git commit`. If it is not 0 (for
   example, a hook rejected the commit), do not push: report the error.
-- Push to the branch's upstream. If the branch has no upstream, push with `-u` to
-  `origin/<branch>`. Read the exit code of `git push`. If it is not 0, report the
-  error and the local commit, and do not report the commit as pushed.
+- After the commit, make sure that a commit hook changed nothing:
+  `git rev-parse HEAD^{tree}` equals `TREE`, and `git status --porcelain`
+  prints nothing. If either check fails, do not push. Report what the hook
+  changed (`git diff $TREE HEAD`).
+- Push:
+  - In PR mode, push to the PR's head: `git push <remote> HEAD:refs/heads/<headRefName>`.
+    `<remote>` is the remote whose push URL ends in `/<head>` or `:<head>`, with
+    or without `.git`, else the URL `https://$HOST/<head>.git`.
+  - In branch mode, push to the branch's upstream. If the branch has no
+    upstream, push with `-u` to `origin/<branch>`.
+
+  Read the exit code of `git push`. If it is not 0, report the error and the
+  local commit, and do not report the commit as pushed.
 - Do not force-push. Do not open or merge the PR; CI review runs after the push.
 
 End with a short summary: coverage table, bugs fixed, findings deferred, gates with

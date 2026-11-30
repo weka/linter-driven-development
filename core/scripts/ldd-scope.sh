@@ -439,7 +439,7 @@ for id in $GROUP_IDS; do
         rm -rf "$OUT/$id"
       fi
     else
-      note="$dedicated is not installed"
+      note="$(plugin_absence_reason "$dedicated")"
     fi
   fi
   # 2. this plugin's own block
@@ -461,7 +461,7 @@ for id in $GROUP_IDS; do
   if [[ -z "$plugin" && "$PLUGIN_NAME" != "$GENERIC_PLUGIN" ]]; then
     dir=$(installed_plugin_dir "$GENERIC_PLUGIN")
     if [[ -z "$dir" ]]; then
-      note="${note:+$note; }$GENERIC_PLUGIN is not installed"
+      note="${note:+$note; }$(plugin_absence_reason "$GENERIC_PLUGIN")"
     elif body=$(route_to "$dir" "$id" "$OUT/$id"); then
       plugin="$GENERIC_PLUGIN" plugin_dir="$dir" bundle="$OUT/$id"
     else
