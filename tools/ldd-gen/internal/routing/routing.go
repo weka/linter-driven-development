@@ -271,8 +271,7 @@ type golangciConfig struct {
 		Disable  []string `yaml:"disable"`
 		Settings struct {
 			Govet struct {
-				Enable  []string `yaml:"enable"`
-				Disable []string `yaml:"disable"`
+				Enable []string `yaml:"enable"`
 			} `yaml:"govet"`
 			Revive struct {
 				Rules []struct {
@@ -286,8 +285,8 @@ type golangciConfig struct {
 
 // parseGolangci returns the active linters (linters.enable, plus the default
 // set when linters.default is standard or unset, minus linters.disable), the govet
-// analyzers it enables when govet is active, and the revive rules not marked
-// disabled when revive is active.
+// analyzers govet.enable names when govet is active, and the revive rules not
+// marked disabled when revive is active.
 func parseGolangci(config []byte, defaultSet []string) (Enabled, error) {
 	var c golangciConfig
 	if err := yaml.Unmarshal(config, &c); err != nil {
@@ -310,7 +309,10 @@ func parseGolangci(config []byte, defaultSet []string) (Enabled, error) {
 	}
 	e.turnOn(active, e.off)
 	if e.on["govet"] {
-		e.turnOn(l.Settings.Govet.Enable, set(l.Settings.Govet.Disable))
+		// An analyzer govet.enable names runs even when govet.disable names
+		// it too. govet's own default analyzers run unnamed, but which they
+		// are depends on the version, so the check credits only named ones.
+		e.turnOn(l.Settings.Govet.Enable, nil)
 	}
 	if e.on["revive"] {
 		e.turnOn(enabledReviveRules(c), nil)

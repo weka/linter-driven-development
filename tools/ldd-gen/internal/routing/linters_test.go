@@ -13,11 +13,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 )
 
 // setupDir is the recommended configs as the Go plugin renders them; every
@@ -339,5 +341,184 @@ export default [
 			t.Parallel()
 			assert.Equal(t, nodeSettings(t, config), eslintSettings(tokenize(config)))
 		})
+	}
+}
+
+// --- golangci-lint sub-rules ---
+//
+// golangci-lint linters reports linters, not the revive rules and govet
+// analyzers the routing check also reads, so those are tested by behavior: a
+// probe module trips each one, and a sub-rule is on when golangci-lint
+// reports a finding whose text starts with its name.
+
+// subRuleProbe is Go source that trips each sub-rule the setup config
+// configures. A sub-rule added to the config needs a probe here.
+const subRuleProbe = `// Package probe trips each sub-rule the routing check reads.
+package probe
+
+import "sync"
+
+// Args has five parameters: argument-limit.
+func Args(a, b, c, d, e int) int { return a + b + c + d + e }
+
+// Results has four results: function-result-limit.
+func Results() (int, int, int, int) { return 1, 2, 3, 4 }
+
+// Early returns from its else branch: early-return.
+func Early(x int) int {
+	if x > 0 {
+		x++
+		x *= 2
+	} else {
+		return 0
+	}
+	return x
+}
+
+// Locked holds a mutex.
+type Locked struct{ mu sync.Mutex }
+
+// Copy copies a lock: copylocks.
+func Copy(l *Locked) int {
+	c := *l
+	_ = c
+	return 0
+}
+`
+
+// probedSubRules are the sub-rules subRuleProbe and its long file trip, by
+// parent linter.
+func probedSubRules() map[string][]string {
+	return map[string][]string{
+		"revive": {"argument-limit", "function-result-limit", "early-return", "file-length-limit"},
+		"govet":  {"copylocks"},
+	}
+}
+
+func writeProbe(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	var long strings.Builder
+	long.WriteString("// Package probe pads a file past any file-length limit.\npackage probe\n")
+	for i := range 2000 {
+		long.WriteString("func pad" + strconv.Itoa(i) + "() {}\n")
+	}
+	for name, body := range map[string]string{
+		"go.mod":   "module example.com/probe\n\ngo 1.24\n",
+		"probe.go": subRuleProbe,
+		"long.go":  long.String(),
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644))
+	}
+	return dir
+}
+
+// golangciFindings runs golangci-lint on the probe with config and returns
+// the sub-rules it reported, as "linter/sub-rule".
+func golangciFindings(t *testing.T, probe, config string) map[string]bool {
+	t.Helper()
+	cfg := filepath.Join(t.TempDir(), "cfg.yaml")
+	require.NoError(t, os.WriteFile(cfg, []byte(config), 0o644))
+	// Subtests run in parallel, and golangci-lint otherwise refuses a second
+	// run while one holds its lock.
+	cmd := exec.Command("golangci-lint", "run", "--allow-parallel-runners", "-c", cfg, "--output.json.path", "stdout",
+		"--output.text.path", os.DevNull, "--max-same-issues", "0", "--max-issues-per-linter", "0", "./...")
+	cmd.Dir = probe
+	out, err := cmd.Output()
+	if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() != 1 { // 1: issues found
+		require.NoError(t, err, string(ee.Stderr))
+	}
+	var report struct {
+		Issues []struct {
+			FromLinter string
+			Text       string
+		}
+	}
+	require.NoError(t, json.NewDecoder(strings.NewReader(string(out))).Decode(&report), string(out))
+	found := map[string]bool{}
+	for _, i := range report.Issues {
+		name, _, _ := strings.Cut(i.Text, ":")
+		found[i.FromLinter+"/"+name] = true
+	}
+	return found
+}
+
+func TestDiff_GolangciSubRules(t *testing.T) {
+	t.Parallel()
+	requireTool(t, "golangci-lint")
+	requireTool(t, "go")
+	setup := readSetup(t, "golangci.yaml")
+	// new-from-merge-base needs a git history the probe does not have.
+	setup = regexp.MustCompile(`(?m)^\s*new-from-merge-base:.*\n`).ReplaceAllString(setup, "")
+
+	// Every sub-rule the setup config configures must have a probe.
+	var c golangciConfig
+	require.NoError(t, yaml.Unmarshal([]byte(setup), &c))
+	configured := append([]string{}, c.Linters.Settings.Govet.Enable...)
+	for _, r := range c.Linters.Settings.Revive.Rules {
+		configured = append(configured, r.Name)
+	}
+	probed := map[string]bool{}
+	for _, rules := range probedSubRules() {
+		for _, r := range rules {
+			probed[r] = true
+		}
+	}
+	for _, r := range configured {
+		assert.True(t, probed[r], "setup/golangci.yaml configures %s, which the sub-rule probe does not trip; add it to subRuleProbe", r)
+	}
+
+	var standard []string
+	for _, l := range golangciAnswer(t, "version: \"2\"\n").Enabled {
+		standard = append(standard, l.Name)
+	}
+	edit := func(old, repl string) string {
+		require.Contains(t, setup, old)
+		return strings.Replace(setup, old, repl, 1)
+	}
+	cases := []struct {
+		name, config string
+		// conservative allows the check to say off where golangci-lint says
+		// on: govet runs default analyzers the check does not credit.
+		conservative bool
+	}{
+		{name: "setup/golangci.yaml", config: setup},
+		{name: "revive not enabled", config: edit("    - revive ", "    # - revive ")},
+		{name: "a revive rule marked disabled", config: edit(
+			"        - name: early-return            # mechanical: invert the condition and return early\n",
+			"        - name: early-return\n          disabled: true\n")},
+		{name: "govet disabled", config: edit("    - govet ", "    # - govet ") + "  disable: [govet]\n"},
+		{name: "an analyzer in govet.disable only", config: edit(
+			"    govet:\n      enable:\n        - copylocks\n", "    govet:\n      disable:\n        - copylocks\n")},
+		{name: "an analyzer in govet.enable and govet.disable", config: edit(
+			"    govet:\n      enable:\n        - copylocks\n", "    govet:\n      enable:\n        - copylocks\n      disable:\n        - copylocks\n")},
+		{name: "govet's default analyzers, none named", config: edit(
+			"    govet:\n      enable:\n        - copylocks\n", "    govet: {}\n"), conservative: true},
+	}
+	probe := writeProbe(t)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ours, err := Parse(GolangciLint, []byte(tc.config), Options{DefaultSet: standard})
+			require.NoError(t, err)
+			found := golangciFindings(t, probe, tc.config)
+			for parent, rules := range probedSubRules() {
+				for _, r := range rules {
+					theirs := found[parent+"/"+r]
+					if tc.conservative && !ours.Has(r) {
+						continue // off where golangci-lint runs it: the check asks for the name
+					}
+					assert.Equal(t, theirs, ours.Has(r), "%s/%s", parent, r)
+				}
+			}
+		})
+	}
+	// The probe must trip every sub-rule under the setup config, or a broken
+	// probe would let every case pass.
+	found := golangciFindings(t, probe, setup)
+	for parent, rules := range probedSubRules() {
+		for _, r := range rules {
+			assert.True(t, found[parent+"/"+r], "the probe does not trip %s/%s under setup/golangci.yaml", parent, r)
+		}
 	}
 }

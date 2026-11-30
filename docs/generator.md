@@ -72,7 +72,10 @@ inline code span with the shape of the linter's rule names (a golangci-lint lint
 revive rule or govet analyzer; a ruff code or prefix; an ESLint rule id with a dash
 or a slash) must be enabled by the rendered config the block names, read the way the
 linter reads it: a golangci-lint linter in `enable` or the running default set and not
-in `disable`, and a revive rule or govet analyzer only while its parent runs; a ruff
+in `disable`, and a revive rule or govet analyzer only while its parent runs (a govet
+analyzer only when `govet.enable` names it, even if `govet.disable` names it too: govet's
+own default analyzers run unnamed, but they change with the version, so the check asks
+for the name); a ruff
 code whose most specific `select` or `extend-select` selector beats its most specific
 `ignore` or `extend-ignore` one (a tie goes to the ignore; a selector matches by linter,
 so `B` selects `B904` but not `BLE001`), the config read as TOML
@@ -123,6 +126,9 @@ Because the check reads the configs without running the linters, its reading is
 tested against theirs. The differential tests in `internal/routing` feed the
 recommended configs and edge-case variants to each linter and to `routing.Parse` and
 require the same answer: golangci-lint's enabled linters for every linter it knows,
+its revive rules and govet analyzers by behavior (a probe module trips each one, and a
+sub-rule is on when golangci-lint reports it; every sub-rule the setup config
+configures must have a probe),
 ruff's `linter.rules.enabled` for every stable and preview rule (the default set read
 from ruff itself for each preview setting), and, for ESLint, every rule entry, scope
 and severity as node evaluates the config with its plugin imports stubbed. A test skips
