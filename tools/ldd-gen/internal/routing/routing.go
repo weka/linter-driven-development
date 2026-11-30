@@ -387,12 +387,28 @@ func parseRuff(config []byte) (Enabled, error) {
 		root = c.Tool.Ruff
 	}
 	l := root.effective()
+	if err := requireSelectors(l); err != nil {
+		return Enabled{}, err
+	}
 	e := Enabled{defaults: l.Select == nil} // ruff's defaults run until a select replaces them
 	e.selects = append(deref(l.Select), deref(l.ExtendSelect)...)
 	e.ignores = append(deref(l.Ignore), deref(l.ExtendIgnore)...)
 	e.preview = l.Preview != nil && *l.Preview
 	e.explicitPreview = l.ExplicitPreview != nil && *l.ExplicitPreview
 	return e, nil
+}
+
+// requireSelectors rejects an empty selector, which ruff rejects too and
+// which matches no code.
+func requireSelectors(l ruffLint) error {
+	for key, list := range map[string]*[]string{"select": l.Select, "extend-select": l.ExtendSelect, "ignore": l.Ignore, "extend-ignore": l.ExtendIgnore} {
+		for _, sel := range deref(list) {
+			if strings.TrimSpace(sel) == "" {
+				return fmt.Errorf("routing: ruff config: %s holds an empty selector", key)
+			}
+		}
+	}
+	return nil
 }
 
 // effective takes each option from [lint] when the config sets it there, else

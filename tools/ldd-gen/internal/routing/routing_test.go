@@ -308,6 +308,8 @@ func TestParse_Errors(t *testing.T) {
 		{name: "golangci enables nothing", linter: routing.GolangciLint, config: "version: \"2\"\n", want: "enables no rule"},
 		{name: "golangci default all", linter: routing.GolangciLint, config: "version: \"2\"\nlinters:\n  default: all\n", want: `linters.default "all" is not read by the check`},
 		{name: "golangci default fast", linter: routing.GolangciLint, config: "version: \"2\"\nlinters:\n  default: fast\n", want: `linters.default "fast"`},
+		{name: "ruff empty select", linter: routing.Ruff, config: "[lint]\nselect = [\"\"]\n", want: "select holds an empty selector"},
+		{name: "ruff empty ignore", linter: routing.Ruff, config: "[lint]\nextend-select = [\"B904\"]\nignore = [\" \"]\n", want: "ignore holds an empty selector"},
 		{name: "ruff unclosed array", linter: routing.Ruff, config: "extend-select = [\n  \"C901\",\n", want: "ruff config"},
 		{name: "ruff unclosed ignore", linter: routing.Ruff, config: "select = [\"C901\"]\nignore = [\n", want: "ruff config"},
 		{name: "eslint wrong file", linter: routing.ESLint, config: "# a ruff file\n", want: "enables no rule"},
