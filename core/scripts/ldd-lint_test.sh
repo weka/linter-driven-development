@@ -530,6 +530,40 @@ expect_exit 0 && expect_has "small: 2 source files (warning at 2, .ldd-lint.yaml
   && expect_has "big: 3 source files (limit 3, .ldd-lint.yaml)" && ok
 finish
 
+begin "error-text reports a branch on an error's text with its line, and not a branch on its kind"
+if [[ -z "$FX_ERROR_TEXT_LINE" ]]; then
+  skip "no error-text pattern for this language"
+else
+  mkdir -p "$REPO/src"
+  printf '%s\n%s\n%s\n' "$FX_LINE_COMMENT" "$FX_ERROR_KIND_LINE" "$FX_ERROR_TEXT_LINE" > "$REPO/src/a$FX_EXT"
+  run_lint error-text --tsv
+  expect_exit 0 && expect_has "src/a$FX_EXT${TAB}3${TAB}error inspected by its text: $FX_ERROR_TEXT_LINE" \
+    && expect_not "${TAB}2${TAB}" && ok
+fi
+finish
+
+begin "error-text leaves out test files and comments"
+if [[ -z "$FX_ERROR_TEXT_LINE" ]]; then
+  skip "no error-text pattern for this language"
+else
+  t=$(fx_test_file src 1); mkdir -p "$REPO/${t%/*}"
+  printf '%s\n' "$FX_ERROR_TEXT_LINE" > "$REPO/$t"
+  printf '%s %s\n' "${FX_LINE_COMMENT%% *}" "$FX_ERROR_TEXT_LINE" > "$REPO/src/b$FX_EXT"
+  run_lint error-text
+  expect_exit 0 && expect_no_finding && ok
+fi
+finish
+
+begin "error-text names the language it has no pattern for"
+if [[ -n "$FX_ERROR_TEXT_LINE" ]]; then
+  skip "this language has an error-text pattern"
+else
+  write_src "src/a$FX_EXT" 1
+  run_lint error-text
+  expect_exit 0 && expect_has "error text — no pattern for this language" && ok
+fi
+finish
+
 begin "--tsv writes path, line 0 and message as rows, and the threshold to stderr"
 write_src "src/over$FX_EXT" $((MAX_LINES + 1))
 run_lint file-length --tsv

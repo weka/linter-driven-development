@@ -185,6 +185,9 @@ questions_in_rules() {
 #
 # The gap linter's matrix (ldd-lint_test.sh) reads these as well:
 #   FX_EXT             the source suffix of the files the lint cases write
+#   FX_ERROR_TEXT_LINE a code line that branches on an error's message text,
+#   FX_ERROR_KIND_LINE and one that branches on its kind; both "" when the
+#                      gap linter has no error-text pattern for the language
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -246,6 +249,8 @@ use_row() {
   FX_HELD_SKIP_RULE='max-lines'
   FX_LINTER_COMMENT='//'
   FX_EXT='.ts'
+  FX_ERROR_TEXT_LINE=''
+  FX_ERROR_KIND_LINE=''
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
   FX_BLOCK_CLOSE='*/'

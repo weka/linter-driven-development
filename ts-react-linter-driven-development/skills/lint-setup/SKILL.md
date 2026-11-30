@@ -29,7 +29,7 @@ tighter setup with the user. Then make only the agreed edits. This skill is a
 conversation with the user, not a report. The user may not know linter internals:
 say each finding in plain words.
 
-The twelve rules do not change. A value the user relaxes changes the linter only;
+The thirteen rules do not change. A value the user relaxes changes the linter only;
 the review keeps the limits of the rules.
 </objective>
 

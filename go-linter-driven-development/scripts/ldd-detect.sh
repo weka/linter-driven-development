@@ -892,11 +892,11 @@ awk -F'\t' '
   BEGIN {
     fam["R1"] = "types"; fam["R2"] = "types"; fam["R11"] = "types"; fam["R12"] = "types"
     fam["R3"] = "structure"; fam["R4"] = "structure"; fam["R5"] = "structure"
-    fam["R6"] = "tests-and-deps"; fam["R7"] = "tests-and-deps"; fam["R8"] = "tests-and-deps"; fam["R10"] = "tests-and-deps"
+    fam["R6"] = "tests-and-deps"; fam["R7"] = "tests-and-deps"; fam["R8"] = "tests-and-deps"; fam["R10"] = "tests-and-deps"; fam["R13"] = "tests-and-deps"
     fam["R9"] = "documentation"
     order[1] = "types"; order[2] = "structure"; order[3] = "tests-and-deps"; order[4] = "documentation"
     rules["types"] = "R1 R2 R11 R12"; rules["structure"] = "R3 R4 R5"
-    rules["tests-and-deps"] = "R6 R7 R8 R10"; rules["documentation"] = "R9"
+    rules["tests-and-deps"] = "R6 R7 R8 R10 R13"; rules["documentation"] = "R9"
   }
   $1 == "SUPPRESS" { supp = $4; next }
   {

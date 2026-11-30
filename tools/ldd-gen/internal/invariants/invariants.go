@@ -229,9 +229,9 @@ func codeList(rules []string) string {
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // wrap indents a paragraph three spaces, the body of a numbered item, and
-// breaks it before column 88 the way the hand-written questions are broken.
+// breaks it before column 86 the way the hand-written questions are broken.
 func wrap(text string) string {
-	const width, indent = 88, "   "
+	const width, indent = 86, "   "
 	var lines []string
 	line := indent
 	for word := range strings.FieldsSeq(text) {

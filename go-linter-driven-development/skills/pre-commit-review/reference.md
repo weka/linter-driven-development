@@ -13,7 +13,7 @@ What each hunter is after — the detection pass's map of the rules. The counts 
 step 1 printed says which families had hits; four hunters at most, one per family
 with a hit, each given every rule file of its family and the family's rows of the
 hits table: **types** (R1, R2, R11, R12), **structure** (R3, R4, R5), **tests and
-dependencies** (R6, R7, R8, R10) and **documentation** (R9, beside the comment
+dependencies** (R6, R7, R8, R10, R13) and **documentation** (R9, beside the comment
 critic):
 
 | Rule | Family | File | Hunt focus |
@@ -30,6 +30,7 @@ critic):
 | R10 | tests and dependencies | `../../rules/R10-concurrency-safety.md` | goroutines without exit paths or owners; unguarded shared-state writes; production sleeps; decorative mutexes |
 | R11 | types | `../../rules/R11-conditional-dispatch.md` | one discriminator switched in ≥2 places; type switches in domain logic; unknown-kind defaults away from the boundary; flag arguments; unearned dispatch abstractions (inverse) |
 | R12 | types | `../../rules/R12-mutation-discipline.md` | internal slices/maps returned by reference; constructors aliasing caller collections; query/modifier hybrids; setters around validating constructors; ceremony copies (inverse) |
+| R13 | tests and dependencies | `../../rules/R13-error-invariants.md` | bugs returned as errors; error text crossing a trust boundary; infrastructure errors inspected above the adapter; secrets in error text or logs; log-and-return; branches on an error's text; untested translations (inverse: unearned kinds) |
 
 ## Waiting for agents
 
@@ -202,7 +203,8 @@ Category mapping:
 
 - 🐛 **Bugs** — will fail at runtime regardless of rule (nil returned as a value,
   cancellation severed by a manufactured root context, R10 goroutine leaks and
-  unguarded concurrent writes): fix immediately.
+  unguarded concurrent writes, R13 error text or a secret that reaches a client or a
+  log): fix immediately.
 - 🟠 **New Practice (when in Rome)** — the when-in-Rome check's findings: a
   mechanism, dependency, framework, or convention the host repo does not already
   use, introduced without discussion. Advisory like everything else, but flag it
@@ -210,7 +212,9 @@ Category mapping:
   separate PR) is cheap before pushing and expensive after.
 - 🔴 **Design Debt** — R1, R2, R4, R6, R7, R8, R10's non-crash findings (production
   sleeps, fire-and-forget ownership, mutex placement), R11 (duplicated discriminators,
-  boundary leaks), R12 (leaked mutable internals, unvalidated setters), and R5
+  boundary leaks), R12 (leaked mutable internals, unvalidated setters), R13's
+  findings other than a leak (an error's text or a secret that reaches a client or a
+  log is a 🐛 Bug), and R5
   (advisory — never blocks; the user may have valid reasons): fix before commit
   recommended.
 - 🟡 **Readability Debt** — R3, R9, unclear naming, and the comment-critic's

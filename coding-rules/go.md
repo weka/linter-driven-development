@@ -23,7 +23,7 @@ Before a rule fires, ask the question behind it:
 - **Clear is better than clever.** Will a reader get this in 10–15 seconds? Cleverness is a cost paid by every future reader.
 - **When in Rome, code as the Romans do.** Does this diff arrive in the host repo's existing style, or does it import mine? A new test mechanism, dependency, framework, or convention — however good — is an *adoption decision* that belongs to the repo owner, not a side effect of a feature PR. Strong opinions travel as a discussion or a separate PR, never as a bundled surprise. Reviewers forgive imperfect code in the house style far more readily than perfect code in a foreign one.
 
-## 2. The twelve rules
+## 2. The thirteen rules
 
 Each rule is stated once, with one Go example and the names of the moves that
 fix it. The moves are shared vocabulary across every language these rules are
@@ -484,9 +484,39 @@ func (ps Ports) All() iter.Seq[Port] { return slices.Values(ps.items) }
 
 **Moves:** Copy on the Way In · Copy on the Way Out / Encapsulate Collection · Separate Query from Modifier · Remove Setting Method · Split Variable
 
+### R13 — Error Invariants
+
+A broken invariant is a bug: fail fast, and let one handler at the process edge log
+it and answer generically. Expected failures are errors: handle each once and log it
+once, with full detail, where it is handled. Inspect errors by identity, kind or
+behaviour, never by their text. Nothing crosses a trust boundary but an explicit
+public message, a generic fallback and a correlation ID. No code above an adapter
+imports an infrastructure package to inspect its errors. Secrets redact themselves.
+Catch narrowly; failure vocabulary belongs to the package that raises it. How a
+codebase meets this is its own choice, recorded once.
+
+```go
+// ❌ the service imports the driver, and the handler sends its text
+if errors.Is(err, pgx.ErrNoRows) { return user.User{}, ErrNotFound }
+http.Error(w, err.Error(), http.StatusInternalServerError)
+
+// ✅ the adapter classifies and keeps the cause unexported; the edge maps the kind
+case errors.Is(err, pgx.ErrNoRows):
+    return user.User{}, &user.Error{Kind: user.NotFound, Op: "get user"}
+default:
+    return user.User{}, &user.Error{Kind: user.Unavailable, Op: "get user", cause: err} // no Unwrap
+```
+
+> **In Go:** `context.Canceled` and `context.DeadlineExceeded` pass through the
+> adapter unchanged. At the edge, `errors.As` finds the domain error and a `switch
+> e.Kind` closed by `exhaustive` picks the status and the public message; the handler
+> logs the cause explicitly, because a `LogValue` method does not run through `%w`.
+
+**Moves:** Parallel Change · Move Function into the adapter · Extract Gateway · Introduce a Redacting Type · Map at the Edge · Replace Error with Crash · Log at the Owner
+
 ## 3. House rules
 
-Rules that are not one of the twelve but hold in every language, then the Go
+Rules that are not one of the thirteen but hold in every language, then the Go
 house rules. Same shape as above, with their own numbers so a review can cite them.
 
 ### H1 — A suppression is a review finding, not a tool
@@ -503,17 +533,18 @@ lint-fix pass adds one or edits the configuration.
 
 ### H2 — Errors carry the context of the layer that saw them
 
-Handle an error once: wrap it with the context of the boundary it crossed and its
-cause, or handle it, never both log it and pass it on. Catch narrowly, the failure you
-can handle, never everything. Failure vocabulary belongs to the package that raises
-it: one named error per thing that can go wrong, made public only when a caller
-decides on it.
+Handle an error once: add the context of the boundary it crossed and pass it on, or
+handle it, never both log it and pass it on. Catch narrowly, the failure you can
+handle, never everything. Failure vocabulary belongs to the package that raises it:
+one named error per thing that can go wrong, made public only when a caller decides
+on it. R13 holds the invariants behind this rule: bugs crash, foreign errors stop at
+the adapter, and only an explicit public message crosses a trust boundary.
+> **In Go:** wrap with `fmt.Errorf("parse port %q: %w", name, err)`, or with the
+> house wrapper the repository already uses; a sentinel `var ErrX = errors.New(...)`
+> is exported only when a caller decides on it. Above an adapter, match only the
+> domain's errors with `errors.Is` and `errors.As`.
 
-> **In Go:** wrap with `fmt.Errorf("parse port %q: %w", name, err)`; inspect only with
-> `errors.Is` and `errors.As`, never by string; a sentinel `var ErrX = errors.New(...)`
-> is exported only when a caller decides on it.
-
-**Review:** Is any error both logged and returned, or inspected by string?
+**Review:** Is any error both logged and returned, or wrapped in a second style?
 
 Rules marked *(opinionated)* are stances, not Go community norms; the departure is
 deliberate.
@@ -594,7 +625,8 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R10** Does every goroutine started in the diff have a provable exit path? · Does production code sleep?
 - **R11** Is the same discriminator inspected in more than one place? · Does a `default:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors?
 - **R12** Does a method return an internal slice or map by reference? · Can a validated type be mutated around its constructor?
-- **House rules** Did the diff add a `//nolint` or edit `.golangci.yaml`? · Is any error both logged and returned, or inspected by string? · Does any package name collide with the standard library or a common import? · Does any exported name repeat its package? · Does every exported constructor have an `Example`? · Is any suite wrapping tests that share no setup? · Does any `defer` body branch? · Is the tree lint-green through the project's task, not a bare command?
+- **R13** Can an error's text cross a trust boundary? · Does code above an adapter inspect an infrastructure error? · Is an error both logged and passed on, swallowed, or cancellation logged as a failure? · Is an error inspected by its text?
+- **House rules** Did the diff add a `//nolint` or edit `.golangci.yaml`? · Is any error both logged and returned, or wrapped in a second style? · Does any package name collide with the standard library or a common import? · Does any exported name repeat its package? · Does every exported constructor have an `Example`? · Is any suite wrapping tests that share no setup? · Does any `defer` body branch? · Is the tree lint-green through the project's task, not a bare command?
 
 ## 5. Mechanics
 

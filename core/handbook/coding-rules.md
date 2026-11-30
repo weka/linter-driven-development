@@ -23,7 +23,7 @@ Before a rule fires, ask the question behind it:
 - {{maxim "Clear is better than clever"}}
 - {{maxim "When in Rome, code as the Romans do"}}
 
-## 2. The twelve rules
+## 2. The thirteen rules
 
 Each rule is stated once, with one {{.Lang}} example and the names of the moves that
 fix it. The moves are shared vocabulary across every language these rules are
@@ -128,9 +128,17 @@ in the plugin's R1 rule.
 
 **Moves:** {{moves "rules/R12-mutation-discipline.md"}}
 
+### R13 — Error Invariants
+
+{{section "rules/R13-error-invariants.md" "Principle"}}
+
+{{include "handbook/R13/example.md"}}
+
+**Moves:** {{moves "rules/R13-error-invariants.md"}}
+
 ## 3. House rules
 
-Rules that are not one of the twelve but hold in every language, then the {{.Lang}}
+Rules that are not one of the thirteen but hold in every language, then the {{.Lang}}
 house rules. Same shape as above, with their own numbers so a review can cite them.
 
 {{include "handbook/H1/rule.md"}}
@@ -159,6 +167,7 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R10** {{questions "rules/R10/falsifying-questions.md" 1 5}}
 - **R11** {{questions "rules/R11/falsifying-questions.md" 1 3 4}}
 - **R12** {{questions "rules/R12/falsifying-questions.md" 1 4}}
+- **R13** {{questions "rules/R13/falsifying-questions.md" 2 3 5 6}}
 - **House rules** {{reviews "handbook/H1/spelling.md"}} · {{reviews "handbook/H2/spelling.md"}} · {{reviews "handbook/house-rules.md"}}
 
 ## 5. Mechanics

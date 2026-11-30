@@ -108,10 +108,16 @@ Copy collections into a validated type, return copies or iterators, and change i
 - **Moves:** Copy on the Way In · Copy on the Way Out / Encapsulate Collection · Separate Query from Modifier · Remove Setting Method · Split Variable
 - **Ask:** Does a constructor store a caller-provided slice/map without copying? · Does one method both return domain data and mutate the receiver? · Is one variable reassigned to mean something different?
 
+### R13 — Error Invariants
+
+Let a bug crash; handle a failure once, at its owner; send a client only a public message.
+
+- **Ask:** Can an error's text cross a trust boundary? · Is an error inspected by its text?
+
 ## House rules
 
 Before you ask for review, answer each question:
 
 - Did the diff add a `//nolint` or edit `.golangci.yaml`?
-- Is any error both logged and returned, or inspected by string?
+- Is any error both logged and returned, or wrapped in a second style?
 - Does any package name collide with the standard library or a common import? · Does any exported name repeat its package? · Does every exported constructor have an `Example`? · Is any suite wrapping tests that share no setup? · Does any `defer` body branch? · Is the tree lint-green through the project's task, not a bare command?

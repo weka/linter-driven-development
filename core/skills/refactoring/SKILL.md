@@ -5,7 +5,7 @@ description: |
   Use when linter fails with complexity issues (cyclomatic, cognitive, maintainability) or when code feels hard to read/maintain.
   Also the skill for removing a `{{.Nolint}}` directive or a package-level global (R8): "drop the suppression", "remove the global", "make the linter pass without suppressions" route here, one green step per commit.
   Also runs PREPARATORY mode: reshape code an approved plan touches, before the first RED, so the feature lands add-only.
-  Applies storifying, type extraction, function extraction, conditional-dispatch, and mutation-discipline patterns via rules/R1-R8 and R10-R12.
+  Applies storifying, type extraction, function extraction, conditional-dispatch, mutation-discipline and error-invariant patterns via rules/R1-R8 and R10-R13.
 allowed-tools:
   - Skill({{.Plugin}}:code-designing)
   - Skill({{.Plugin}}:testing)

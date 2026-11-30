@@ -31,11 +31,11 @@ invariants:
     detect:
       default: judgment
     detection: >-
-      In the changed files, read each new error value, raise or throw. Ask whether
+      in the changed files, read each new error value, raise or throw. Ask whether
       the state it reports can happen when the code's own constructors and callers
       are correct.
     violation: >-
-      An error returned or raised for a state the code's own types make impossible
+      an error returned or raised for a state the code's own types make impossible
       (a negative total from a constructor that forbids it, an unknown kind after
       an exhaustive parse). The caller cannot act on it, and the bug hides as an
       expected failure.
@@ -53,12 +53,12 @@ invariants:
     detect:
       default: judgment
     detection: >-
-      Find the client-facing edges in the changed files (request handlers, RPC
+      find the client-facing edges in the changed files (request handlers, RPC
       servers, queue publishers, rendered error text). Follow each error that
       reaches a response, a published message or rendered text back to where its
       text comes from.
     violation: >-
-      A response, message or rendered text built from an error's default string,
+      a response, message or rendered text built from an error's default string,
       its arguments or its serialized form. A log line is not a trust boundary.
     enforced_by:
       eslint: ["@typescript-eslint/consistent-type-assertions"]
@@ -75,15 +75,15 @@ invariants:
     detect:
       default: judgment
     detection: >-
-      For each error check in the changed files outside an adapter (an identity
+      for each error check in the changed files outside an adapter (an identity
       test, a type test, a catch clause), name the package the matched error
       comes from.
     violation: >-
-      Business or edge code that imports a database, SDK or transport package to
+      business or edge code that imports a database, SDK or transport package to
       match its error. The adapter, not its callers, decides what the failure
       means.
     enforced_by:
-      review: [the layer of each error check, until the repository maps its layers]
+      review: [the layer that each error check sits in]
 
   - id: I3
     name: secrets redact themselves
@@ -95,11 +95,11 @@ invariants:
     detect:
       default: judgment
     detection: >-
-      For each new error message and log call in the changed files, list the
+      for each new error message and log call in the changed files, list the
       values it formats. Trace each one that holds a credential, a token or a
       connection string back to its type.
     violation: >-
-      A secret formatted into an error or a log line as plain text, or a
+      a secret formatted into an error or a log line as plain text, or a
       secret held in a plain string where the code formats it.
     enforced_by:
       review: [the type of each value an error or a log line formats]
@@ -114,11 +114,11 @@ invariants:
     detect:
       default: judgment
     detection: >-
-      For each catch, error check and log call in the changed files, find the
+      for each catch, error check and log call in the changed files, find the
       owner of the failure: the one place that decides what happens next. Read
       what the other places do with it.
     violation: >-
-      An error logged and then returned or re-raised, an error dropped without a
+      an error logged and then returned or re-raised, an error dropped without a
       decision, a re-raise that loses its cause, or a cancelled operation logged
       as a failure.
     enforced_by:
@@ -139,10 +139,10 @@ invariants:
       ruff: "Detect-script: ldd-lint error-text"
       eslint: "Detect-grep: `\\.message\\.(includes|startsWith|endsWith|match)\\(|String\\((e|err|error)\\)\\.(includes|match)\\(`"
     detection: >-
-      Search the changed files for a test on an error's message: a substring
+      search the changed files for a test on an error's message: a substring
       check, an equality, a regular expression or a prefix test on its text.
     violation: >-
-      Any branch that depends on an error's message text. A reworded message then
+      any branch that depends on an error's message text. A reworded message then
       changes which branch runs, and no test or type check sees it.
     enforced_by:
       golangci-lint: [errorlint]
