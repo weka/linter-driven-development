@@ -314,9 +314,9 @@ begin "--gate-budget stops a slow gate and its children; the gate questions are 
 mk_repo; : > "$BUNDLE/dirs.txt"
 FAKE=$(mktemp -d)
 cp "$DETECT" "$FAKE/ldd-detect.sh"; cp "$(dirname "$DETECT")/ldd-lint.sh" "$FAKE/ldd-lint.sh"
-# The sleep has a duration of its own, so pgrep and pkill find only this run's
-# child and not the child of a parallel run of this test
-slow="sleep 37.$$"; slow_re="^sleep 37\\.$$\$"
+# The sleep has a duration of its own, so pgrep and pkill find only the child of
+# this run, not a sleep of a test that runs at the same time
+slow="sleep 38.$$"; slow_re="^sleep 38\\.$$\$"
 printf '#!/usr/bin/env bash\n%s\necho never\n' "$slow" > "$FAKE/check-repo-brain.sh"
 t0=$SECONDS
 OUT=$(cd "$REPO" && bash "$FAKE/ldd-detect.sh" --rules "$RULES" --gate-budget 1 --root . "$BUNDLE" 2>"$BUNDLE/.stderr"); CODE=$?
