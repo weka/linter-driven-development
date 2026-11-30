@@ -159,9 +159,11 @@ diff touches. It does not review JSON or YAML. When the diff has no file it can
 bundle, it prints "nothing to review": write `not run: no source files` in
 Coverage. Steps 3 and 4 get the whole diff, so they review the other files.
 
-The scope script drops a file whose extension is not in its language table, and
-it does not always say so. After it runs, compare the changed code files with the
-files it bundled (`files.txt` of each group; `groups.txt` lists the groups).
+The scope script puts code of a language with no row of its own in the group
+`other`, which the generic plugin reviews. It drops a file whose extension is on
+no list, and names those extensions on stderr. After it runs, compare the changed
+code files with the files it bundled (`files.txt` of each group; `groups.txt`
+lists the groups).
 
 The scope script routes each group by its own lookup, not by the skills this
 session loaded. It reads `~/.claude/plugins/installed_plugins.json`, keeps the
@@ -208,7 +210,7 @@ Not spawned, on purpose:
 - `type-design-analyzer` — the ldd primitive-obsession, self-validating-types
   and mutation-discipline hunters, plus the over-abstraction skeptic, own type
   design. If step 2 did not bundle a changed code file (no weka-ldd plugin, an
-  excluded language group, or an extension outside the language table), spawn
+  excluded language group, or a code extension on no list), spawn
   `pr-review-toolkit:type-design-analyzer` for those files after step 2's scope
   script runs, and name the files in Coverage.
   Do not send a generated file. A file is generated when one of its first 10
