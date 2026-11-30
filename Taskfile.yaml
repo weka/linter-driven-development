@@ -31,28 +31,34 @@ tasks:
           || { echo "lint-core - the Residue section of core/README.md was rewritten; commit it"; exit 1; }
 
   test-gate:
-    desc: Run the fixture matrices of the generated scripts — the repo-brain gate, the review's scope bundle, its detection pass, the gap linter and the deferral ledger — for every plugin
+    desc: Run the fixture matrices of the generated scripts — the repo-brain gate, the review's scope bundle, its detection pass, the gap linter and the deferral ledger — for every plugin, all at the same time
     cmds:
-      - bash go-linter-driven-development/scripts/check-repo-brain_test.sh
-      - bash linter-driven-development/scripts/check-repo-brain_test.sh
-      - bash python-linter-driven-development/scripts/check-repo-brain_test.sh
-      - bash ts-react-linter-driven-development/scripts/check-repo-brain_test.sh
-      - bash go-linter-driven-development/scripts/ldd-scope_test.sh
-      - bash linter-driven-development/scripts/ldd-scope_test.sh
-      - bash python-linter-driven-development/scripts/ldd-scope_test.sh
-      - bash ts-react-linter-driven-development/scripts/ldd-scope_test.sh
-      - bash go-linter-driven-development/scripts/ldd-detect_test.sh
-      - bash linter-driven-development/scripts/ldd-detect_test.sh
-      - bash python-linter-driven-development/scripts/ldd-detect_test.sh
-      - bash ts-react-linter-driven-development/scripts/ldd-detect_test.sh
-      - bash go-linter-driven-development/scripts/ldd-lint_test.sh
-      - bash linter-driven-development/scripts/ldd-lint_test.sh
-      - bash python-linter-driven-development/scripts/ldd-lint_test.sh
-      - bash ts-react-linter-driven-development/scripts/ldd-lint_test.sh
-      - bash go-linter-driven-development/scripts/ldd-ledger_test.sh
-      - bash linter-driven-development/scripts/ldd-ledger_test.sh
-      - bash python-linter-driven-development/scripts/ldd-ledger_test.sh
-      - bash ts-react-linter-driven-development/scripts/ldd-ledger_test.sh
+      # Prefixed output puts "[<plugin>/<script>]" before each line of a script
+      - '{{.TASK_EXE}} --dir "{{.ROOT_DIR}}" --output prefixed test-gate:all'
+
+  # No desc: test-gate calls it, and task --list does not show it
+  test-gate:all:
+    deps:
+      - for:
+          matrix:
+            PLUGIN:
+              - go-linter-driven-development
+              - linter-driven-development
+              - python-linter-driven-development
+              - ts-react-linter-driven-development
+            SCRIPT: [check-repo-brain, ldd-scope, ldd-detect, ldd-lint, ldd-ledger]
+        task: test-gate:script
+        vars:
+          PLUGIN: '{{.ITEM.PLUGIN}}'
+          SCRIPT: '{{.ITEM.SCRIPT}}'
+
+  test-gate:script:
+    internal: true
+    label: '{{.PLUGIN}}/{{.SCRIPT}}'
+    prefix: '{{.PLUGIN}}/{{.SCRIPT}}'
+    silent: true
+    cmds:
+      - bash {{.PLUGIN}}/scripts/{{.SCRIPT}}_test.sh
 
   check-plugins:
     desc: Fail when a plugin the marketplace lists has an invalid manifest, a name that disagrees with its file, or a reference to an agent, skill or command it does not have

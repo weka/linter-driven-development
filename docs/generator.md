@@ -53,7 +53,9 @@ generated script passes its own fixture matrix — the repo-brain gate, the revi
 scope bundle and its detection pass, the deferral ledger with one file for each branch, the Go, Python and TypeScript plugins on their
 own row, the generic plugin once per language its block has a row for, and every
 plugin on the mixed repository — D, Python, Go and TypeScript in one tree — that
-proves the split by language), and the generator's unit tests and linter. The fixture matrix uses
+proves the split by language), and the generator's unit tests and linter. `task test-gate` runs
+the twenty test scripts (five scripts for each of the four plugins) at the same time. Each output line starts with
+`[<plugin>/<script>]`, and the run fails when one script fails. The fixture matrix uses
 GNU `sed`, so on macOS two of its cases fail while the same run passes on Linux.
 Paths listed under `ignore` in the profile, such as eval cases copied under the
 plugin's `evals/` directory at run time, are left alone by both `check` and
