@@ -428,54 +428,66 @@ code (a feature nobody asked for, an option nothing sets, a branch nothing reach
 has no caller, so no test reaches it and no mutant on it is killed. The first raises
 the verified share; the second lowers it.
 
-**What counts as verified.** Each line the arm added or changed is classed by the
-unit it lands in, with R7's three kinds of unit and R7's check for each:
+**Which lines count.** The measure is taken over eligible lines: production lines
+that the language's coverage tool counts as statements. Test files, comments,
+imports and declarations are not eligible, because no coverage or mutation
+criterion can verify them; adding more table rows for logic that is already
+checked must not lower a share. They are reported as test volume and
+non-executable volume, counts beside raw volume.
 
-| Unit | A changed line is verified when | Tool |
-|---|---|---|
-| Leaf | a test covers it and no mutant on it lived | gremlins for Go, mutmut for Python, StrykerJS for TypeScript, scoped to the touched leaf packages |
-| I/O type | a test at the rung that adds its layer covers it | coverage |
-| Orchestrator | an integration-style test covers it | coverage |
+**Units are classed by what they do, not by what they import.** R7 defines a pure
+logic leaf as code that does no I/O (network, files, environment variables, clock).
+Importing an I/O-capable library is not I/O: a Go leaf that parses durations
+imports the clock's package without reading the clock. So the classifier works per
+function, seeded by calls to effectful operations from a list written into the case
+before the first run: for Go, opening or writing files, reading the environment,
+dialling the network, serving or calling HTTP, the database driver, and reading or
+waiting on the clock; the Python and TypeScript lists name the same effects in
+their libraries.
 
-Every other changed line is unverified: no test covers it, or a mutant on it lived.
-A branch in an I/O type that no real fake can reach, and that carries R7's one-line
-comment saying why, is unverified too: R7 lets it stay uncovered, and that
-exemption is not test evidence. Its lines are reported as exempt volume, a count
-beside verified volume, so an arm cannot raise its verified volume by writing
-comments.
+| Function | Does | A changed eligible line in it is verified when | Tool |
+|---|---|---|---|
+| Pure | calls no effectful operation, directly or through functions of the module | it sits in a leaf package, a test covers it and no mutant on it lived | gremlins for Go, mutmut for Python, StrykerJS for TypeScript, scoped to the touched leaf packages |
+| I/O | calls an effectful operation | a test at the rung that adds its layer covers it | coverage |
+| Orchestrating | calls no effectful operation itself, but calls a function of the module that does | an integration-style test covers it | coverage |
 
-**The units are classed by a script, not by the plugin.** The import-graph script
-that layer B already needs does it, with R7's definition: a pure logic leaf does no
-I/O (network, files, environment variables, clock). A package that imports an I/O
-package (a database driver, a network client, the file system, the environment,
-the clock) holds I/O types. A package that does no I/O itself and imports no
-package of the module that does is a leaf, whether or not it imports other leaves;
-importing another pure package does not make it an orchestrator. A package that
-does no I/O itself but imports a package of the module that does is an
-orchestrator. The plugin's own classification is never used, or the arm under test
-would choose which of its lines count.
+A leaf package is one whose functions are all pure. Every other changed eligible
+line is unverified: no test covers it, or a mutant on it lived.
 
-A mixed package, pure logic beside I/O code, is classed as I/O, and its functions
-that call no I/O package are reported as mixed volume, a count beside verified
-volume. R7 wants that logic moved to a leaf, except a private function that only
-the I/O code calls, so those helpers are left out of the count. Mixed volume is
-never verified volume: coverage cannot stand in for the mutation run that R7 holds
-pure logic to, and moving logic into an I/O package must not raise an arm's score.
+Two counts sit beside verified volume and are never part of it:
+
+- **Exempt volume.** A branch in an I/O function that no real fake can reach, and
+  that carries R7's one-line comment saying why. R7 lets it stay uncovered, and that
+  exemption is not test evidence, so an arm cannot raise its verified volume by
+  writing comments.
+- **Mixed volume.** A pure function outside a leaf package, whether beside I/O code
+  or beside orchestration. R7 holds pure logic to a mutation run and never runs the
+  tool over a package that does I/O, so coverage cannot stand in, and moving logic
+  out of a leaf must not raise an arm's score. R7 lets a private function that only
+  the I/O code calls stay beside it; those helpers are left out of the count.
+
+**The classification is a script's, not the plugin's.** The import-graph script
+that layer B already needs builds the call graph and applies the table. The plugin's
+own classification is never used, or the arm under test would choose which of its
+lines count.
 
 **What a run reports**, beside the raw volume layer B already reports and never
 instead of it:
 
-- verified volume: the changed lines that are verified, as a count, with exempt
-  volume and mixed volume as counts beside it;
-- the verified share of the change: verified volume over all changed lines. This is
-  the figure that says whether the arm's additions are checked;
-- the verified share of the touched files before and after the change, from the same
-  classification run on the pre-change tree. This is aggregate evidence: it moves
-  with the additions, with new tests of code that was already there, and with
-  unchecked code that was deleted, so it never says on its own whether the
-  additions are checked.
+- verified volume: the changed eligible lines that are verified, as a count, with
+  exempt, mixed, test and non-executable volume as counts beside it;
+- the verified share of the change: verified volume over all changed eligible lines.
+  This is the figure that says whether the arm's additions are checked;
+- the verified share of the eligible lines in the touched files before and after the
+  change, from the same classification run on the pre-change tree. This is
+  aggregate evidence: it moves with the additions, with new tests of code that was
+  already there, and with unchecked code that was deleted, so it never says on its
+  own whether the additions are checked.
 
-Nothing is divided by lines of code across arms. The share is a property of each
+High and low, for the verified share of the change, are thresholds written into the
+case before the first run, like the other thresholds on this page.
+
+Nothing is divided by lines of code across arms. The shares are properties of each
 arm's own change, read next to its raw volume, so the warning above against
 normalising by size still holds.
 
@@ -487,16 +499,19 @@ checked, so flat is not a failure there.
 |---|---|---|
 | high | up | the extraction claim holds: the additions are checked, and the touched code is more checkable than before |
 | high | flat | the additions are checked; the touched code was as checkable before, or already near 100% |
-| low | up | the additions are unchecked; the aggregate rose for another reason, tests of code that was already there or unchecked code deleted |
+| low | up | the additions fall short of the threshold; the aggregate rose because they are still checked at a higher rate than the code before them, or because code that was already there gained tests, or because unchecked code was deleted |
 | low | flat or down | the additions are unchecked; layer B's unused-code count says whether they are speculative or merely untested |
 
 **Cost and scope.** It needs layer A's mutation run in every arm of the experiments
-that change code (2, 7, 9, 10, 12), not only in the plugin's arms, and over the
-pre-change tree once per fixture. Without the no-plugin arm's figure there is
-nothing to compare against. The run is scoped to the touched leaf packages, as R7
-scopes it, so it stays as fast as their tables. A run where the tool is missing or
-times out is recorded as not run, never as zero survivors, the same rule R7's
-`mutation-not-run` ledger row follows.
+that change code (2, 7, 9, 10, 12), not only in the plugin's arms. Without the
+no-plugin arm's figure there is nothing to compare against. The before-share needs
+its own run over each distinct pre-change tree, cached by the commit of that tree,
+code and tests together. In 2, 7, 9 and 10 every run starts from the fixture, so one
+baseline per fixture serves them. In 12 each feature starts from the previous
+feature's result, so every step of every sequence gets its own baseline. The run is
+scoped to the touched leaf packages, as R7 scopes it, so it stays as fast as their
+tables. A run where the tool is missing or times out is recorded as not run, never
+as zero survivors, the same rule R7's `mutation-not-run` ledger row follows.
 
 **What would convince.** In experiment 2, the plugin arm's verified share of the
 change is high, and its verified share of the touched files rises by more than the
@@ -558,8 +573,8 @@ is an upgrade to try, not a dependency.
 **What this changes in the plan.** Layer B is new work before the first paid run:
 a pre/post script over the tree that emits the SIG bands, erosion, duplication,
 fan-in and volume, run in every arm of every experiment that changes code (2, 7,
-9, 10, 12). The same script classes units as leaf, I/O type or orchestrator for
-verified volume, and layer A's mutation run moves from optional to every arm of
+9, 10, 12). The same script builds the call graph that classes functions as pure, I/O
+or orchestrating for verified volume, and layer A's mutation run moves from optional to every arm of
 those experiments. Layer C's pairwise judge replaces the art judge's PASS/FAIL, with Jev
 as its scorer if it passes calibration. Layer A's differential check needs a
 reference implementation of each of the three features, which the specs already
