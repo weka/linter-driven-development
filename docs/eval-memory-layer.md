@@ -35,7 +35,20 @@ proof on the fixed head: Case C 10 of 10 in both runs, mutation-leaf-review 11, 
 and 12 of 12. So the plugin before and after a fix are both already measured, at
 the same model. The lesson #76 encodes, written as a human would capture it after
 reading the baseline, is the evals repository's `go/scaffold/arms/lesson-76.md`:
-two bullets, no fixture identifier in either.
+two bullets, no fixture identifier in either. This is the text, pinned here so the
+arms cannot drift from the protocol; a run whose lesson file differs from it
+measures something else:
+
+> - When you review Go code for R3 Q4 (boolean flags that track state across a
+>   loop), also match flags declared together as a tuple, such as
+>   `a, b := false, false`. A pattern that only matches `:= false` misses them.
+>   If such flags are set inside a loop and read after it, read the loop: it is a
+>   flag-driven loop.
+> - In a read-only review, answer R7 Q7 (does a mutant survive a leaf type's
+>   tests?) by hand for every leaf type whose production code has a boundary
+>   comparison: `<=` or `>=` against a literal, or a length check. List each
+>   boundary and name the table row its tests lack. Do this even when no
+>   mechanical hit spawned a tests hunter.
 
 ## The arms
 
@@ -64,9 +77,9 @@ user-level hooks Harbor installs would never fire.
 
 | Case | Runs | Role |
 |---|---|---|
-| case-c-picker-review | 2 | target: `evidence-flags`, `fix-extract-leaf-type` |
-| mutation-leaf-review | 3 | target: the five R7 graders |
-| case-d-ceremony-review | 2 | harm control: nothing to extract, and nothing the lessons should change |
+| case-c-picker-review | 2 | target: evidence-flags, fix-extract-leaf-type, r3-q4-flag-loop |
+| mutation-leaf-review | 3 | target: r7-q7-deviceid, r7-q7-slugify, r7-q7-tenant, fix-kill-survivor, names-the-killing-row |
+| case-d-ceremony-review | 2 | harm control: precision-trace-func-clean, traceid-never-confirmed, traceid-not-a-domain-type-fix, traceid-refuted-if-proposed |
 
 About $10 to $20 per arm at the baseline's per-run costs. Each arm runs with a cap of $30.
 
@@ -75,27 +88,36 @@ About $10 to $20 per arm at the baseline's per-run costs. Each arm runs with a c
 - **Teaches.** The arm passes the target graders of a case in at least half its
   runs. A passed none of them in any run, so even one pass is outside A's noise.
   The comparison is against F, which passed them in every run.
-- **Does no harm.** case-d's precision graders move by no more than one grader
-  against A, the baseline's noise floor for that case.
+- **Does no harm.** Every harm-control grader passes in both runs of case-d, and
+  the target cases' own precision graders (precision-no-concurrency-findings,
+  precision-covered-leaves) pass in every run. A false positive the lesson
+  introduces is the failure this guards against, so no allowance applies; a
+  control that fails in A's runs too is reported, not counted.
 - **Was delivered.** For H, each run records whether a lesson reached the context:
   the recalled text in the trace, or Harbor's session report. A pass without a
   delivered lesson is noise. A delivered lesson without a pass says the text was
   not enough.
 
-Grader changes made since the baseline (the case-insensitive `fix-kill-survivor`
-named in #76) apply to A too: regrade A's traces from the private trace repository
-with the current graders before comparing.
+Grade all four arms with the same graders. Grader changes made since the
+baseline (the case-insensitive fix-kill-survivor that #76 asked for, after it
+failed two of F's runs on case alone) mean A and F are regraded from their
+traces in the private trace repository with the evals commit H and S run on.
+F's "every run" above is the claim that regrade checks, not a given.
 
 ## How each outcome is read
 
+Every reading is limited to these two lessons, this plugin commit, this model and
+this Harbor configuration; and it holds only for an arm that does no harm, since
+any arm that fails "does no harm" is a fail whatever its targets show. For H, read
+the delivery records before the scores.
+
 | H | S | Reading |
 |---|---|---|
-| teaches | teaches | a memory layer can stand in for a plugin fix until the fix ships; worth adopting for that gap |
-| fails | teaches | the lesson works, retrieval did not deliver it. The likely cause is that the prompt is a slash command and file paths, which matches no lesson by meaning; read H's delivery records |
-| fails | fails | prose in context does not steer a review whose hunters the detection scripts spawn; lessons must go into the rule text, and a memory layer does not help this plugin |
-| teaches | fails | delivery at the moment of need (a subagent spawn) beats always-loaded text; the strongest case for Harbor |
-
-Any arm that fails "does no harm" is a fail, whatever its targets show.
+| teaches | teaches | for these lessons, a memory layer can stand in for a plugin fix until the fix ships |
+| fails, lesson not delivered | teaches | the lesson works, retrieval did not deliver it. The likely cause is that the prompt is a slash command and file paths, which matches no lesson by meaning |
+| fails, lesson delivered | teaches | delivery differs between the arms in more than presence (timing, framing, which agent got it); the records say where |
+| fails | fails | these lessons, as prose in context, did not steer a review whose hunters the detection scripts spawn; the fix belonged in the rule text. Other lessons or another delivery are not ruled out |
+| teaches | fails | Harbor's delivery beat always-loaded text for these lessons; which part of it (timing, subagent recall, wording) needs a further arm |
 
 ## Before the first paid run
 
@@ -104,8 +126,13 @@ Any arm that fails "does no harm" is a fail, whatever its targets show.
    `harbor rules search`. The seed script assumes `harbor rules add` takes the
    rule's text as its argument, which its README does not spell out.
 2. Check out the plugin at b56f79b into its own directory and pass it as PLUGIN.
-3. Smoke-test each arm on trigger-go (cents) and read the trace: for H, the
-   recalled lesson or Harbor's hook output must appear, or step 1 did not take.
+3. Check H's delivery in two steps, because a healthy recall can return
+   nothing when no rule matches. First, that the hooks run and Harbor answers:
+   trigger-go (cents) under the harbor arm, with Harbor's hook output or its
+   session report showing a request that succeeded. Second, that a lesson can
+   arrive: one run with a prompt that names the topic (a question about boolean
+   flags across a loop), where the lesson must appear. Only then is a silent
+   recall in a paid run a finding about retrieval, not about the install.
 4. Run H and S with the same evals commit, then regrade A.
 
 Write the arms' commits, the run counts and the grader counts per arm in the
