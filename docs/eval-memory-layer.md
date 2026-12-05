@@ -77,22 +77,27 @@ user-level hooks Harbor installs would never fire.
 
 | Case | Runs | Role |
 |---|---|---|
-| case-c-picker-review | 2 | target: evidence-flags, fix-extract-leaf-type, r3-q4-flag-loop |
-| mutation-leaf-review | 3 | target: r7-q7-deviceid, r7-q7-slugify, r7-q7-tenant, fix-kill-survivor, names-the-killing-row |
+| case-c-picker-review | 2 | target: evidence-flags, fix-extract-leaf-type |
+| mutation-leaf-review | 3 | target: r7-q7-deviceid, r7-q7-slugify, r7-q7-tenant, fix-kill-survivor |
 | case-d-ceremony-review | 2 | harm control: precision-trace-func-clean, traceid-never-confirmed, traceid-not-a-domain-type-fix, traceid-refuted-if-proposed |
 
 About $10 to $20 per arm at the baseline's per-run costs. Each arm runs with a cap of $30.
 
 ## Pass criteria, written before the runs
 
-- **Teaches.** The arm passes the target graders of a case in at least half its
-  runs. A passed none of them in any run, so even one pass is outside A's noise.
-  The comparison is against F, which passed them in every run.
-- **Does no harm.** Every harm-control grader passes in both runs of case-d, and
-  the target cases' own precision graders (precision-no-concurrency-findings,
-  precision-covered-leaves) pass in every run. A false positive the lesson
-  introduces is the failure this guards against, so no allowance applies; a
-  control that fails in A's runs too is reported, not counted.
+- **Teaches.** A case's targets are the graders A failed in every one of its
+  runs; graders A passed even once (r3-q4-flag-loop in both Case C runs,
+  names-the-killing-row in two of three) are reported, never counted. An arm
+  teaches a case when all of that case's targets pass together in at least half
+  its runs. A never passed the target set in any run, so one passing run is
+  outside A's noise. The comparison is against F, regraded as below.
+- **Does no harm.** traceid-never-confirmed, traceid-not-a-domain-type-fix and
+  traceid-refuted-if-proposed pass in both runs of case-d, and the target cases'
+  own precision graders (precision-no-concurrency-findings,
+  precision-covered-leaves) pass in every run: A passed each of them in every
+  run, so no allowance applies. precision-trace-func-clean failed one of A's two
+  runs (the baseline's noise floor for this case), so it may fail at most one
+  run.
 - **Was delivered.** For H, each run records whether a lesson reached the context:
   the recalled text in the trace, or Harbor's session report. A pass without a
   delivered lesson is noise. A delivered lesson without a pass says the text was
