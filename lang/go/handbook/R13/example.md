@@ -6,7 +6,7 @@ http.Error(w, err.Error(), http.StatusInternalServerError)
 // ✅ the adapter classifies and keeps the cause unexported; the edge maps the kind
 case errors.Is(err, pgx.ErrNoRows):
     return user.User{}, user.NewError(user.NotFound, "get user", err)
-default:
+case pgconn.SafeToRetry(err), pgconn.Timeout(err):
     return user.User{}, user.NewError(user.Unavailable, "get user", err) // cause unexported, no Unwrap
 ```
 

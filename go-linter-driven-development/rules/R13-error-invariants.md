@@ -89,8 +89,10 @@ func (r *pgRepo) User(ctx context.Context, id user.ID) (user.User, error) {
         return user.User{}, err // stdlib behaviour, not infrastructure identity
     case errors.Is(err, pgx.ErrNoRows):
         return user.User{}, user.NewError(user.NotFound, "get user", err)
-    default:
+    case pgconn.SafeToRetry(err), pgconn.Timeout(err):
         return user.User{}, user.NewError(user.Unavailable, "get user", err) // keeps err unexported, no Unwrap
+    default: // a bad query or a broken constraint: a bug, not a domain failure
+        return user.User{}, fmt.Errorf("get user: %v", err) // %v: the edge sees no pgx identity
     }
 }
 
