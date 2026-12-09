@@ -130,6 +130,21 @@ Add the marketplace and the plugin to your project's `.claude/settings.json`. Cl
 
 Use the key of the plugin for your language in `enabledPlugins`.
 
+## Headless Runs
+
+A `claude -p` run cannot answer a permission question, so Claude Code refuses each command that no rule allows. The skills read their rule files with `sed -n` and run their scripts with `bash`. Give the run these rules:
+
+```
+claude -p "<prompt>" --add-dir <the folder of the plugins> --allowedTools \
+  Read Grep Glob Agent Skill \
+  "Bash(sed -n:*)" "Bash(bash:*)" "Bash(awk:*)" "Bash(git:*)" \
+  "Bash(ls:*)" "Bash(cat:*)" "Bash(head:*)" "Bash(wc:*)" "Bash(find:*)" "Bash(diff:*)"
+```
+
+- `--add-dir` lets the agents read the plugin files.
+- Add the tools of your project: the linter, the tests, `task`.
+- The first step of `pre-commit-review` is one compound command. Claude Code cannot check it before it runs, so an allow rule does not let it run. Tell the agent to run its parts as separate Bash calls, or use `--permission-mode bypassPermissions` in a sandbox.
+
 ## Developing the Plugins
 
 1. Clone the repo. The four language plugin directories are generated, and so are `coding-rules/go.md`, `coding-rules/python.md`, `coding-rules/ts-react.md` and `coding-rules/generic.md` and their `.digest.md` digests: edit the sources under `core/` (language-neutral text, with the neutral defaults under `core/includes/`) and `lang/go/`, `lang/python/`, `lang/ts-react/` or `lang/generic/` (the bindings), then run `task generate`, `task generate BINDING=python`, `task generate BINDING=ts-react` and `task generate BINDING=generic` and commit all of them. `task check` fails when a plugin directory, a handbook or a digest drifts from its sources. How the pieces fit: [core/README.md](core/README.md), [docs/generator.md](docs/generator.md) and [docs/handbook.md](docs/handbook.md).
