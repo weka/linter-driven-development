@@ -88,9 +88,9 @@ func (r *pgRepo) User(ctx context.Context, id user.ID) (user.User, error) {
     case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
         return user.User{}, err // stdlib behaviour, not infrastructure identity
     case errors.Is(err, pgx.ErrNoRows):
-        return user.User{}, &user.Error{Kind: user.NotFound, Op: "get user"}
+        return user.User{}, user.NewError(user.NotFound, "get user", err)
     default:
-        return user.User{}, &user.Error{Kind: user.Unavailable, Op: "get user", cause: err} // no Unwrap
+        return user.User{}, user.NewError(user.Unavailable, "get user", err) // keeps err unexported, no Unwrap
     }
 }
 
@@ -104,6 +104,9 @@ func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
+    if errors.Is(err, context.Canceled) {
+        return // the client is gone: nothing to answer, and not a failure to log
+    }
     ref := requestID(r)
     var e *user.Error
     if !errors.As(err, &e) {
@@ -121,11 +124,12 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 ```
 
-The `cause` field has no `Unwrap`, so no caller can match `pgx.ErrNoRows` through the
-domain error; `Cause()` hands it to the log line only. Moving existing callers off
-the driver's identity is the Parallel Change: for one release `user.Error` also has
-an `Is` method that matches `sql.ErrNoRows`, each caller switches to the domain
-predicate in its own commit, and then the `Is` clause goes.
+`user.NewError` stores the cause in an unexported field with no `Unwrap`, so no caller
+can match `pgx.ErrNoRows` through the domain error; `Cause()` hands it to the log line
+only. Moving existing callers off the driver's identity is the Parallel Change: for
+one release `user.Error` also has an `Is` method that matches `pgx.ErrNoRows`, each
+caller switches to the domain predicate in its own commit, and then the `Is` clause
+goes.
 
 ## Design guidance
 

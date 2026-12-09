@@ -80,12 +80,15 @@ reads its text (I2, I5).
 ```python
 class UserError(Exception):
     public_message: ClassVar[str] = "The request failed"
+    status: ClassVar[int] = 500
 
 class UserNotFound(UserError):
     public_message: ClassVar[str] = "User not found"
+    status: ClassVar[int] = 404
 
 class NameTaken(UserError):
     public_message: ClassVar[str] = "That name is taken"
+    status: ClassVar[int] = 409
 
 class PgUserRepo:  # the adapter
     def rename(self, user_id: UUID, name: str) -> None:
@@ -102,10 +105,11 @@ def get_user(user_id: UUID, repo: UserRepo = Depends()) -> UserOut:
 async def user_error(request: Request, exc: UserError) -> JSONResponse:
     ref = request.state.request_id
     logger.exception("request failed", extra={"ref": ref})  # the one log line
-    return JSONResponse({"detail": exc.public_message, "ref": ref}, status_code=STATUS[type(exc)])
+    return JSONResponse({"detail": exc.public_message, "ref": ref}, status_code=exc.status)
 ```
 
-`str(exc)` goes to the log only; the client reads `public_message`. Starlette resolves
+`str(exc)` goes to the log only; the client reads `public_message`, and a subclass
+inherits its parent's `status` when it sets none. Starlette resolves
 a handler by the class hierarchy, so `UserError` is the fallback for every subclass
 without its own handler, and anything else falls to the app's 500 handler.
 
