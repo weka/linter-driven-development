@@ -31,8 +31,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   `@typescript-eslint/consistent-type-assertions` (off in tests),
   `@typescript-eslint/only-throw-error`, `@typescript-eslint/prefer-promise-reject-errors`,
   `@typescript-eslint/use-unknown-in-catch-callback-variable`, and
-  `no-restricted-syntax` selectors for an error's `message` and
-  `JSON.stringify(error)`.
+  `no-restricted-syntax` selectors for a test on an error's `message` (a string
+  method, an equality or a regular expression) and `JSON.stringify(error)`.
   `consistent-type-assertions` forbids each type assertion but `as const`, so a
   brand constructor narrows its value with an `asserts` function. The
   documentation skill's example shows this form.

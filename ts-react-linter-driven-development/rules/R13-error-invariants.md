@@ -240,7 +240,7 @@ one external dependency.
    failure.
 
 6. **Is an error inspected by its text?** (I5)
-   Detect-grep: `\.message\.(includes|startsWith|endsWith|match)\(`
+   Detect-grep: `\.message\.(includes|startsWith|endsWith|match|indexOf|search)\(|(^|[^A-Za-z0-9_$])(e|err|error|ex|exc|exception|reason)\.message[[:space:]]*[!=]=|[!=]=[[:space:]]*(e|err|error|ex|exc|exception|reason)\.message([^A-Za-z0-9_$]|$)|\.test\((e|err|error|ex|exc|exception|reason)\.message\)`
    Detection: search the changed files for a test on an error's message: a substring
    check, an equality, a regular expression or a prefix test on its text.
    Violation: any branch that depends on an error's message text. A reworded message

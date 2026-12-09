@@ -140,7 +140,7 @@ invariants:
     question: Is an error inspected by its text?
     detect:
       default: "Detect-script: ldd-lint error-text"
-      eslint: "Detect-grep: `\\.message\\.(includes|startsWith|endsWith|match)\\(`"
+      eslint: "Detect-grep: `\\.message\\.(includes|startsWith|endsWith|match|indexOf|search)\\(|(^|[^A-Za-z0-9_$])(e|err|error|ex|exc|exception|reason)\\.message[[:space:]]*[!=]=|[!=]=[[:space:]]*(e|err|error|ex|exc|exception|reason)\\.message([^A-Za-z0-9_$]|$)|\\.test\\((e|err|error|ex|exc|exception|reason)\\.message\\)`"
     detection: >-
       search the changed files for a test on an error's message: a substring
       check, an equality, a regular expression or a prefix test on its text.

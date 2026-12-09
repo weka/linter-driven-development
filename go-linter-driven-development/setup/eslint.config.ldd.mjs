@@ -106,7 +106,15 @@ export default [
       // I1 (only an explicit public message crosses a trust boundary), I5 (inspect by identity, kind or behaviour, never by text)
       'no-restricted-syntax': ['error',
         {
-          selector: "CallExpression[callee.property.name=/^(includes|startsWith|endsWith|match)$/] > MemberExpression.callee > MemberExpression.object[property.name='message'][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
+          selector: "CallExpression[callee.property.name=/^(includes|startsWith|endsWith|match|indexOf|search)$/] > MemberExpression.callee > MemberExpression.object[property.name='message'][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
+          message: 'Inspect an error by its kind or type, never by its message text (R13).',
+        },
+        {
+          selector: "BinaryExpression[operator=/^[!=]==?$/] > MemberExpression[property.name='message'][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
+          message: 'Inspect an error by its kind or type, never by its message text (R13).',
+        },
+        {
+          selector: "CallExpression[callee.property.name='test'] > MemberExpression.arguments[property.name='message'][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
           message: 'Inspect an error by its kind or type, never by its message text (R13).',
         },
         {
