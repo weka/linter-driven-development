@@ -29,6 +29,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   `@typescript-eslint/use-unknown-in-catch-callback-variable`, and
   `no-restricted-syntax` selectors for an error's `message` and
   `JSON.stringify(error)`.
+  `consistent-type-assertions` forbids each type assertion but `as const`, so a
+  brand constructor narrows its value with an `asserts` function. The
+  documentation skill's example shows this form.
 - **The setup command checks the mutation testing tool.** `/tsr-ldd-setup` finds the
   mutation testing tool (StrykerJS), its task and its config. When one of them is
   missing, the table shows a row that recommends a `mutate` task, and the edit plan
