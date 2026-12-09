@@ -1,6 +1,6 @@
 ---
 type: guide
-description: can a memory layer teach the plugin what a rule fix teaches it — the pre-registered Harbor experiment on go-mini, its four arms (two already recorded), the cases, the pass criteria written before any run, and how each outcome is read
+description: can a memory layer teach the plugin what a rule fix teaches it — the pre-registered Harbor experiment on go-mini, its four arms (all run live on one host), the cases, the pass criteria written before any run, and how each outcome is read
 status: draft
 ---
 # A Memory Layer Instead of a Plugin Fix
@@ -57,10 +57,17 @@ claude-sonnet-5 and the default judge.
 
 | Arm | What the agent gets beside the plugin | Status |
 |---|---|---|
-| A | nothing | recorded: the go-2.13.2-b56f79b baseline |
-| F | nothing; the plugin carries the fix (#76) | recorded: the proof in #76 |
+| A | nothing | to run; recorded once in the go-2.13.2-b56f79b baseline |
+| F | nothing; the plugin carries the fix (#76, at 0a85097) | to run; recorded once in #76's proof |
 | H | Harbor's recall, the two lessons loaded as approved rules, capture off | to run |
 | S | the same two lessons as an always-loaded CLAUDE.local.md, no Harbor | to run |
+
+All four arms run live, on one host, on the same day and the same evals commit,
+so a difference cannot come from the machine, from model drift since the
+recordings, or from grader changes made since. The recorded A and F runs are a
+cross-check, not the comparison. The target sets below were chosen from the
+recorded A runs; if the live A run passes a target the recorded runs failed,
+that target is reported, not counted.
 
 S is the control that separates the lesson from its delivery. With S beside H, a
 result says whether the text helps at all, and whether retrieval delivered it.
@@ -103,11 +110,9 @@ About $10 to $20 per arm at the baseline's per-run costs. Each arm runs with a c
   delivered lesson is noise. A delivered lesson without a pass says the text was
   not enough.
 
-Grade all four arms with the same graders. Grader changes made since the
-baseline (the case-insensitive fix-kill-survivor that #76 asked for, after it
-failed two of F's runs on case alone) mean A and F are regraded from their
-traces in the private trace repository with the evals commit H and S run on.
-F's "every run" above is the claim that regrade checks, not a given.
+All four arms are graded by the same graders, those of the one evals commit
+they run on. F's "every run" above is the claim its live run checks, not a
+given: #76's recorded proof failed fix-kill-survivor twice, on case alone.
 
 ## How each outcome is read
 
@@ -126,11 +131,13 @@ the delivery records before the scores.
 
 ## Before the first paid run
 
-1. Install Harbor on the host, start it with `harbor local`, and run the evals
+1. Run A, F and S before Harbor is installed. Harbor registers its MCP server
+   in the user's own Claude configuration, which the runner may not keep out,
+   so an arm run after the install could see Harbor's tools.
+2. Install Harbor on the host, start it with `harbor local`, and run the evals
    repository's `go/scaffold/arms/seed-harbor.sh`; confirm the two rules with
    `harbor rules search`. The seed script assumes `harbor rules add` takes the
    rule's text as its argument, which its README does not spell out.
-2. Check out the plugin at b56f79b into its own directory and pass it as PLUGIN.
 3. Check H's delivery in two steps, because a healthy recall can return
    nothing when no rule matches. First, that the hooks run and Harbor answers:
    trigger-go (cents) under the harbor arm, with Harbor's hook output or its
@@ -138,7 +145,7 @@ the delivery records before the scores.
    arrive: one run with a prompt that names the topic (a question about boolean
    flags across a loop), where the lesson must appear. Only then is a silent
    recall in a paid run a finding about retrieval, not about the install.
-4. Run H and S with the same evals commit, then regrade A.
+4. Run H with the same evals commit as the other three arms.
 
 Write the arms' commits, the run counts and the grader counts per arm in the
 pull request that records the result, as [eval-baseline.md](eval-baseline.md)
