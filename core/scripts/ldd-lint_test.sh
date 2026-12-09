@@ -535,10 +535,11 @@ if [[ -z "$FX_ERROR_TEXT_LINE" ]]; then
   skip "no error-text pattern for this language"
 else
   mkdir -p "$REPO/src"
-  printf '%s\n%s\n%s\n' "$FX_LINE_COMMENT" "$FX_ERROR_KIND_LINE" "$FX_ERROR_TEXT_LINE" > "$REPO/src/a$FX_EXT"
+  printf '%s\n%s\n%s\n%s\n' "$FX_LINE_COMMENT" "$FX_ERROR_KIND_LINE" "$FX_ERROR_TEXT_LINE" \
+    "$FX_ERROR_NEAR_LINE" > "$REPO/src/a$FX_EXT"
   run_lint error-text --tsv
   expect_exit 0 && expect_has "src/a$FX_EXT${TAB}3${TAB}error inspected by its text: $FX_ERROR_TEXT_LINE" \
-    && expect_not "${TAB}2${TAB}" && ok
+    && expect_not "${TAB}2${TAB}" && expect_not "${TAB}4${TAB}" && ok
 fi
 finish
 

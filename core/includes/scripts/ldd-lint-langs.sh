@@ -123,9 +123,9 @@ lint_error_text_re() {
   local exc='(e|err|exc|error|ex|exception)'
   case "$1" in
     go)
-      printf '%s' 'strings\.(Contains|HasPrefix|HasSuffix|EqualFold|Index)[A-Za-z]*\(.*\.Error\(\)|\.Error\(\)[[:space:]]*[!=]=|[!=]=[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)' ;;
+      printf '%s' 'strings\.(Contains|HasPrefix|HasSuffix|EqualFold|Index)[A-Za-z]*\([^)]*\.Error\(\)|\.Error\(\)[[:space:]]*[!=]=|[!=]=[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)' ;;
     python)
-      printf '%s' "in[[:space:]]+(str|repr)\\($exc\\)|(str|repr)\\($exc\\)\\.(startswith|endswith|find|index|count)\\(|(str|repr)\\($exc\\)[[:space:]]*[!=]=|[!=]=[[:space:]]*(str|repr)\\($exc\\)|(^|[^A-Za-z0-9_])$exc\\.args\\[0\\][[:space:]]*[!=]=|re\\.(search|match|fullmatch)\\(.*(str|repr)\\($exc\\)" ;;
+      printf '%s' "in[[:space:]]+(str|repr)\\($exc\\)|(str|repr)\\($exc\\)\\.(startswith|endswith|find|index|count)\\(|(str|repr)\\($exc\\)[[:space:]]*[!=]=|[!=]=[[:space:]]*(str|repr)\\($exc\\)|(^|[^A-Za-z0-9_])$exc\\.args\\[0\\][[:space:]]*[!=]=|re\\.(search|match|fullmatch)\\([^)]*(str|repr)\\($exc\\)" ;;
   esac
   return 0
 }
