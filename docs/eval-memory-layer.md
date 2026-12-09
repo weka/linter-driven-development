@@ -67,7 +67,10 @@ so a difference cannot come from the machine, from model drift since the
 recordings, or from grader changes made since. The recorded A and F runs are a
 cross-check, not the comparison. The target sets below were chosen from the
 recorded A runs; if the live A run passes a target the recorded runs failed,
-that target is reported, not counted.
+that target is reported, not counted. A case left with no target is ineligible:
+it is reported, and it takes no part in the teaching criterion or the outcome
+readings. If both target cases are ineligible, the experiment has nothing to
+measure on this model and stops there.
 
 S is the control that separates the lesson from its delivery. With S beside H, a
 result says whether the text helps at all, and whether retrieval delivered it.
