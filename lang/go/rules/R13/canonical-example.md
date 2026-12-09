@@ -74,9 +74,9 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 ```
 
-`user.NewError` stores the cause in an unexported field with no `Unwrap`, so no caller
-can match `pgx.ErrNoRows` through the domain error; `Cause()` hands it to the log line
-only. Moving existing callers off the driver's identity is the Parallel Change: for
-one release `user.Error` also has an `Is` method that matches `pgx.ErrNoRows`, each
-caller switches to the domain predicate in its own commit, and then the `Is` clause
-goes.
+`user.NewError` stores the cause in an unexported field with no `Unwrap`;
+`Cause()` hands it to the log line only. Callers that already match `pgx.ErrNoRows`
+move by Parallel Change. First, `user.Error` gets a temporary `Is` method: `return
+e.Kind == user.NotFound && target == pgx.ErrNoRows`, so every existing branch still
+fires. Then each caller switches to the domain predicate in its own commit. Last,
+the `Is` method goes, and no caller can match the driver's error any more.
