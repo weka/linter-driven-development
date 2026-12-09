@@ -1894,8 +1894,11 @@ else
   t=$(fx_test_file src 1); mkdir -p "$REPO/${t%/*}"
   printf '%s\n' "$FX_ERROR_TEXT_LINE" > "$REPO/$t"
   printf '%s %s\n' "${FX_LINE_COMMENT%% *}" "$FX_ERROR_TEXT_LINE" > "$REPO/src/b$FX_EXT"
-  run_lint error-text
-  expect_exit 0 && expect_no_finding && ok
+  printf '%s\n' "$FX_ERROR_TEXT_LINE" > "$REPO/src/c$FX_EXT"
+  run_lint error-text --tsv
+  expect_exit 0 \
+    && { [[ "$OUT" == "src/c$FX_EXT${TAB}1${TAB}error inspected by its text: $FX_ERROR_TEXT_LINE" ]] \
+      || bad "want only the plain source file's hit, got: $OUT"; } && ok
 fi
 finish
 
