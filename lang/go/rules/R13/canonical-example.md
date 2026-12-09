@@ -64,7 +64,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
         http.Error(w, "internal error (ref "+ref+")", http.StatusInternalServerError)
         return
     }
-    h.log.Error("request failed", "ref", ref, "op", e.Op, "kind", e.Kind, "cause", e.Cause())
+    h.log.Error("request failed", "ref", ref, "op", e.Op, "kind", e.Kind, "cause", e.LogCause())
     switch e.Kind { // closed by exhaustive
     case user.NotFound:
         http.Error(w, "user not found (ref "+ref+")", http.StatusNotFound)
@@ -75,8 +75,11 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 ```
 
 `user.NewError` stores the cause in an unexported field with no `Unwrap`;
-`Cause()` hands it to the log line only. Callers that already match `pgx.ErrNoRows`
-move by Parallel Change. First, `user.Error` gets a temporary `Is` method: `return
-e.Kind == user.NotFound && target == pgx.ErrNoRows`, so every existing branch still
-fires. Then each caller switches to the domain predicate in its own commit. Last,
-the `Is` method goes, and no caller can match the driver's error any more.
+`LogCause()` hands it to the log line only. The name is not `Cause()`, because
+`pkg/errors` and `cockroachdb/errors` unwrap through a `Cause()` method.
+
+Callers that already match `pgx.ErrNoRows` move by Parallel Change. First,
+`user.Error` gets a temporary `Is` method: `return e.Kind == user.NotFound &&
+target == pgx.ErrNoRows`, so every existing branch still fires. Then each caller
+switches to the domain predicate in its own commit. Last, the `Is` method goes, and
+no caller can match the driver's error any more.
