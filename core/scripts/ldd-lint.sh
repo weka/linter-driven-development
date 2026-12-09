@@ -18,7 +18,9 @@
 #   package-size           directories at or over the warning size or the limit
 #   error-text             lines that branch on an error's message text, where
 #                          no linter rule of the language catches it (R13);
-#                          test files are left out
+#                          test files are left out. Exits 2 after its findings
+#                          when a language in scope has no pattern: that
+#                          language was not measured, so no finding is not clean
 #   --over-limit           package-size: leave out the warning zone; list only
 #                          the directories at or over the limit
 #   doctor                 per language of the repository, each rule of the
@@ -768,6 +770,7 @@ run_error_text() {
   re=$(lint_error_text_re "$id")
   if [[ -z "$re" ]]; then
     say "threshold: $id error text — no pattern for this language; its linter config or the review's question holds it"
+    ERROR_TEXT_UNMEASURED="$ERROR_TEXT_UNMEASURED $id"
     return 0
   fi
   say "threshold: $id error text — a test on an error's message text (R13)"
@@ -1201,6 +1204,7 @@ if [[ -n "$OPT_CONFIG" ]]; then
   fi
 fi
 checked=0 left=0 no_config=0
+ERROR_TEXT_UNMEASURED=""
 # tally_doctor <status of run_doctor> — counts the language by what the doctor did
 tally_doctor() {
   case "$1" in
@@ -1235,4 +1239,8 @@ if [[ "$SUBCOMMAND" == agree ]]; then
   exit 0
 fi
 if [[ "$SUBCOMMAND" == doctor ]]; then warn_unmatched; report_changed; fi
+if [[ "$SUBCOMMAND" == error-text && -n "$ERROR_TEXT_UNMEASURED" ]]; then
+  say "error-text: not measured:$ERROR_TEXT_UNMEASURED"
+  exit 2
+fi
 exit 0

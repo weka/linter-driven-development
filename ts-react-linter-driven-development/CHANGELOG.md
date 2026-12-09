@@ -20,6 +20,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   `task check` fails when a listed rule is off in its config.
 - **`ldd-lint.sh error-text`.** The gap linter reports a branch on an error's
   message text in Go and Python files. R13's question on error text runs it.
+  When a language in scope has no pattern, it exits 2, so the review judges that
+  question and does not take it as clean.
 - **R7 tests error paths.** Each adapter translation and each row of the edge's
   error mapping gets its own test case.
 - **The recommended ESLint config enables the error rules.** `preserve-caught-error`,

@@ -18,7 +18,9 @@
 #   package-size           directories at or over the warning size or the limit
 #   error-text             lines that branch on an error's message text, where
 #                          no linter rule of the language catches it (R13);
-#                          test files are left out
+#                          test files are left out. Exits 2 after its findings
+#                          when a language in scope has no pattern: that
+#                          language was not measured, so no finding is not clean
 #   --over-limit           package-size: leave out the warning zone; list only
 #                          the directories at or over the limit
 #   doctor                 per language of the repository, each rule of the
@@ -693,15 +695,17 @@ lint_package_skip_re() {
 }
 
 # Go: a substring, prefix or equality test on err.Error(). Python: a test on
-# str(e), repr(e) or e.args[0] of a name that holds an exception. TypeScript
-# leaves it to the no-restricted-syntax selectors of the recommended config.
+# str(e), repr(e) or e.args[0] of a name that holds an exception. A call's
+# arguments may hold calls one level deep; the error text must be an argument
+# of that call, not of a call after it. TypeScript leaves it to the
+# no-restricted-syntax selectors of the recommended config.
 lint_error_text_re() {
   local exc='(e|err|exc|error|ex|exception)'
   case "$1" in
     go)
-      printf '%s' 'strings\.(Contains|HasPrefix|HasSuffix|EqualFold|Index)[A-Za-z]*\([^)]*\.Error\(\)|\.Error\(\)[[:space:]]*[!=]=|[!=]=[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)' ;;
+      printf '%s' 'strings\.(Contains|HasPrefix|HasSuffix|EqualFold|Index)[A-Za-z]*\(([^()]|\([^()]*\))*\.Error\(\)|\.Error\(\)[[:space:]]*[!=]=|[!=]=[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)' ;;
     python)
-      printf '%s' "in[[:space:]]+(str|repr)\\($exc\\)|(str|repr)\\($exc\\)\\.(startswith|endswith|find|index|count)\\(|(str|repr)\\($exc\\)[[:space:]]*[!=]=|[!=]=[[:space:]]*(str|repr)\\($exc\\)|(^|[^A-Za-z0-9_])$exc\\.args\\[0\\][[:space:]]*[!=]=|re\\.(search|match|fullmatch)\\([^)]*(str|repr)\\($exc\\)" ;;
+      printf '%s' "in[[:space:]]+(str|repr)\\($exc\\)|(str|repr)\\($exc\\)\\.(startswith|endswith|find|index|count)\\(|(str|repr)\\($exc\\)[[:space:]]*[!=]=|[!=]=[[:space:]]*(str|repr)\\($exc\\)|(^|[^A-Za-z0-9_])$exc\\.args\\[0\\][[:space:]]*[!=]=|re\\.(search|match|fullmatch)\\(([^()]|\\([^()]*\\))*(str|repr)\\($exc\\)" ;;
   esac
   return 0
 }
@@ -1866,6 +1870,7 @@ run_error_text() {
   re=$(lint_error_text_re "$id")
   if [[ -z "$re" ]]; then
     say "threshold: $id error text — no pattern for this language; its linter config or the review's question holds it"
+    ERROR_TEXT_UNMEASURED="$ERROR_TEXT_UNMEASURED $id"
     return 0
   fi
   say "threshold: $id error text — a test on an error's message text (R13)"
@@ -2299,6 +2304,7 @@ if [[ -n "$OPT_CONFIG" ]]; then
   fi
 fi
 checked=0 left=0 no_config=0
+ERROR_TEXT_UNMEASURED=""
 # tally_doctor <status of run_doctor> — counts the language by what the doctor did
 tally_doctor() {
   case "$1" in
@@ -2333,4 +2339,8 @@ if [[ "$SUBCOMMAND" == agree ]]; then
   exit 0
 fi
 if [[ "$SUBCOMMAND" == doctor ]]; then warn_unmatched; report_changed; fi
+if [[ "$SUBCOMMAND" == error-text && -n "$ERROR_TEXT_UNMEASURED" ]]; then
+  say "error-text: not measured:$ERROR_TEXT_UNMEASURED"
+  exit 2
+fi
 exit 0

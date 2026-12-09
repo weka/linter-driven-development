@@ -20,6 +20,8 @@
 #                      gap linter has no error-text pattern for the language
 #   FX_ERROR_NEAR_LINE a code line with a text test and an unrelated error text
 #                      outside its call; "" when the language has no pattern
+#   FX_ERROR_NESTED_LINE a text test whose call holds a nested call before the
+#                      error text; "" when the language has no pattern
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -79,6 +81,7 @@ use_row() {
   FX_ERROR_TEXT_LINE='ok := strings.Contains(err.Error(), "duplicate key")'
   FX_ERROR_KIND_LINE='ok := errors.Is(err, ErrConflict)'
   FX_ERROR_NEAR_LINE='log.Print(strings.Contains(name, "x"), err.Error())'
+  FX_ERROR_NESTED_LINE='ok := strings.EqualFold(strings.ToLower(kind), err.Error())'
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
   FX_BLOCK_CLOSE='*/'
