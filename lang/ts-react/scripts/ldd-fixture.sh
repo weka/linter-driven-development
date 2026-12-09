@@ -22,6 +22,8 @@
 #                      outside its call; "" when the language has no pattern
 #   FX_ERROR_NESTED_LINE a text test whose call holds a nested call before the
 #                      error text; "" when the language has no pattern
+#   FX_ERROR_REVERSED_LINE an equality test with the error text on the right;
+#                      "" when the language has no pattern
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -87,6 +89,7 @@ use_row() {
   FX_ERROR_KIND_LINE=''
   FX_ERROR_NEAR_LINE=''
   FX_ERROR_NESTED_LINE=''
+  FX_ERROR_REVERSED_LINE=''
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
   FX_BLOCK_CLOSE='*/'

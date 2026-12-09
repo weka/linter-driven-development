@@ -126,6 +126,8 @@ mk_repo() { fx_write_marker "$REPO" fixture; fx_write_code; mk_docs; }
 #                      outside its call; "" when the language has no pattern
 #   FX_ERROR_NESTED_LINE a text test whose call holds a nested call before the
 #                      error text; "" when the language has no pattern
+#   FX_ERROR_REVERSED_LINE an equality test with the error text on the right;
+#                      "" when the language has no pattern
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -185,6 +187,7 @@ use_row() {
   FX_ERROR_KIND_LINE='ok = isinstance(e, Conflict)'
   FX_ERROR_NEAR_LINE='m = re.match(pattern, name); print(str(e))'
   FX_ERROR_NESTED_LINE='m = re.search(pattern(kind), str(e))'
+  FX_ERROR_REVERSED_LINE='ok = "duplicate key" == e.args[0]'
   FX_LINE_COMMENT='# note'
   FX_BLOCK_OPEN=''
   FX_BLOCK_CLOSE=''

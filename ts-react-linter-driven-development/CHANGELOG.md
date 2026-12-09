@@ -14,6 +14,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   mechanism (error type, wrapping style, logger) stays the repository's choice. The
   rule has seven Fix patterns, from Parallel Change to Log at the Owner, and seven
   falsifying questions. The tests-and-dependencies hunter reviews it.
+  The `isAppError` guard checks the shape and the kind, not the constructor, so an
+  `AppError` from a second bundle passes.
 - **One source for the invariants.** `core/invariants.yaml` holds each invariant's
   sentence, review question and enforcing linter rules. The generator renders the
   rule's table and questions and the comments of the setup configs from it, and

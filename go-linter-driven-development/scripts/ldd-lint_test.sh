@@ -138,6 +138,8 @@ fill_dir() {
 #                      outside its call; "" when the language has no pattern
 #   FX_ERROR_NESTED_LINE a text test whose call holds a nested call before the
 #                      error text; "" when the language has no pattern
+#   FX_ERROR_REVERSED_LINE an equality test with the error text on the right;
+#                      "" when the language has no pattern
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -198,6 +200,7 @@ use_row() {
   FX_ERROR_KIND_LINE='ok := errors.Is(err, ErrConflict)'
   FX_ERROR_NEAR_LINE='log.Print(strings.Contains(name, "x"), err.Error())'
   FX_ERROR_NESTED_LINE='ok := strings.EqualFold(strings.ToLower(kind), err.Error())'
+  FX_ERROR_REVERSED_LINE='ok := "duplicate key" == err.Error()'
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
   FX_BLOCK_CLOSE='*/'
@@ -399,7 +402,7 @@ lint_error_text_re() {
     go)
       printf '%s' 'strings\.(Contains|HasPrefix|HasSuffix|EqualFold|Index)[A-Za-z]*\(([^()]|\([^()]*\))*\.Error\(\)|\.Error\(\)[[:space:]]*[!=]=|[!=]=[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)' ;;
     python)
-      printf '%s' "in[[:space:]]+(str|repr)\\($exc\\)|(str|repr)\\($exc\\)\\.(startswith|endswith|find|index|count)\\(|(str|repr)\\($exc\\)[[:space:]]*[!=]=|[!=]=[[:space:]]*(str|repr)\\($exc\\)|(^|[^A-Za-z0-9_])$exc\\.args\\[0\\][[:space:]]*[!=]=|re\\.(search|match|fullmatch)\\(([^()]|\\([^()]*\\))*(str|repr)\\($exc\\)" ;;
+      printf '%s' "in[[:space:]]+(str|repr)\\($exc\\)|(str|repr)\\($exc\\)\\.(startswith|endswith|find|index|count)\\(|(str|repr)\\($exc\\)[[:space:]]*[!=]=|[!=]=[[:space:]]*(str|repr)\\($exc\\)|(^|[^A-Za-z0-9_])$exc\\.args\\[0\\][[:space:]]*[!=]=|[!=]=[[:space:]]*$exc\\.args\\[0\\]|re\\.(search|match|fullmatch)\\(([^()]|\\([^()]*\\))*(str|repr)\\($exc\\)" ;;
   esac
   return 0
 }
@@ -1888,11 +1891,12 @@ if [[ -z "$FX_ERROR_TEXT_LINE" ]]; then
   skip "no error-text pattern for this language"
 else
   mkdir -p "$REPO/src"
-  printf '%s\n%s\n%s\n%s\n%s\n' "$FX_LINE_COMMENT" "$FX_ERROR_KIND_LINE" "$FX_ERROR_TEXT_LINE" \
-    "$FX_ERROR_NEAR_LINE" "$FX_ERROR_NESTED_LINE" > "$REPO/src/a$FX_EXT"
+  printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$FX_LINE_COMMENT" "$FX_ERROR_KIND_LINE" "$FX_ERROR_TEXT_LINE" \
+    "$FX_ERROR_NEAR_LINE" "$FX_ERROR_NESTED_LINE" "$FX_ERROR_REVERSED_LINE" > "$REPO/src/a$FX_EXT"
   run_lint error-text --tsv
   expect_exit 0 && expect_has "src/a$FX_EXT${TAB}3${TAB}error inspected by its text: $FX_ERROR_TEXT_LINE" \
     && expect_has "src/a$FX_EXT${TAB}5${TAB}error inspected by its text: $FX_ERROR_NESTED_LINE" \
+    && expect_has "src/a$FX_EXT${TAB}6${TAB}error inspected by its text: $FX_ERROR_REVERSED_LINE" \
     && expect_not "${TAB}2${TAB}" && expect_not "${TAB}4${TAB}" && ok
 fi
 finish

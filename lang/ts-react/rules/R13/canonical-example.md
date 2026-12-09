@@ -24,12 +24,17 @@ request headers (I1).
 ### After — the API client throws AppError; the view shows text from the kind table
 
 ```tsx
+const ERROR_KINDS = ['invalid', 'not_found', 'unavailable', 'internal'] as const
+type ErrorKind = (typeof ERROR_KINDS)[number]
+
 export class AppError extends Error {
   constructor(readonly kind: ErrorKind, message: string, options: { cause: unknown }) {
     super(message, options) // cause is required: tsc enforces it
   }
 }
-export const isAppError = (e: unknown): e is AppError => e instanceof AppError
+// checks the shape, not the constructor: an AppError from a second bundle passes
+export const isAppError = (e: unknown): e is AppError =>
+  e instanceof Error && 'kind' in e && ERROR_KINDS.some((kind) => kind === e.kind)
 
 async function fetchDevices(): Promise<Device[]> { // the adapter
   try {
