@@ -40,12 +40,18 @@ class NameTaken(UserError):
     public_message: ClassVar[str] = "That name is taken"
     status: ClassVar[int] = 409
 
+class UserStoreUnavailable(UserError):
+    public_message: ClassVar[str] = "Service unavailable, retry later"
+    status: ClassVar[int] = 503
+
 class PgUserRepo:  # the adapter
     def rename(self, user_id: UUID, name: str) -> None:
         try:
             self.conn.execute(RENAME, (name, user_id))
         except UniqueViolation as err:  # the driver's error code, not its text
             raise NameTaken(name) from err  # the cause chain keeps the traceback
+        except OperationalError as err:  # any other driver failure: down, timed out
+            raise UserStoreUnavailable("rename user") from err
 
 @router.get("/users/{user_id}")
 def get_user(user_id: UUID, repo: UserRepo = Depends()) -> UserOut:
@@ -59,6 +65,7 @@ async def user_error(request: Request, exc: UserError) -> JSONResponse:
 ```
 
 `str(exc)` goes to the log only; the client reads `public_message`, and a subclass
-inherits its parent's `status` when it sets none. Starlette resolves
-a handler by the class hierarchy, so `UserError` is the fallback for every subclass
-without its own handler, and anything else falls to the app's 500 handler.
+inherits its parent's `status` when it sets none. The adapter turns every driver
+failure into a `UserError`, so no driver error passes it. Starlette resolves a
+handler by the class hierarchy, so `UserError` is the fallback for every subclass
+without its own handler, and anything else (a bug) falls to the app's 500 handler.
