@@ -23,7 +23,7 @@ Before a rule fires, ask the question behind it:
 - **Clear is better than clever.** Will a reader get this in 10–15 seconds? Cleverness is a cost paid by every future reader.
 - **When in Rome, code as the Romans do.** Does this diff arrive in the host repo's existing style, or does it import mine? A new test mechanism, dependency, framework, or convention — however good — is an *adoption decision* that belongs to the repo owner, not a side effect of a feature PR. Strong opinions travel as a discussion or a separate PR, never as a bundled surprise. Reviewers forgive imperfect code in the house style far more readily than perfect code in a foreign one.
 
-## 2. The twelve rules
+## 2. The thirteen rules
 
 Each rule is stated once, with one any-language example and the names of the moves that
 fix it. The moves are shared vocabulary across every language these rules are
@@ -467,9 +467,37 @@ Ports.each():       yield each port in self.items
 
 **Moves:** Copy on the Way In · Copy on the Way Out / Encapsulate Collection · Separate Query from Modifier · Remove Setting Method · Split Variable
 
+### R13 — Error Invariants
+
+A broken invariant is a bug: fail fast, and let one handler at the process edge log
+it and answer generically. Expected failures are errors: handle each once and log it
+once, with full detail, where it is handled. Inspect errors by identity, kind or
+behaviour, never by their text. Nothing crosses a trust boundary but an explicit
+public message, a generic fallback and a correlation ID. No code above an adapter
+imports an infrastructure package to inspect its errors. Secrets redact themselves.
+Catch narrowly; failure vocabulary belongs to the package that raises it. How a
+codebase meets this is its own choice, recorded once.
+
+```text
+# ❌ the service matches the driver's error, and the handler sends its text
+UserService.get(id):  user, err = repo.get(id); if err is db.NoRows: return NotFound
+handleGetUser(req):   if err: respond(500, err.text)
+
+# ✅ the adapter classifies; the edge logs once and answers from the kind table
+UserRepo.get(id):     db.NoRows → Error(NotFound); other → Error(Unavailable, cause=err)
+handleGetUser(req):   if err: log once(err, req.id); respond(status(err.kind), message(err.kind), req.id)
+```
+
+> **Spelling:** the domain error is the language's error or exception type with a
+> kind; the adapter keeps the cause for the log without letting a caller match it.
+> The edge's mapping is one exhaustive switch over the kinds, and its last-resort
+> handler answers every other failure with a generic message and the correlation ID.
+
+**Moves:** Parallel Change · Move Function into the adapter · Extract Gateway · Introduce a Redacting Type · Map at the Edge · Replace Error with Crash · Log at the Owner
+
 ## 3. House rules
 
-Rules that are not one of the twelve but hold in every language, then the any-language
+Rules that are not one of the thirteen but hold in every language, then the any-language
 house rules. Same shape as above, with their own numbers so a review can cite them.
 
 ### H1 — A suppression is a review finding, not a tool
@@ -488,18 +516,18 @@ lint-fix pass adds one or edits the configuration.
 
 ### H2 — Errors carry the context of the layer that saw them
 
-Handle an error once: wrap it with the context of the boundary it crossed and its
-cause, or handle it, never both log it and pass it on. Catch narrowly, the failure you
-can handle, never everything. Failure vocabulary belongs to the package that raises
-it: one named error per thing that can go wrong, made public only when a caller
-decides on it.
-
+Handle an error once: add the context of the boundary it crossed and pass it on, or
+handle it, never both log it and pass it on. Catch narrowly, the failure you can
+handle, never everything. Failure vocabulary belongs to the package that raises it:
+one named error per thing that can go wrong, made public only when a caller decides
+on it. R13 holds the invariants behind this rule: bugs crash, foreign errors stop at
+the adapter, and only an explicit public message crosses a trust boundary.
 > **Spelling:** wrapping is the language's cause-chaining form: an error wrapped
 > with a message and its cause, an exception raised from the one caught, a result
 > mapped with context. Catching narrowly is the specific error or exception type,
 > never the root of the hierarchy and never a message string.
 
-**Review:** Is any error both logged and passed on, caught broadly, or inspected by its message?
+**Review:** Is any error both logged and passed on, or caught broadly?
 
 The examples above are pseudocode: the shape of each rule, with the language's
 spelling named in the note beneath it. Two rules exist because no binding knows this
@@ -547,7 +575,8 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R10** Does every concurrent task started in the diff have a provable exit path? · Does production code sleep?
 - **R11** Is the same discriminator inspected in more than one place? · Does a default branch (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors?
 - **R12** Does a method return an internal list or map by reference? · Can a validated type be mutated around its constructor?
-- **House rules** Did the diff add a suppression or edit the linter's configuration? · Is any error both logged and passed on, caught broadly, or inspected by its message? · Does the diff add a tool, dependency or configuration file the repository did not already use? · Does the diff spell a fix in another language's idiom where this one has its own form?
+- **R13** Can an error's text cross a trust boundary? · Does code above an adapter inspect an infrastructure error? · Is an error both logged and passed on, swallowed, or cancellation logged as a failure? · Is an error inspected by its text?
+- **House rules** Did the diff add a suppression or edit the linter's configuration? · Is any error both logged and passed on, or caught broadly? · Does the diff add a tool, dependency or configuration file the repository did not already use? · Does the diff spell a fix in another language's idiom where this one has its own form?
 
 ## 5. Mechanics
 

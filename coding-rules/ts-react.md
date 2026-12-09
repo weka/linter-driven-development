@@ -23,7 +23,7 @@ Before a rule fires, ask the question behind it:
 - **Clear is better than clever.** Will a reader get this in 10–15 seconds? Cleverness is a cost paid by every future reader.
 - **When in Rome, code as the Romans do.** Does this diff arrive in the host repo's existing style, or does it import mine? A new test mechanism, dependency, framework, or convention — however good — is an *adoption decision* that belongs to the repo owner, not a side effect of a feature PR. Strong opinions travel as a discussion or a separate PR, never as a bundled surprise. Reviewers forgive imperfect code in the house style far more readily than perfect code in a foreign one.
 
-## 2. The twelve rules
+## 2. The thirteen rules
 
 Each rule is stated once, with one TypeScript + React example and the names of the moves that
 fix it. The moves are shared vocabulary across every language these rules are
@@ -674,9 +674,36 @@ const sorted = user.grants.all().toSorted((a, b) => a.weight - b.weight) // the 
 
 **Moves:** Copy on the Way In · Copy on the Way Out / Encapsulate Collection · Separate Query from Modifier · Remove Setting Method · Split Variable
 
+### R13 — Error Invariants
+
+A broken invariant is a bug: fail fast, and let one handler at the process edge log
+it and answer generically. Expected failures are errors: handle each once and log it
+once, with full detail, where it is handled. Inspect errors by identity, kind or
+behaviour, never by their text. Nothing crosses a trust boundary but an explicit
+public message, a generic fallback and a correlation ID. No code above an adapter
+imports an infrastructure package to inspect its errors. Secrets redact themselves.
+Catch narrowly; failure vocabulary belongs to the package that raises it. How a
+codebase meets this is its own choice, recorded once.
+
+```tsx
+// ❌ the component renders the transport's message
+<p>{(error as AxiosError).message}</p>
+
+// ✅ the API client throws AppError; the component shows text from the kind table
+throw new AppError('unavailable', 'GET /devices failed', { cause })
+<p>{isAppError(error) ? messageFor(error.kind) : messageFor('internal')}</p>
+```
+
+> **In TypeScript:** the API client parses each response with a schema and throws one
+> `AppError` with a `kind` union; `cause` is a required constructor argument, and the
+> raw `AxiosError` never leaves the client, because its `toJSON()` carries the request
+> headers. Errors reach one place: the query cache's `onError` or an error boundary.
+
+**Moves:** Parallel Change · Move Function into the adapter · Extract Gateway · Introduce a Redacting Type · Map at the Edge · Replace Error with Crash · Log at the Owner
+
 ## 3. House rules
 
-Rules that are not one of the twelve but hold in every language, then the TypeScript + React
+Rules that are not one of the thirteen but hold in every language, then the TypeScript + React
 house rules. Same shape as above, with their own numbers so a review can cite them.
 
 ### H1 — A suppression is a review finding, not a tool
@@ -698,23 +725,23 @@ lint-fix pass adds one or edits the configuration.
 
 ### H2 — Errors carry the context of the layer that saw them
 
-Handle an error once: wrap it with the context of the boundary it crossed and its
-cause, or handle it, never both log it and pass it on. Catch narrowly, the failure you
-can handle, never everything. Failure vocabulary belongs to the package that raises
-it: one named error per thing that can go wrong, made public only when a caller
-decides on it.
-
+Handle an error once: add the context of the boundary it crossed and pass it on, or
+handle it, never both log it and pass it on. Catch narrowly, the failure you can
+handle, never everything. Failure vocabulary belongs to the package that raises it:
+one named error per thing that can go wrong, made public only when a caller decides
+on it. R13 holds the invariants behind this rule: bugs crash, foreign errors stop at
+the adapter, and only an explicit public message crosses a trust boundary.
 > **In TypeScript:** `throw` an `Error` subclass with its cause attached,
-> `throw new ApiError('device: malformed response', { cause })`, never a string. A
-> `catch (error: unknown)` narrows with `instanceof` and never by `message`; the one
-> place a broad catch belongs is the boundary that renders the failure, an error
+> `throw new AppError('unavailable', 'device: malformed response', { cause })`,
+> never a string. A `catch (error: unknown)` narrows with an `isAppError` guard; the
+> one place a broad catch belongs is the boundary that renders the failure, an error
 > boundary or the query layer's `onError`. A promise is awaited or returned, never
 > dropped (`promise/catch-or-return`, `@typescript-eslint/no-floating-promises`);
 > `console.error` and a rethrow in the same `catch` is handling it twice. A `catch`
 > that returns `null` or `undefined` is an R2 finding, repaired by Separate Failure
 > from Absence.
 
-**Review:** Does any `catch` swallow the error, return `null` for a failure, both `console.error` and rethrow, inspect `message`, or throw without its `cause`?
+**Review:** Does any `catch` swallow the error, both `console.error` and rethrow, or throw without its `cause`?
 
 Rules marked *(opinionated)* are stances, not TypeScript or React community norms;
 the departure is deliberate.
@@ -788,7 +815,8 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R10** Does every timer, subscription or fetch started in the diff have a provable exit path? · Does production code sleep?
 - **R11** Is the same discriminator inspected in more than one place? · Does a `default:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors?
 - **R12** Does a method return an internal array, Map or Set by reference? · Can a validated type be mutated around its constructor?
-- **House rules** Did the diff add an `eslint-disable`, `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck` or `prettier-ignore`, or edit `eslint.config.*`, `tsconfig*.json` or `.prettierrc*`? · Does any `catch` swallow the error, return `null` for a failure, both `console.error` and rethrow, inspect `message`, or throw without its `cause`? · Does any public signature carry an `any`, an `as` or `!` outside the boundary parser, or an `object`- or `unknown`-valued container? · Is any props type, returned array or table mutable? · Is any component an arrow, a second component in a file, or defined inside another component's body? · Does any test `vi.mock` a module the repository owns, or reach for a test id where a role or a label would do? · Does any effect start a timer, subscription or fetch without a cleanup, fetch where a query hook would do, or disable `react-hooks/exhaustive-deps`?
+- **R13** Can an error's text cross a trust boundary? · Does code above an adapter inspect an infrastructure error? · Is an error both logged and passed on, swallowed, or cancellation logged as a failure? · Is an error inspected by its text?
+- **House rules** Did the diff add an `eslint-disable`, `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck` or `prettier-ignore`, or edit `eslint.config.*`, `tsconfig*.json` or `.prettierrc*`? · Does any `catch` swallow the error, both `console.error` and rethrow, or throw without its `cause`? · Does any public signature carry an `any`, an `as` or `!` outside the boundary parser, or an `object`- or `unknown`-valued container? · Is any props type, returned array or table mutable? · Is any component an arrow, a second component in a file, or defined inside another component's body? · Does any test `vi.mock` a module the repository owns, or reach for a test id where a role or a label would do? · Does any effect start a timer, subscription or fetch without a cleanup, fetch where a query hook would do, or disable `react-hooks/exhaustive-deps`?
 
 ## 5. Mechanics
 

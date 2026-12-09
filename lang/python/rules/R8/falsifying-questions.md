@@ -7,7 +7,8 @@ Build each search over `*.py` files, excluding test files; "entry point" means
    Detection: sort the hits into three lists:
    - silent everywhere: `logger = logging.getLogger(__name__)`, an `UPPER_CASE`
      constant bound to a literal, an `Enum` or `StrEnum` class, a frozen dataclass
-     instance used as a constant (`NULL_SINK = NullSink()`), an exception class, a
+     instance used as a constant (`NULL_SINK = NullSink()`), an exception class or an
+     immutable error value built once, a
      `TypeVar`/`TypeAlias`/`Protocol`, `__all__`;
    - silent only in the entry point: `CONFIG = Config.from_environ()`,
      `logging.basicConfig(...)`, the framework `app = FastAPI()`, a registry filled

@@ -86,7 +86,7 @@ Name the rung in the report's scope line.
    auto-fixes, is intentionally NOT used here — this command never edits.)
 3. **Design review**: invoke `Skill(linter-driven-development:pre-commit-review)`
    in FULL mode over the file scope. It runs the plugin's detection pass (`scripts/ldd-scope.sh`
-   then `scripts/ldd-detect.sh`) over the diff against rules R1–R12 — a diff in several
+   then `scripts/ldd-detect.sh`) over the diff against rules R1–R13 — a diff in several
    languages split by file, each group reviewed by the plugin installed for its language —
    spawns one parallel `linter-driven-development:rule-hunter` per rule family with hits (at most four), runs the
    `linter-driven-development:overabstraction-skeptic` over every type/package-extraction proposal, and returns
@@ -99,8 +99,8 @@ Merge the three gates into one report:
 - ✅/❌ **Tests**: pass/fail status with coverage
 - ✅/❌ **Linter**: clean / error count (with file:line and the failing linter)
 - ✅/⚠️ **Review**: clean / findings, categorized as the pre-commit-review report returns them:
-  - 🐛 **Bugs** — fail at runtime regardless of rule (incl. R10 concurrent task leaks and unguarded concurrent writes)
-  - 🔴 **Design Debt** — R1, R2, R4, R5, R6, R7, R8, R10's non-crash findings, R11, R12 (advisory)
+  - 🐛 **Bugs** — fail at runtime regardless of rule (incl. R10 concurrent task leaks and unguarded concurrent writes, and R13 error text that reaches a client, or a secret that reaches an error or a log)
+  - 🔴 **Design Debt** — R1, R2, R4, R5, R6, R7, R8, R10's non-crash findings, R11, R12, R13's other findings (advisory)
   - 🟡 **Readability Debt** — R3, R9, unclear naming
   - 🟢 **Polish** — minor idiomatic improvements, the skeptic's cheaper alternatives
 - 🎯 **Clustered issues**: where a linter failure and a review finding land at the same

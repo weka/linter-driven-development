@@ -7,6 +7,27 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Added
 
+- **R13, error invariants.** A new design rule holds six invariants: a bug crashes
+  and is not returned as an error; only an explicit public message crosses a trust
+  boundary; foreign errors stop at the adapter; secrets redact themselves; an error
+  is handled and logged once; errors are inspected by kind, never by text. The
+  mechanism (error type, wrapping style, logger) stays the repository's choice. The
+  rule has seven Fix patterns, from Parallel Change to Log at the Owner, and seven
+  falsifying questions. The tests-and-dependencies hunter reviews it.
+- **One source for the invariants.** `core/invariants.yaml` holds each invariant's
+  sentence, review question and enforcing linter rules. The generator renders the
+  rule's table and questions and the comments of the setup configs from it, and
+  `task check` fails when a listed rule is off in its config.
+- **`ldd-lint.sh error-text`.** The gap linter reports a branch on an error's
+  message text in Go and Python files. R13's question on error text runs it.
+  When a language in scope has no pattern, it exits 2, so the review judges that
+  question and does not take it as clean.
+- **R7 tests error paths.** Each adapter translation and each row of the edge's
+  error mapping gets its own test case.
+- **The recommended golangci-lint config enables `errorlint`, `nilerr`,
+  `rowserrcheck` and `sqlclosecheck`.** Each comment names the invariant or the
+  cleanup the linter checks. The `wrapcheck` comment tells where the house wrapper
+  goes (`extra-ignore-sigs`).
 - **The setup command checks the mutation testing tool.** `/go-ldd-setup` finds the
   mutation testing tool (gremlins), its task and its config. When one of them is
   missing, the table shows a row that recommends a `mutate` task, and the edit plan
@@ -100,6 +121,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Changed
 
+- **H2 is the summary of R13.** The Go aside keeps `%w` wrapping in the style the
+  package already uses and matches only domain errors above an adapter.
 - **The refactoring report ends the turn only when it runs alone.** When the
   workflow or quickfix invokes @refactoring, its report is not the end of the turn:
   the INCREMENTAL review and the ship step follow, and the ship summary ends the turn.

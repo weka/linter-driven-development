@@ -108,10 +108,16 @@ Copy collections into a validated type, return copies or iterators, and change i
 - **Moves:** Copy on the Way In · Copy on the Way Out / Encapsulate Collection · Separate Query from Modifier · Remove Setting Method · Split Variable
 - **Ask:** Does a constructor store a caller-provided list or map without copying? · Does one method both return domain data and mutate the receiver? · Is one variable reassigned to mean something different?
 
+### R13 — Error Invariants
+
+Let a bug crash; handle a failure once, at its owner; send a client only a public message.
+
+- **Ask:** Can an error's text cross a trust boundary? · Is an error inspected by its text?
+
 ## House rules
 
 Before you ask for review, answer each question:
 
 - Did the diff add a suppression or edit the linter's configuration?
-- Is any error both logged and passed on, caught broadly, or inspected by its message?
+- Is any error both logged and passed on, or caught broadly?
 - Does the diff add a tool, dependency or configuration file the repository did not already use? · Does the diff spell a fix in another language's idiom where this one has its own form?

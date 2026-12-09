@@ -27,7 +27,7 @@ digest differs from its rendering.
 
 ## Templating
 
-Go `text/template` with the default delimiters. Core files use only three constructs:
+Go `text/template` with the default delimiters. Core files use only four constructs:
 
 - `{{.Plugin}}`, `{{.Lang}}`, `{{.CmdPrefix}}`, `{{.SrcGlob}}`, `{{.TestGlob}}`,
   `{{.ProjectMarker}}`, `{{.Nolint}}`, `{{.CommentPrefix}}`, `{{.DefaultTest}}`,
@@ -51,6 +51,10 @@ Go `text/template` with the default delimiters. Core files use only three constr
   but it may not include another file. An include sits at a block boundary — a bullet, paragraph,
   fence or table row — never inside a sentence; which text is an include and which is
   reworded in core is decided in `docs/language-residue.md`.
+- `{{invariantTable}}`, `{{invariantQuestions}}` and `{{invariantLabel "<rule>"}}` —
+  R13's invariant table, its falsifying questions and a setup-config comment, read
+  from `invariants.yaml`, the one source of the error invariants (`docs/generator.md`,
+  "The error invariants source"). That file is data and is never rendered.
 - `{{"{{"}}` — a literal `{{` in the rendered file. A core file that shows another
   tool's template text writes it this way: `{{"{{"}}.CLI_ARGS}}` renders to
   `{{.CLI_ARGS}}` (a Taskfile variable), and `${{"{{"}} github.base_ref }}` renders to
@@ -73,7 +77,7 @@ File-level rules the generator applies without template syntax:
   clean path inside the plugin is an error. `commands/wire-repo-brain.md` carries no
   prefix, so two installed bindings would both offer `/wire-repo-brain`; the second
   binding decides whether that command gets the prefix.
-- This README is documentation for `core/` itself and is never rendered. Editor and OS
+- This README and `invariants.yaml` are never rendered. Editor and OS
   droppings (`.DS_Store`, `._*`, `*.swp`, `*~`, `.#*`, `Thumbs.db`, `desktop.ini`) and
   any file or directory whose name the profile's `ignore` lists without a slash are never
   read as sources either.
@@ -194,7 +198,7 @@ differently from the other bindings:
   language, else to this plugin's block, else to the generic plugin, else it is
   excluded and every file of it named. The detection script knows five detect
   kinds; `Detect-script: <script> <subcommand> [--flag …]` runs a sibling script
-  from an allowlist (today `ldd-lint`, with `file-length` or `package-size`) once
+  from an allowlist (today `ldd-lint`, with `file-length`, `package-size` or `error-text`) once
   per distinct line and records its findings as `script` rows. A script that
   exits other than 0 makes its counts row `inconclusive`, and the linter's
   threshold lines print under the `R9 gate:` line.
@@ -282,14 +286,14 @@ Hard residue: none. No plugin-name or command-prefix literal, golangci
 reference, source-file glob, nolint directive, scalar word or retired Go idiom is
 left in core/.
 
-Soft residue by token (139 lines):
+Soft residue by token (143 lines):
 
 | Token | Lines | Files |
 |---|---:|---:|
 | interface | 88 | 26 |
-| Go (the word) | 16 | 9 |
+| Go (the word) | 17 | 10 |
 | Go code fence | 12 | 1 |
-| Go stdlib | 9 | 5 |
+| Go stdlib | 12 | 6 |
 | struct | 6 | 4 |
 | func | 4 | 2 |
 | go.mod | 3 | 2 |
@@ -297,7 +301,7 @@ Soft residue by token (139 lines):
 | race detector | 2 | 2 |
 | sync. | 1 | 1 |
 
-Soft residue by file (139 lines):
+Soft residue by file (143 lines):
 
 | File | Lines | Tokens |
 |---|---:|---:|
@@ -311,6 +315,7 @@ Soft residue by file (139 lines):
 | `examples/anti-if-dispatch.md` | 5 | 1 |
 | `includes/rules/R11/falsifying-questions.md` | 5 | 1 |
 | `skills/code-designing/SKILL.md` | 5 | 1 |
+| `setup/golangci.yaml` | 4 | 2 |
 | `skills/refactoring/reference.md` | 4 | 1 |
 | `skills/testing/SKILL.md` | 4 | 1 |
 | `includes/handbook/R6/example.md` | 3 | 1 |
@@ -334,11 +339,11 @@ Soft residue by file (139 lines):
 | `includes/rules/R7/falsifying-questions.md` | 1 | 1 |
 | `includes/rules/R8/falsifying-questions.md` | 1 | 1 |
 | `includes/rules/R9/canonical-example.md` | 1 | 1 |
+| `includes/scripts/ldd-lint-langs.sh` | 1 | 1 |
 | `includes/skills/refactoring/routing-table.md` | 1 | 1 |
 | `includes/skills/refactoring/testing-integration.md` | 1 | 1 |
 | `rules/R10-concurrency-safety.md` | 1 | 1 |
 | `rules/R2-self-validating-types.md` | 1 | 1 |
 | `scripts/ldd-scope_test.sh` | 1 | 1 |
-| `setup/golangci.yaml` | 1 | 1 |
 | `skills/linter-driven-development/SKILL.md` | 1 | 1 |
 <!-- residue:end -->

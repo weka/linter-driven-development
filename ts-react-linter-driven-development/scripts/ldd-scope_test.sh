@@ -119,6 +119,15 @@ mk_repo() { fx_write_marker "$REPO" fixture; fx_write_code; mk_docs; }
 #
 # The gap linter's matrix (ldd-lint_test.sh) reads these as well:
 #   FX_EXT             the source suffix of the files the lint cases write
+#   FX_ERROR_TEXT_LINE a code line that branches on an error's message text,
+#   FX_ERROR_KIND_LINE and one that branches on its kind; both "" when the
+#                      gap linter has no error-text pattern for the language
+#   FX_ERROR_NEAR_LINE a code line with a text test and an unrelated error text
+#                      outside its call; "" when the language has no pattern
+#   FX_ERROR_NESTED_LINE a text test whose call holds a nested call before the
+#                      error text; "" when the language has no pattern
+#   FX_ERROR_REVERSED_LINE an equality test with the error text on the right;
+#                      "" when the language has no pattern
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -180,6 +189,11 @@ use_row() {
   FX_HELD_SKIP_RULE='max-lines'
   FX_LINTER_COMMENT='//'
   FX_EXT='.ts'
+  FX_ERROR_TEXT_LINE=''
+  FX_ERROR_KIND_LINE=''
+  FX_ERROR_NEAR_LINE=''
+  FX_ERROR_NESTED_LINE=''
+  FX_ERROR_REVERSED_LINE=''
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
   FX_BLOCK_CLOSE='*/'

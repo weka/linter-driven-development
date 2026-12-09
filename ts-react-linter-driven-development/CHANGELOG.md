@@ -7,6 +7,35 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Added
 
+- **R13, error invariants.** A new design rule holds six invariants: a bug crashes
+  and is not returned as an error; only an explicit public message crosses a trust
+  boundary; foreign errors stop at the adapter; secrets redact themselves; an error
+  is handled and logged once; errors are inspected by kind, never by text. The
+  mechanism (error type, wrapping style, logger) stays the repository's choice. The
+  rule has seven Fix patterns, from Parallel Change to Log at the Owner, and seven
+  falsifying questions. The tests-and-dependencies hunter reviews it.
+  The `isAppError` guard checks the shape and the kind, not the constructor, so an
+  `AppError` from a second bundle passes.
+- **One source for the invariants.** `core/invariants.yaml` holds each invariant's
+  sentence, review question and enforcing linter rules. The generator renders the
+  rule's table and questions and the comments of the setup configs from it, and
+  `task check` fails when a listed rule is off in its config.
+- **`ldd-lint.sh error-text`.** The gap linter reports a branch on an error's
+  message text in Go and Python files. R13's question on error text runs it.
+  When a language in scope has no pattern, it exits 2, so the review judges that
+  question and does not take it as clean.
+- **R7 tests error paths.** Each adapter translation and each row of the edge's
+  error mapping gets its own test case.
+- **The recommended ESLint config enables the error rules.** `preserve-caught-error`,
+  `no-useless-catch`, `sonarjs/no-ignored-exceptions`,
+  `@typescript-eslint/consistent-type-assertions` (off in tests),
+  `@typescript-eslint/only-throw-error`, `@typescript-eslint/prefer-promise-reject-errors`,
+  `@typescript-eslint/use-unknown-in-catch-callback-variable`, and
+  `no-restricted-syntax` selectors for a test on an error's `message` (a string
+  method, an equality or a regular expression) and `JSON.stringify(error)`.
+  `consistent-type-assertions` forbids each type assertion but `as const`, so a
+  brand constructor narrows its value with an `asserts` function. The
+  documentation skill's example shows this form.
 - **The setup command checks the mutation testing tool.** `/tsr-ldd-setup` finds the
   mutation testing tool (StrykerJS), its task and its config. When one of them is
   missing, the table shows a row that recommends a `mutate` task, and the edit plan
@@ -64,6 +93,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Changed
 
+- **H2 is the summary of R13.** A `catch (error: unknown)` narrows with an
+  `isAppError` guard, not `instanceof`.
 - **The refactoring report ends the turn only when it runs alone.** When the
   workflow or quickfix invokes @refactoring, its report is not the end of the turn:
   the INCREMENTAL review and the ship step follow, and the ship summary ends the turn.

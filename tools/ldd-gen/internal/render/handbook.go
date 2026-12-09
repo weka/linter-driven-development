@@ -11,6 +11,7 @@ import (
 	"text/template"
 
 	"github.com/weka/linter-driven-development/tools/ldd-gen/internal/binding"
+	"github.com/weka/linter-driven-development/tools/ldd-gen/internal/invariants"
 )
 
 // The handbook is the standalone coding-rules document a team reads without
@@ -65,7 +66,11 @@ func document(core fs.FS, b binding.Binding, name string, funcs func(*renderer) 
 	if err != nil {
 		return nil, err
 	}
-	r := &renderer{core: core, binding: b, overrides: overrides}
+	inv, err := invariants.Load(core)
+	if err != nil {
+		return nil, err
+	}
+	r := &renderer{core: core, binding: b, overrides: overrides, invariants: inv}
 	out, err := r.executeWith(name, string(src), funcs(r))
 	if err != nil {
 		return nil, err
@@ -77,14 +82,14 @@ func document(core fs.FS, b binding.Binding, name string, funcs func(*renderer) 
 }
 
 func (r *renderer) handbookFuncs() template.FuncMap {
-	return template.FuncMap{
-		includeFunc: r.include,
-		"section":   r.section,
-		"moves":     r.moves,
-		"questions": r.questions,
-		"maxim":     r.maxim,
-		"reviews":   r.reviews,
-	}
+	funcs := r.invariantFuncs()
+	funcs[includeFunc] = r.include
+	funcs["section"] = r.section
+	funcs["moves"] = r.moves
+	funcs["questions"] = r.questions
+	funcs["maxim"] = r.maxim
+	funcs["reviews"] = r.reviews
+	return funcs
 }
 
 func (r *renderer) digestFuncs() template.FuncMap {

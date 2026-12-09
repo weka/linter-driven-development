@@ -15,7 +15,8 @@ render in a boolean), `react/no-array-index-key` when the item has an id
 (`key={item.id}`; when nothing in the item identifies it, escalate to R1 — the list
 element has no identity, which is a missing type, not a key problem),
 `react/forbid-dom-props` / `react/forbid-component-props` on an inline `style` (the
-SCSS module class), magic values (`no-magic-numbers` — mechanical ONLY when the value is not an
+SCSS module class), `preserve-caught-error` (pass `{ cause }`), `no-useless-catch`
+(delete the catch that only rethrows), magic values (`no-magic-numbers` — mechanical ONLY when the value is not an
 enum-shaped domain concept; enum-shaped hits like `=== 'READY'` status strings
 escalate, see the table), `@typescript-eslint/no-floating-promises` fixed with `await`
 — or `void` only when the promise is genuinely fire-and-forget at an entry point;

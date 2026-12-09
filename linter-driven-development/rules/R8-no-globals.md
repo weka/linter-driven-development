@@ -122,7 +122,8 @@ files; "entry point" means the main function, application wiring and handler set
    Detection: search the non-test source files for module-level or package-level
    variable declarations (a `var` at column 0, an assignment at module top level, a
    static mutable field) — then exclude const-like declarations (error sentinels,
-   frozen constants, compile-time interface checks).
+   frozen constants, compile-time interface checks). An immutable error value built
+   once by a constructor is a constant too.
    Violation: a package-level variable that is written after initialization or holds
    configuration/state — reject it into a constructor-injected field.
 

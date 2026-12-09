@@ -1,6 +1,6 @@
 # Maxims — the layer above the rules
 
-Rules (`rules/R1–R12`) are **compiled judgment**: each has a detection command, a
+Rules (`rules/R1–R13`) are **compiled judgment**: each has a detection command, a
 violation criterion, and a fix pattern — an agent can convict with evidence. A maxim
 is the **question that generates such answers** in situations no rule anticipated.
 "Tell, don't ask" existed before R11; R11 is what it looks like compiled for

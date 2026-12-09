@@ -131,6 +131,15 @@ fill_dir() {
 #
 # The gap linter's matrix (ldd-lint_test.sh) reads these as well:
 #   FX_EXT             the source suffix of the files the lint cases write
+#   FX_ERROR_TEXT_LINE a code line that branches on an error's message text,
+#   FX_ERROR_KIND_LINE and one that branches on its kind; both "" when the
+#                      gap linter has no error-text pattern for the language
+#   FX_ERROR_NEAR_LINE a code line with a text test and an unrelated error text
+#                      outside its call; "" when the language has no pattern
+#   FX_ERROR_NESTED_LINE a text test whose call holds a nested call before the
+#                      error text; "" when the language has no pattern
+#   FX_ERROR_REVERSED_LINE an equality test with the error text on the right;
+#                      "" when the language has no pattern
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -188,6 +197,11 @@ use_row() {
       FX_HELD_COUNT='lines'
       FX_LINTER_COMMENT='#'
       FX_EXT='.go'
+      FX_ERROR_TEXT_LINE='ok := strings.Contains(err.Error(), "duplicate key")'
+      FX_ERROR_KIND_LINE='ok := errors.Is(err, ErrConflict)'
+      FX_ERROR_NEAR_LINE='log.Print(strings.Contains(name, "x"), err.Error())'
+      FX_ERROR_NESTED_LINE='ok := strings.EqualFold(strings.ToLower(kind), err.Error())'
+      FX_ERROR_REVERSED_LINE='ok := "duplicate key" == err.Error()'
       FX_LINE_COMMENT='// note'
       FX_BLOCK_OPEN='/*'
       FX_BLOCK_CLOSE='*/'
@@ -208,6 +222,11 @@ use_row() {
       FX_HELD_COUNT='lines'
       FX_LINTER_COMMENT=';'
       FX_EXT='.py'
+      FX_ERROR_TEXT_LINE='ok = "duplicate key" in str(e)'
+      FX_ERROR_KIND_LINE='ok = isinstance(e, Conflict)'
+      FX_ERROR_NEAR_LINE='m = re.match(pattern, name); print(str(e))'
+      FX_ERROR_NESTED_LINE='m = re.search(pattern(kind), str(e))'
+      FX_ERROR_REVERSED_LINE='ok = "duplicate key" == e.args[0]'
       FX_LINE_COMMENT='# note'
       FX_BLOCK_OPEN=''
       FX_BLOCK_CLOSE=''
@@ -353,6 +372,10 @@ fx_write_linter_config_nolimit() {
 #   lint_package_skip_re <id>       ERE over a relative path: source files a
 #                                   directory count leaves out (an index module,
 #                                   a package marker, generated stubs); "" for none
+#   lint_error_text_re <id>         ERE over a code line with comments removed:
+#                                   a branch on an error's message text (R13);
+#                                   "" for a language whose linter config holds
+#                                   it, or that has no pattern
 #   lint_file_length_rule <id>      "<rule> in <config file>" when a linter config
 #                                   at the repository root names a file-length
 #                                   rule outside a comment, else
@@ -446,6 +469,22 @@ lint_package_skip_re() {
     go)                    printf '%s' '(_gen|\.pb)\.go$' ;;
     python)                printf '%s' '(^|/)(__init__|conftest)\.py$|_pb2(_grpc)?\.py$' ;;
     typescript|javascript) printf '%s' '(^|/)index\.[cm]?[jt]sx?$|\.stories\.[cm]?[jt]sx?$' ;;
+  esac
+  return 0
+}
+
+# Go: a substring, prefix or equality test on err.Error(). Python: a test on
+# str(e), repr(e) or e.args[0] of a name that holds an exception. A call's
+# arguments may hold calls one level deep; the error text must be an argument
+# of that call, not of a call after it. TypeScript leaves it to the
+# no-restricted-syntax selectors of the recommended config.
+lint_error_text_re() {
+  local exc='(e|err|exc|error|ex|exception)'
+  case "$1" in
+    go)
+      printf '%s' 'strings\.(Contains|HasPrefix|HasSuffix|EqualFold|Index)[A-Za-z]*\(([^()]|\([^()]*\))*\.Error\(\)|\.Error\(\)[[:space:]]*[!=]=|[!=]=[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)' ;;
+    python)
+      printf '%s' "in[[:space:]]+(str|repr)\\($exc\\)|(str|repr)\\($exc\\)\\.(startswith|endswith|find|index|count)\\(|(str|repr)\\($exc\\)[[:space:]]*[!=]=|[!=]=[[:space:]]*(str|repr)\\($exc\\)|(^|[^A-Za-z0-9_])$exc\\.args\\[0\\][[:space:]]*[!=]=|[!=]=[[:space:]]*$exc\\.args\\[0\\]|re\\.(search|match|fullmatch)\\(([^()]|\\([^()]*\\))*(str|repr)\\($exc\\)" ;;
   esac
   return 0
 }
@@ -1927,6 +1966,47 @@ fill_dir small 2; fill_dir big 3
 run_lint package-size
 expect_exit 0 && expect_has "small: 2 source files (warning at 2, .ldd-lint.yaml)" \
   && expect_has "big: 3 source files (limit 3, .ldd-lint.yaml)" && ok
+finish
+
+begin "error-text reports a branch on an error's text with its line, and not a branch on its kind"
+if [[ -z "$FX_ERROR_TEXT_LINE" ]]; then
+  skip "no error-text pattern for this language"
+else
+  mkdir -p "$REPO/src"
+  printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$FX_LINE_COMMENT" "$FX_ERROR_KIND_LINE" "$FX_ERROR_TEXT_LINE" \
+    "$FX_ERROR_NEAR_LINE" "$FX_ERROR_NESTED_LINE" "$FX_ERROR_REVERSED_LINE" > "$REPO/src/a$FX_EXT"
+  run_lint error-text --tsv
+  expect_exit 0 && expect_has "src/a$FX_EXT${TAB}3${TAB}error inspected by its text: $FX_ERROR_TEXT_LINE" \
+    && expect_has "src/a$FX_EXT${TAB}5${TAB}error inspected by its text: $FX_ERROR_NESTED_LINE" \
+    && expect_has "src/a$FX_EXT${TAB}6${TAB}error inspected by its text: $FX_ERROR_REVERSED_LINE" \
+    && expect_not "${TAB}2${TAB}" && expect_not "${TAB}4${TAB}" && ok
+fi
+finish
+
+begin "error-text leaves out test files and comments"
+if [[ -z "$FX_ERROR_TEXT_LINE" ]]; then
+  skip "no error-text pattern for this language"
+else
+  t=$(fx_test_file src 1); mkdir -p "$REPO/${t%/*}"
+  printf '%s\n' "$FX_ERROR_TEXT_LINE" > "$REPO/$t"
+  printf '%s %s\n' "${FX_LINE_COMMENT%% *}" "$FX_ERROR_TEXT_LINE" > "$REPO/src/b$FX_EXT"
+  printf '%s\n' "$FX_ERROR_TEXT_LINE" > "$REPO/src/c$FX_EXT"
+  run_lint error-text --tsv
+  expect_exit 0 \
+    && { [[ "$OUT" == "src/c$FX_EXT${TAB}1${TAB}error inspected by its text: $FX_ERROR_TEXT_LINE" ]] \
+      || bad "want only the plain source file's hit, got: $OUT"; } && ok
+fi
+finish
+
+begin "error-text names the language it has no pattern for"
+if [[ -n "$FX_ERROR_TEXT_LINE" ]]; then
+  skip "this language has an error-text pattern"
+else
+  write_src "src/a$FX_EXT" 1
+  run_lint error-text
+  expect_exit 2 && expect_has "error text — no pattern for this language" \
+    && expect_has "error-text: not measured:" && ok
+fi
 finish
 
 begin "--tsv writes path, line 0 and message as rows, and the threshold to stderr"

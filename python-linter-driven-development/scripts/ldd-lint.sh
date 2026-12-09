@@ -2,7 +2,8 @@
 # Gap linter of the python-linter-driven-development plugin.
 #
 # Measures the design triggers no linter holds, or that the repository's linter
-# does not hold yet: lines per source file and source files per directory. It
+# does not hold yet: lines per source file, source files per directory, and
+# branches on an error's message text. It
 # never edits a file. Where the repository's linter has a file-length rule, the
 # linter owns file length and this script leaves it alone, unless --measure-held
 # asks it to measure for a review that runs no linter. Its doctor compares
@@ -15,6 +16,11 @@
 #                          config sets and name its rule, in place of leaving
 #                          the measuring to the linter (below)
 #   package-size           directories at or over the warning size or the limit
+#   error-text             lines that branch on an error's message text, where
+#                          no linter rule of the language catches it (R13);
+#                          test files are left out. Exits 2 after its findings
+#                          when a language in scope has no pattern: that
+#                          language was not measured, so no finding is not clean
 #   --over-limit           package-size: leave out the warning zone; list only
 #                          the directories at or over the limit
 #   doctor                 per language of the repository, each rule of the
@@ -296,7 +302,7 @@ value() { (( $2 >= 2 )) || die "$1 needs a value"; }
 
 while (( $# > 0 )); do
   case "$1" in
-    file-length|package-size|doctor|agree) [[ -n "$SUBCOMMAND" ]] && die "one subcommand, got also: $1"; SUBCOMMAND="$1"; shift ;;
+    file-length|package-size|error-text|doctor|agree) [[ -n "$SUBCOMMAND" ]] && die "one subcommand, got also: $1"; SUBCOMMAND="$1"; shift ;;
     --root)    value "$1" $#; ROOT="$2"; shift 2 ;;
     --files)   value "$1" $#; FILES_LIST="$2"; shift 2 ;;
     --tsv)     TSV=1; shift ;;
@@ -318,7 +324,7 @@ while (( $# > 0 )); do
     *)         die "unknown argument: $1 (see --help)" ;;
   esac
 done
-[[ -n "$SUBCOMMAND" ]] || die "name a subcommand: file-length, package-size, doctor or agree (see --help)"
+[[ -n "$SUBCOMMAND" ]] || die "name a subcommand: file-length, package-size, error-text, doctor or agree (see --help)"
 [[ -z "$AGREE_SET" || "$SUBCOMMAND" == agree ]] || die "only agree takes:$AGREE_SET"
 [[ -z "$OPT_CONFIG" || "$SUBCOMMAND" == doctor || "$SUBCOMMAND" == agree ]] || die "only doctor and agree take --config"
 (( ! LINTER_SET )) || [[ "$SUBCOMMAND" == agree || ( "$SUBCOMMAND" == doctor && -n "$OPT_CONFIG" ) ]] \
@@ -590,6 +596,10 @@ lang_is_test() {
 #   lint_package_skip_re <id>       ERE over a relative path: source files a
 #                                   directory count leaves out (an index module,
 #                                   a package marker, generated stubs); "" for none
+#   lint_error_text_re <id>         ERE over a code line with comments removed:
+#                                   a branch on an error's message text (R13);
+#                                   "" for a language whose linter config holds
+#                                   it, or that has no pattern
 #   lint_file_length_rule <id>      "<rule> in <config file>" when a linter config
 #                                   at the repository root names a file-length
 #                                   rule outside a comment, else
@@ -683,6 +693,22 @@ lint_package_skip_re() {
     go)                    printf '%s' '(_gen|\.pb)\.go$' ;;
     python)                printf '%s' '(^|/)(__init__|conftest)\.py$|_pb2(_grpc)?\.py$' ;;
     typescript|javascript) printf '%s' '(^|/)index\.[cm]?[jt]sx?$|\.stories\.[cm]?[jt]sx?$' ;;
+  esac
+  return 0
+}
+
+# Go: a substring, prefix or equality test on err.Error(). Python: a test on
+# str(e), repr(e) or e.args[0] of a name that holds an exception. A call's
+# arguments may hold calls one level deep; the error text must be an argument
+# of that call, not of a call after it. TypeScript leaves it to the
+# no-restricted-syntax selectors of the recommended config.
+lint_error_text_re() {
+  local exc='(e|err|exc|error|ex|exception)'
+  case "$1" in
+    go)
+      printf '%s' 'strings\.(Contains|HasPrefix|HasSuffix|EqualFold|Index)[A-Za-z]*\(([^()]|\([^()]*\))*\.Error\(\)|\.Error\(\)[[:space:]]*[!=]=|[!=]=[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)' ;;
+    python)
+      printf '%s' "in[[:space:]]+(str|repr)\\($exc\\)|(str|repr)\\($exc\\)\\.(startswith|endswith|find|index|count)\\(|(str|repr)\\($exc\\)[[:space:]]*[!=]=|[!=]=[[:space:]]*(str|repr)\\($exc\\)|(^|[^A-Za-z0-9_])$exc\\.args\\[0\\][[:space:]]*[!=]=|[!=]=[[:space:]]*$exc\\.args\\[0\\]|re\\.(search|match|fullmatch)\\(([^()]|\\([^()]*\\))*(str|repr)\\($exc\\)" ;;
   esac
   return 0
 }
@@ -1434,6 +1460,9 @@ say() { if (( TSV )); then printf '%s\n' "$*" >&2; else printf '%s\n' "$*"; fi; 
 finding() { # <path> <message>
   if (( TSV )); then printf '%s\t0\t%s\n' "$1" "$2"; else printf '%s: %s\n' "$1" "$2"; fi
 }
+finding_at() { # <path> <line> <message>
+  if (( TSV )); then printf '%s\t%s\t%s\n' "$1" "$2" "$3"; else printf '%s:%s: %s\n' "$1" "$2" "$3"; fi
+}
 
 # ---------- the repository override ----------
 # override <key> — the key's value in .ldd-lint.yaml, "" when absent; a value
@@ -1833,6 +1862,28 @@ run_file_length() { # <id> — every measured file of that language
     measured "$f" || continue
     n=$(code_lines "$id" "$f")
     (( n > max )) && finding "$f" "$n code lines (limit $max, $src)"
+  done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
+}
+
+# ---------- error-text ----------
+# run_error_text <id> — every measured file of that language, comments removed
+# so a comment that quotes a check is not a finding; string literals stay
+run_error_text() {
+  local id="$1" re f hit n text
+  re=$(lint_error_text_re "$id")
+  if [[ -z "$re" ]]; then
+    say "threshold: $id error text — no pattern for this language; its linter config or the review's question holds it"
+    ERROR_TEXT_UNMEASURED="$ERROR_TEXT_UNMEASURED $id"
+    return 0
+  fi
+  say "threshold: $id error text — a test on an error's message text (R13)"
+  while IFS=$'\t' read -r _ f; do
+    measured "$f" || continue
+    while IFS= read -r hit; do
+      n=${hit%%:*}
+      text=$(printf '%s' "${hit#*:}" | sed 's/^[[:space:]]*//' | cut -c1-120)
+      finding_at "$f" "$n" "error inspected by its text: $text"
+    done < <(lint_strip_comments "$(lint_comment_style "$id")" "./$f" | grep -nE -- "$re" || true)
   done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
 }
 
@@ -2256,6 +2307,7 @@ if [[ -n "$OPT_CONFIG" ]]; then
   fi
 fi
 checked=0 left=0 no_config=0
+ERROR_TEXT_UNMEASURED=""
 # tally_doctor <status of run_doctor> — counts the language by what the doctor did
 tally_doctor() {
   case "$1" in
@@ -2269,6 +2321,7 @@ for id in $ids; do
   case "$SUBCOMMAND" in
     file-length)  run_file_length "$id" ;;
     package-size) run_package_size "$id" ;;
+    error-text)   run_error_text "$id" ;;
     doctor)       run_doctor "$id"; tally_doctor $? ;;
     agree)        run_doctor "$id" > /dev/null 2>&1; tally_doctor $? ;;
   esac
@@ -2289,4 +2342,8 @@ if [[ "$SUBCOMMAND" == agree ]]; then
   exit 0
 fi
 if [[ "$SUBCOMMAND" == doctor ]]; then warn_unmatched; report_changed; fi
+if [[ "$SUBCOMMAND" == error-text && -n "$ERROR_TEXT_UNMEASURED" ]]; then
+  say "error-text: not measured:$ERROR_TEXT_UNMEASURED"
+  exit 2
+fi
 exit 0

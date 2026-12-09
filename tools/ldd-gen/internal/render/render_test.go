@@ -236,3 +236,44 @@ func TestRender_Errors(t *testing.T) {
 		})
 	}
 }
+
+const invariantsSource = `invariants:
+  - id: I4
+    name: handle once
+    sentence: An error is handled once.
+    question: Is an error both logged and passed on?
+    detect:
+      default: judgment
+    detection: find the owner.
+    violation: logged and returned.
+    enforced_by:
+      ruff: [TRY400]
+      review: [the owner]
+`
+
+func TestRender_InvariantFunctions(t *testing.T) {
+	t.Parallel()
+	core := fstest.MapFS{
+		"invariants.yaml":         {Data: []byte(invariantsSource)},
+		"rules/R13.md":            {Data: []byte("{{invariantTable}}\n\n{{include \"rules/R13/q.md\"}}\n")},
+		"includes/rules/R13/q.md": {Data: []byte("{{invariantQuestions}}")},
+		"setup/ruff.toml":         {Data: []byte("# {{invariantLabel \"TRY400\"}}\n")},
+	}
+	tree, err := render.Render(core, lang(t, nil))
+	require.NoError(t, err)
+	assert.NotContains(t, tree, "invariants.yaml", "the source is data, never a plugin file")
+	r13 := string(tree["rules/R13.md"].Data)
+	assert.Contains(t, r13, "| I4 | An error is handled once. | ruff `TRY400`; review: the owner |")
+	assert.Contains(t, r13, "1. **Is an error both logged and passed on?** (I4)\n   Detect: judgment\n")
+	assert.Equal(t, "# I4 (handle once)\n", string(tree["setup/ruff.toml"].Data))
+}
+
+func TestRender_InvariantLabelOfAnUnlistedRuleFails(t *testing.T) {
+	t.Parallel()
+	core := fstest.MapFS{
+		"invariants.yaml": {Data: []byte(invariantsSource)},
+		"setup/ruff.toml": {Data: []byte("# {{invariantLabel \"E722\"}}\n")},
+	}
+	_, err := render.Render(core, lang(t, nil))
+	require.ErrorContains(t, err, `no invariant that "E722" enforces`)
+}

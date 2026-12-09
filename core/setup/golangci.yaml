@@ -1,6 +1,6 @@
 # Recommended golangci-lint v2 configuration of the linter-driven-development
 # plugins: every linter rule the plugin's routing table routes to one of the
-# twelve design rules, at the limits the rules name. Each linter line says which
+# thirteen design rules, at the limits the rules name. Each linter line says which
 # rule its failures feed. The lint-setup skill proposes it, and writes it only
 # after the user agrees. The repository's owners can also copy it, or the parts
 # they want, into .golangci.yaml.
@@ -39,8 +39,12 @@ linters:
     - govet             # R10 concurrency: copylocks
     - revive            # R1 types, R5 vertical slice: the rules below
     - errcheck          # mechanical: an error that is not handled
-    - wrapcheck         # mechanical: an error without the context of its layer
+    - wrapcheck         # H2: an error without the context of its layer; see its settings
+    - errorlint         # R13 {{invariantLabel "errorlint"}}
+    - nilerr            # R13 {{invariantLabel "nilerr"}}
     - bodyclose         # mechanical, R10's neighbor: an HTTP response body never closed
+    - rowserrcheck      # mechanical, R13's cleanup: rows.Err() never checked
+    - sqlclosecheck     # mechanical, R13's cleanup: sql rows or statements never closed
     - goconst           # mechanical; an enum-shaped string is R1's "Name enum strings"
   settings:
     gocyclo:
@@ -60,6 +64,13 @@ linters:
       # A default branch does not count as handling a case: every new case is
       # handled where the switch is.
       default-signifies-exhaustive: false
+    errorlint:
+      errorf: true      # %w, not %v, for an error a caller may inspect
+      asserts: true     # errors.As, not a type assertion
+      comparison: true  # errors.Is, not ==
+    # wrapcheck: put the house wrapper (a library's Wrap, the repository's own
+    # helper) under extra-ignore-sigs. ignore-sigs replaces the defaults, and then
+    # fmt.Errorf fires everywhere.
     govet:
       enable:
         - copylocks

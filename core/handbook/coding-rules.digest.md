@@ -108,6 +108,12 @@ questions to answer before review.
 - **Moves:** {{moves "rules/R12-mutation-discipline.md"}}
 - **Ask:** {{questions "rules/R12/falsifying-questions.md" 2 3 5}}
 
+### R13 — Error Invariants
+
+{{include "handbook/R13/digest.md"}}
+
+- **Ask:** {{questions "rules/R13/falsifying-questions.md" 2 6}}
+
 ## House rules
 
 Before you ask for review, answer each question:

@@ -23,7 +23,7 @@ Before a rule fires, ask the question behind it:
 - **Clear is better than clever.** Will a reader get this in 10–15 seconds? Cleverness is a cost paid by every future reader.
 - **When in Rome, code as the Romans do.** Does this diff arrive in the host repo's existing style, or does it import mine? A new test mechanism, dependency, framework, or convention — however good — is an *adoption decision* that belongs to the repo owner, not a side effect of a feature PR. Strong opinions travel as a discussion or a separate PR, never as a bundled surprise. Reviewers forgive imperfect code in the house style far more readily than perfect code in a foreign one.
 
-## 2. The twelve rules
+## 2. The thirteen rules
 
 Each rule is stated once, with one Python example and the names of the moves that
 fix it. The moves are shared vocabulary across every language these rules are
@@ -539,9 +539,37 @@ class Grants:
 
 **Moves:** Copy on the Way In · Copy on the Way Out / Encapsulate Collection · Separate Query from Modifier · Remove Setting Method · Split Variable
 
+### R13 — Error Invariants
+
+A broken invariant is a bug: fail fast, and let one handler at the process edge log
+it and answer generically. Expected failures are errors: handle each once and log it
+once, with full detail, where it is handled. Inspect errors by identity, kind or
+behaviour, never by their text. Nothing crosses a trust boundary but an explicit
+public message, a generic fallback and a correlation ID. No code above an adapter
+imports an infrastructure package to inspect its errors. Secrets redact themselves.
+Catch narrowly; failure vocabulary belongs to the package that raises it. How a
+codebase meets this is its own choice, recorded once.
+
+```python
+# ❌ the service catches the driver's error, and the route sends its text
+except UniqueViolation as e:
+    raise HTTPException(500, detail=str(e))
+
+# ✅ the adapter raises a domain subclass; one app-level handler answers by class
+except UniqueViolation as err:
+    raise UserExists(email) from err      # public_message: ClassVar[str] = "User already exists"
+```
+
+> **In Python:** domain errors are subclasses, each with a class-level
+> `public_message`; `str(e)` is for the log only. One exception handler per class is
+> registered on the app, with the base class mapped to a logged 500; FastAPI's 422
+> echoes the input, so a request with secret fields gets its own validation handler.
+
+**Moves:** Parallel Change · Move Function into the adapter · Extract Gateway · Introduce a Redacting Type · Map at the Edge · Replace Error with Crash · Log at the Owner
+
 ## 3. House rules
 
-Rules that are not one of the twelve but hold in every language, then the Python
+Rules that are not one of the thirteen but hold in every language, then the Python
 house rules. Same shape as above, with their own numbers so a review can cite them.
 
 ### H1 — A suppression is a review finding, not a tool
@@ -562,21 +590,20 @@ lint-fix pass adds one or edits the configuration.
 
 ### H2 — Errors carry the context of the layer that saw them
 
-Handle an error once: wrap it with the context of the boundary it crossed and its
-cause, or handle it, never both log it and pass it on. Catch narrowly, the failure you
-can handle, never everything. Failure vocabulary belongs to the package that raises
-it: one named error per thing that can go wrong, made public only when a caller
-decides on it.
-
+Handle an error once: add the context of the boundary it crossed and pass it on, or
+handle it, never both log it and pass it on. Catch narrowly, the failure you can
+handle, never everything. Failure vocabulary belongs to the package that raises it:
+one named error per thing that can go wrong, made public only when a caller decides
+on it. R13 holds the invariants behind this rule: bugs crash, foreign errors stop at
+the adapter, and only an explicit public message crosses a trust boundary.
 > **In Python:** `except Exception:` swallows the bug with the failure (ruff `BLE001`);
 > the one place it belongs is the process boundary, a worker loop or request handler
 > that logs with `logger.exception` and does not re-raise. Inside an `except`, raise
 > with `from err`, or `from None` when the cause is deliberately hidden; `B904` wants
-> one or the other. Inspect with `except SpecificError`, never `str(e)`. Exception
-> classes are defined once per package, named for what went wrong, and in `__all__`
-> only when a caller catches them.
+> one or the other. Exception classes are defined once per package, named for what
+> went wrong, and in `__all__` only when a caller catches them.
 
-**Review:** Does any `except` catch `Exception`, `BaseException` or nothing at all away from the process boundary, re-raise without `from`, both log and raise, or inspect a message string?
+**Review:** Does any `except` catch `Exception`, `BaseException` or nothing at all away from the process boundary, re-raise without `from`, or both log and raise?
 
 Rules marked *(opinionated)* are stances, not Python community norms; the departure
 is deliberate.
@@ -649,7 +676,8 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R10** Does every thread or task started in the diff have a provable exit path? · Does production code sleep?
 - **R11** Is the same discriminator inspected in more than one place? · Does a `case _:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors?
 - **R12** Does a method return an internal list, dict or set by reference? · Can a validated type be mutated around its constructor?
-- **House rules** Did the diff add a `# noqa`, `# ty: ignore` or `# type: ignore`, or edit `[tool.ruff]`, `[tool.ty]` or `[tool.mypy]`? · Does any `except` catch `Exception`, `BaseException` or nothing at all away from the process boundary, re-raise without `from`, both log and raise, or inspect a message string? · Is any `bool` parameter positional? · Is any default a mutable literal or a call, or a `None` a method later guards? · Does any test import a `_private` name? · Does any fixture return the literal a test is about? · Does any public signature carry an unexplained `Any`, an `object`- or `Any`-valued container, or lack an annotation?
+- **R13** Can an error's text cross a trust boundary? · Does code above an adapter inspect an infrastructure error? · Is an error both logged and passed on, swallowed, or cancellation logged as a failure? · Is an error inspected by its text?
+- **House rules** Did the diff add a `# noqa`, `# ty: ignore` or `# type: ignore`, or edit `[tool.ruff]`, `[tool.ty]` or `[tool.mypy]`? · Does any `except` catch `Exception`, `BaseException` or nothing at all away from the process boundary, re-raise without `from`, or both log and raise? · Is any `bool` parameter positional? · Is any default a mutable literal or a call, or a `None` a method later guards? · Does any test import a `_private` name? · Does any fixture return the literal a test is about? · Does any public signature carry an unexplained `Any`, an `object`- or `Any`-valued container, or lack an annotation?
 
 ## 5. Mechanics
 

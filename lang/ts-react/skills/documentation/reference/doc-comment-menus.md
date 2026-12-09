@@ -185,8 +185,12 @@ export function parseSnapshot(raw: unknown): Snapshot {
 export type UserId = string & { readonly __brand: 'UserId' }
 
 export function parseUserId(raw: string): UserId {
+  assertUserId(raw)
+  return raw
+}
+
+function assertUserId(raw: string): asserts raw is UserId {
   if (raw === '') throw new RangeError('empty user id')
-  return raw as UserId
 }
 ```
 

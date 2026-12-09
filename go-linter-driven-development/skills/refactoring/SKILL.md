@@ -5,7 +5,7 @@ description: |
   Use when linter fails with complexity issues (cyclomatic, cognitive, maintainability) or when code feels hard to read/maintain.
   Also the skill for removing a `//nolint` directive or a package-level global (R8): "drop the suppression", "remove the global", "make the linter pass without suppressions" route here, one green step per commit.
   Also runs PREPARATORY mode: reshape code an approved plan touches, before the first RED, so the feature lands add-only.
-  Applies storifying, type extraction, function extraction, conditional-dispatch, and mutation-discipline patterns via rules/R1-R8 and R10-R12.
+  Applies storifying, type extraction, function extraction, conditional-dispatch, mutation-discipline and error-invariant patterns via rules/R1-R8 and R10-R13.
 allowed-tools:
   - Skill(go-linter-driven-development:code-designing)
   - Skill(go-linter-driven-development:testing)
@@ -50,7 +50,11 @@ table in `../../agents/lint-fixer.md` — keep them consistent.)
 | `gochecknoglobals` / `gochecknoinits` | `../../rules/R8-no-globals.md` |
 | `ireturn` / interface lint on single-impl interfaces | `../../rules/R6-test-only-interfaces.md` |
 | `go test -race` failures; `govet` `copylocks` | `../../rules/R10-concurrency-safety.md` |
-| `wrapcheck`, `errcheck`, `goconst`, revive `early-return`, renames | Mechanical — fix directly (`fmt.Errorf("context: %w", err)`, handle the error, extract constant, invert & return early). Enum-shaped `goconst` strings → R1's "Name enum strings" move. |
+| `errorlint`; `scripts/ldd-lint.sh error-text` findings | `../../rules/R13-error-invariants.md` — `%w`, `errors.Is` and `errors.As` in place when the error is the package's own; a match on an infrastructure error above its adapter is Move Function into the adapter, and the Parallel Change when callers branch on it |
+| `nilerr` | `../../rules/R13-error-invariants.md` — Log at the Owner: return the error, or handle it where the nil is the decision |
+| A response, message or rendered text built from an error's text; a secret in an error or a log line; an error returned for a state the code's own types make impossible (review-only) | `../../rules/R13-error-invariants.md` — Map at the Edge; Introduce a Redacting Type; Replace Error with Crash |
+| `rowserrcheck`, `sqlclosecheck`, `bodyclose` | Mechanical — close in a `defer` right after the error check; check `rows.Err()` after the loop |
+| `wrapcheck`, `errcheck`, `goconst`, revive `early-return`, renames | Mechanical — fix directly (wrap with the style the package already uses, such as `fmt.Errorf("context: %w", err)`, never a second one, handle the error, extract constant, invert & return early). Enum-shaped `goconst` strings → R1's "Name enum strings" move. |
 </routing_table>
 
 <pattern_index>

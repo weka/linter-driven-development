@@ -27,6 +27,7 @@ from there, never from memory:
 | Inject the Exit Path, Make Concurrent Work Joinable, Extract Synchronized Owner, Replace Sleep with Cancellable Wait, Delete Unearned Guards | `../../rules/R10-concurrency-safety.md` |
 | Replace Duplicated Switch with Interface Dispatch, Replace If-Chain with Strategy Map, Introduce Null Object, Split Flag Argument, Keep the Single Exhaustive Switch | `../../rules/R11-conditional-dispatch.md` |
 | Copy on the Way In, Copy on the Way Out / Encapsulate Collection, Separate Query from Modifier, Remove Setting Method, Split Variable | `../../rules/R12-mutation-discipline.md` |
+| Parallel Change, Move Function into the adapter, Extract Gateway, Introduce a Redacting Type, Map at the Edge, Replace Error with Crash, Log at the Owner | `../../rules/R13-error-invariants.md` |
 
 **Introduce Null Object, the shape.** The null object is a *named* value of the
 collaborator's existing concrete type — a sink composing the standard no-op writer, a
