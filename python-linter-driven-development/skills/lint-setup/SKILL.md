@@ -200,10 +200,16 @@ it reads and runs the script. The per-language lists are in
      queue client, a cache client), or not. Use the list in `boundaries.md`; judge
      an import that the list does not name from its package's own description, and
      say in the table that you judged it.
-   - A unit that imports infrastructure is an **adapter**, or an **edge** when it
-     serves requests (step 3b.3). A unit that imports no infrastructure, and that
-     adapters or edges import (`local` rows), is the **core**. Name the core by its
-     directories, not file by file.
+   - Assign each unit a layer by its responsibility, not by its imports alone: its
+     directory and package names (`domain`, `model`, `service`, `usecase`;
+     `store`, `repository`, `client`, `adapter`; `handler`, `api`, `routes`,
+     `views`), what its code does, and which units call it. A unit whose job is to
+     talk to a dependency is an **adapter**, or an **edge** when it serves requests
+     (step 3b.3). A unit that holds business rules and that adapters or edges call
+     (`local` rows) is the **core**, also when it imports infrastructure: a domain
+     package that imports a driver only to inspect its error stays core, and that
+     import is an I2 violation (item 4), not a reason to call it an adapter. Name
+     the core by its directories, not file by file.
    - **No layers and no client-facing edge:** a repository with no infrastructure
      import and no edge (a library, a command-line tool that prints to its own
      operator) skips the rest of this step. Say so in one line, with the reason, for
@@ -273,7 +279,10 @@ linter:
 - `layers`: one item per path, `"<role> <path>"`, role `core`, `adapter` or `edge`;
 - `infrastructure`: one item per infrastructure module that the core must not
   import, `"<module>"`;
-- `boundary_debt`: one item per tracked I2 violation, `"<unit> <module>"`.
+- `boundary_debt`: one item per tracked I2 violation, `"<unit> <module>"`;
+- `boundary_rules`: one item per step 3b row that the user declined,
+  `"<rule> = <off|org> | <reason>"`, for example
+  `"depguard core-no-infrastructure = off | the team bans imports in review"`.
 
 The doctor reads these keys: an import of an `infrastructure` module in a `core`
 path that no `boundary_debt` item names is drift (`doctor: <unit> imports <module>,
@@ -323,7 +332,10 @@ the house convention for errors.
    - each proposal row of step 3b: the rule, the paths it is filled with, two or
      three `file:line` examples and the finding count. Its choices are
      `recommended` (write the filled rule), `off` and `org`; the default is
-     `recommended`. A rule of a step 3b row that the repository's config already
+     `recommended`. `off` and `org` get a `boundary_rules` record line, written with
+     `agree --record`, never with `agree --rule`: these rules have no doctor row. A
+     rule that a `boundary_rules` line names gets no row in a later setup, unless the
+     layer map changed (a new core path or a new infrastructure module). A rule of a step 3b row that the repository's config already
      holds at the same paths needs no row. The existing violations of step 3b.6 go
      in one list under the table, ranked I1, I2, I5.
 
@@ -438,7 +450,8 @@ the house convention for errors.
       `bash <this skill dir>/../../scripts/ldd-lint.sh agree --root <dir> --record <key> '<text>'`.
    7. **Write the record last.** Copy each line that `agree` printed unchanged, under
       its key: `agreed:`, `lint_config:`, `lint_fingerprint:`, `linters:`,
-      `error_convention:`, `layers:`, `infrastructure:` or `boundary_debt:`. With no
+      `error_convention:`, `layers:`, `infrastructure:`, `boundary_debt:` or
+      `boundary_rules:`. With no
       `agreed` line, write `agreed: []`. Write only the key lines and the copied
       lines. Keep the other keys of the file (for example `file_max_lines`). Keep the
       line of each agreed rule that this run did not ask about, and replace the line

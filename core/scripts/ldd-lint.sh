@@ -82,7 +82,8 @@
 #                          for that linter
 #   --record <key> <text>  agree: one item of a key of the layer map and the
 #                          house convention (error_convention, layers,
-#                          infrastructure, boundary_debt), checked (below)
+#                          infrastructure, boundary_debt, boundary_rules),
+#                          checked (below)
 #   --glob <pattern>       source-file glob, for a language the table does not
 #                          know ({{.Lang}} block below)
 #   --test-re <ERE>        test-file pattern over relative paths
@@ -193,6 +194,9 @@
 #                     core (R13 I2); the layer map was agreed without it" on
 #                     stderr, once per unit and module, for each import that
 #                     no boundary_debt item names.
+#   boundary_rules    "<rule> = <off|org> | <reason>", a rule that the setup
+#                     derived from the layer map and the team declined; the
+#                     doctor does not read it.
 #   linters           "<linter>", one item per linter the setup covers, also a
 #                     linter with no item in another key (a setup that took every
 #                     recommended value has none). doctor --brief counts the rows
@@ -237,9 +241,11 @@
 #       "<text>", one item of that key, checked first: error_convention takes
 #       "<part> <value>" with part errors, wrap, logger or policy, and a policy
 #       of fail, retry or degrade; layers takes "<role> <path>" with role core,
-#       adapter or edge and a path that exists under the root; infrastructure
+#       adapter or edge and a path that exists under the root, written as the
+#       import map writes it (no "./", no trailing "/"); infrastructure
 #       takes one module name; boundary_debt takes "<unit> <module>" with a unit
-#       that exists. It runs no linter, and it cannot combine with the other
+#       that exists; boundary_rules takes "<rule> = <off|org> | <reason>", a
+#       derived rule the team declined. It runs no linter, and it cannot combine with the other
 #       agree options
 #   agree --linters
 #       "<linter>" for each linter this run reports and checked, one line each.
@@ -639,6 +645,17 @@ run_brief() {
   exit 0
 }
 
+# canonical_path <path> — a path as the import map writes it: no leading
+# "./", no "//", no "/." segment, no trailing "/"; "." for the root
+canonical_path() {
+  local p="$1"
+  while [[ "$p" == ./* ]]; do p=${p#./}; done
+  while [[ "$p" == *//* ]]; do p=${p//\/\//\/}; done
+  while [[ "$p" == */./* ]]; do p=${p//\/.\//\/}; done
+  p=${p%/.}; p=${p%/}
+  printf '%s' "${p:-.}"
+}
+
 # ---------- agree --record ----------
 # run_agree_record — checks one item of a layer-map or convention key and
 # prints it as a record line; exits 2 with the reason when the item is wrong
@@ -654,15 +671,21 @@ run_agree_record() {
       [[ "$a" != policy ]] || case "$b" in fail|retry|degrade) ;; *) die "agree --record error_convention: the policy is fail, retry or degrade, got: $b" ;; esac ;;
     layers)
       case "$a" in core|adapter|edge) ;; *) die "agree --record layers: the role is core, adapter or edge, got: $a" ;; esac
-      b=${b%/}
-      [[ -n "$b" && -e "./$b" ]] || die "agree --record layers: no such path under the root: ${b:-(none)}"
+      [[ -n "$b" ]] || die "agree --record layers: no such path under the root: (none)"
+      b=$(canonical_path "$b")
+      [[ "$b" != ../* && "$b" != .. && "$b" != /* && -e "./$b" ]] || die "agree --record layers: no such path under the root: $b"
       t="$a $b" ;;
     infrastructure)
       [[ -z "$b" ]] || die "agree --record infrastructure: one module name, got: $t" ;;
     boundary_debt)
       [[ -n "$b" && "$b" != *" "* ]] || die "agree --record boundary_debt: \"<unit> <module>\", got: $t"
-      [[ -e "./$a" ]] || die "agree --record boundary_debt: no such unit under the root: $a" ;;
-    *) die "agree --record: the key is error_convention, layers, infrastructure or boundary_debt, got: $k" ;;
+      a=$(canonical_path "$a")
+      [[ "$a" != ../* && "$a" != /* && -e "./$a" ]] || die "agree --record boundary_debt: no such unit under the root: $a"
+      t="$a $b" ;;
+    boundary_rules)
+      [[ "$t" =~ ^[^[:space:]].*\ =\ (off|org)\ \|\ [^[:space:]] ]] \
+        || die "agree --record boundary_rules: \"<rule> = <off|org> | <reason>\", got: $t" ;;
+    *) die "agree --record: the key is error_convention, layers, infrastructure, boundary_debt or boundary_rules, got: $k" ;;
   esac
   record_line "$t"
   exit 0
@@ -913,6 +936,7 @@ run_error_exposure() {
 boundaries_rows() {
   local id="$1" f unit spec
   LINT_LOCAL_NAMES=$(lint_local_names "$id")
+  [[ "$id" == python ]] && lint_py_std_load
   while IFS=$'\t' read -r _ f; do
     measured "$f" || continue
     if [[ "$id" == go ]]; then unit=$(dir_of "$f"); else unit="$f"; fi
@@ -958,10 +982,12 @@ report_layers() {
       *) echo "doctor: $OVERRIDE_FILE: error_convention policy must be fail, retry or degrade, got: $v" >&2 ;;
     esac
   done < <(record_items error_convention)
-  cores=$(record_items layers | awk '$1 == "core" { sub(/^core[[:space:]]+/, ""); sub(/\/$/, ""); print }')
+  cores=$(record_items layers | while IFS= read -r item; do
+    [[ "$item" == "core "* ]] && canonical_path "${item#core }" && printf '\n'; done)
   infra=$(record_items infrastructure)
   [[ -n "$cores" && -n "$infra" ]] || return 0
-  debt=$(record_items boundary_debt)
+  debt=$(record_items boundary_debt | while IFS= read -r item; do
+    [[ "$item" == *" "* ]] && printf '%s %s\n' "$(canonical_path "${item%% *}")" "${item#* }"; done)
   : > "$LINT_TMP/layer-rows"
   for id in $ids; do
     boundaries_mapped "$id" && boundaries_rows "$id" >> "$LINT_TMP/layer-rows"

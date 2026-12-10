@@ -370,7 +370,9 @@ GO
 #   lint_import_origin <id> <spec>  local, std, third-party or unknown: where an
 #                                   import comes from, as boundaries reports it;
 #                                   reads LINT_LOCAL_NAMES, the local module
-#                                   roots lint_local_names <id> lists
+#                                   roots lint_local_names <id> lists, and for
+#                                   Python LINT_PY_STD, which
+#                                   lint_py_std_load fills once
 #   lint_file_length_rule <id>      "<rule> in <config file>" when a linter config
 #                                   at the repository root names a file-length
 #                                   rule outside a comment, else
@@ -528,8 +530,10 @@ lint_error_exposure_skip_re() {
 # text inside a sink: an HTTP exception or response (FastAPI, Starlette,
 # Flask, Django, aiohttp), a template render, abort(), any call that takes a
 # status, status_code or http_status keyword (a house exception that becomes
-# the response), or a dict returned by a route handler (a function under a
-# decorator named for an HTTP method or a route). A logging call is never a sink.
+# the response; a call to a log method such as error or info is not one, so a
+# structured log line with a status field never fires), or a dict returned by a
+# route handler (a function under a decorator named for an HTTP method or a
+# route). A logging call is never a sink.
 LINT_EXPOSURE_PY='
 import ast, sys
 SINKS = {"HTTPException", "JSONResponse", "PlainTextResponse", "HTMLResponse", "Response",
@@ -541,6 +545,7 @@ SINKS = {"HTTPException", "JSONResponse", "PlainTextResponse", "HTMLResponse", "
          "WebSocketException", "HTTPError"}
 ROUTE = {"get", "post", "put", "patch", "delete", "head", "options", "route", "api_route", "websocket"}
 STATUS = {"status", "status_code", "http_status"}
+LOG = {"debug", "info", "warning", "warn", "error", "exception", "critical", "fatal", "log", "msg"}
 TB = {"format_exc", "format_exception", "format_exception_only", "format_tb"}
 def name_of(f):
     if isinstance(f, ast.Name): return f.id
@@ -586,7 +591,7 @@ def scan(path, out):
         caught = {h.name for h in ast.walk(fn) if isinstance(h, ast.ExceptHandler) and h.name}
         is_route = route(fn)
         for n in ast.walk(fn):
-            if isinstance(n, ast.Call) and (name_of(n.func) in SINKS or any(k.arg in STATUS for k in n.keywords)):
+            if isinstance(n, ast.Call) and (name_of(n.func) in SINKS or (name_of(n.func) not in LOG and any(k.arg in STATUS for k in n.keywords))):
                 if any(tainted(a, caught) for a in list(n.args) + [k.value for k in n.keywords]):
                     hit(n)
             elif is_route and isinstance(n, ast.Return) and isinstance(n.value, ast.Dict):
@@ -680,6 +685,17 @@ LINT_PY_STD=""
 LINT_PY_STD_READ=0
 LINT_NODE_STD=" assert async_hooks buffer child_process cluster console constants crypto dgram diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks process punycode querystring readline repl stream string_decoder sys timers tls trace_events tty url util v8 vm wasi worker_threads zlib "
 
+# lint_py_std_load — fill LINT_PY_STD once. Call it directly, never in a
+# command substitution: a subshell would drop the list, and each import would
+# start python3 again.
+lint_py_std_load() {
+  (( LINT_PY_STD_READ )) && return 0
+  LINT_PY_STD_READ=1
+  LINT_PY_STD=$(python3 -I -c 'import sys; print(" ".join(sorted(getattr(sys, "stdlib_module_names", ()))))' 2>/dev/null || true)
+  [[ -n "$LINT_PY_STD" ]] && LINT_PY_STD=" $LINT_PY_STD "
+  return 0
+}
+
 lint_import_origin() { # <id> <spec>
   local id="$1" s="$2" top l
   case "$id" in
@@ -694,11 +710,6 @@ lint_import_origin() { # <id> <spec>
       [[ "$s" == .* ]] && { printf 'local'; return 0; }
       top=${s%%.*}
       printf '%s\n' "$LINT_LOCAL_NAMES" | grep -qxF -- "$top" && { printf 'local'; return 0; }
-      if (( ! LINT_PY_STD_READ )); then
-        LINT_PY_STD_READ=1
-        LINT_PY_STD=$(python3 -I -c 'import sys; print(" ".join(sorted(getattr(sys, "stdlib_module_names", ()))))' 2>/dev/null || true)
-        [[ -n "$LINT_PY_STD" ]] && LINT_PY_STD=" $LINT_PY_STD "
-      fi
       if [[ -z "$LINT_PY_STD" ]]; then printf 'unknown'
       elif [[ "$LINT_PY_STD" == *" $top "* ]]; then printf 'std'
       else printf 'third-party'; fi ;;
@@ -2300,6 +2311,22 @@ run_lint agree --record error_convention "policy sometimes"
 (( r1 && r2 )) && expect_exit 2 && expect_has "the policy is fail, retry or degrade" && ok
 finish
 
+begin "agree --record writes a path as the import map writes it"
+fx_write_imports
+run_lint agree --record layers "core ./core/"
+r1=0; expect_exit 0 && expect_out '  - "core core"' && r1=1
+run_lint agree --record boundary_debt "./$FX_IMPORT_FILE $FX_IMPORT_INFRA"
+(( r1 )) && expect_exit 0 && expect_out "  - \"$FX_IMPORT_FILE $FX_IMPORT_INFRA\"" && ok
+finish
+
+begin "agree --record takes a declined derived rule, and refuses one without off or org and a reason"
+fx_write_imports
+run_lint agree --record boundary_rules "depguard core-no-infrastructure = off | bans are reviewed"
+r1=0; expect_exit 0 && expect_out '  - "depguard core-no-infrastructure = off | bans are reviewed"' && r1=1
+run_lint agree --record boundary_rules "depguard = 7"
+(( r1 )) && expect_exit 2 && expect_has "<rule> = <off|org> | <reason>" && ok
+finish
+
 begin "agree --record takes no other agree option"
 fx_write_imports
 run_lint agree --record infrastructure "$FX_IMPORT_INFRA" --fingerprint
@@ -2549,6 +2576,26 @@ infrastructure:
 run_doctor
 expect_exit 0 && { printf '%s\n' "$ERR" | grep -qxF "doctor: $FX_IMPORT_UNIT imports $FX_IMPORT_INFRA, infrastructure, in the core (R13 I2); the layer map was agreed without it" \
   || bad "no layer line on stderr"; } && ok
+finish
+
+begin "doctor: a core path and a boundary-debt unit written with ./ or a trailing / match the import map"
+fx_write_imports; fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core ./core/\"
+infrastructure:
+  - \"${FX_IMPORT_INFRA%%[./]*}\"
+boundary_debt:
+  - \"./$FX_IMPORT_UNIT $FX_IMPORT_INFRA\""
+run_doctor
+r1=0; expect_exit 0 && expect_not "the layer map was agreed without it" && r1=1
+write_record "agreed: []
+layers:
+  - \"core ./core/\"
+infrastructure:
+  - \"${FX_IMPORT_INFRA%%[./]*}\""
+run_doctor
+(( r1 )) && expect_exit 0 && expect_has "doctor: $FX_IMPORT_UNIT imports $FX_IMPORT_INFRA, infrastructure, in the core" && ok
 finish
 
 begin "doctor: an infrastructure import that the record tracks as boundary debt, or outside the core, is not named"

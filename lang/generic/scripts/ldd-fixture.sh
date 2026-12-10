@@ -331,6 +331,8 @@ def create(repo):
         raise HTTPException(status_code=500, detail="internal error")
     except KeyError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    finally:
+        logger.error("save failed", error=str(e), status_code=500)
 PY
       ;;
   esac

@@ -634,6 +634,22 @@ run_lint agree --record error_convention "policy sometimes"
 (( r1 && r2 )) && expect_exit 2 && expect_has "the policy is fail, retry or degrade" && ok
 finish
 
+begin "agree --record writes a path as the import map writes it"
+fx_write_imports
+run_lint agree --record layers "core ./core/"
+r1=0; expect_exit 0 && expect_out '  - "core core"' && r1=1
+run_lint agree --record boundary_debt "./$FX_IMPORT_FILE $FX_IMPORT_INFRA"
+(( r1 )) && expect_exit 0 && expect_out "  - \"$FX_IMPORT_FILE $FX_IMPORT_INFRA\"" && ok
+finish
+
+begin "agree --record takes a declined derived rule, and refuses one without off or org and a reason"
+fx_write_imports
+run_lint agree --record boundary_rules "depguard core-no-infrastructure = off | bans are reviewed"
+r1=0; expect_exit 0 && expect_out '  - "depguard core-no-infrastructure = off | bans are reviewed"' && r1=1
+run_lint agree --record boundary_rules "depguard = 7"
+(( r1 )) && expect_exit 2 && expect_has "<rule> = <off|org> | <reason>" && ok
+finish
+
 begin "agree --record takes no other agree option"
 fx_write_imports
 run_lint agree --record infrastructure "$FX_IMPORT_INFRA" --fingerprint
@@ -883,6 +899,26 @@ infrastructure:
 run_doctor
 expect_exit 0 && { printf '%s\n' "$ERR" | grep -qxF "doctor: $FX_IMPORT_UNIT imports $FX_IMPORT_INFRA, infrastructure, in the core (R13 I2); the layer map was agreed without it" \
   || bad "no layer line on stderr"; } && ok
+finish
+
+begin "doctor: a core path and a boundary-debt unit written with ./ or a trailing / match the import map"
+fx_write_imports; fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core ./core/\"
+infrastructure:
+  - \"${FX_IMPORT_INFRA%%[./]*}\"
+boundary_debt:
+  - \"./$FX_IMPORT_UNIT $FX_IMPORT_INFRA\""
+run_doctor
+r1=0; expect_exit 0 && expect_not "the layer map was agreed without it" && r1=1
+write_record "agreed: []
+layers:
+  - \"core ./core/\"
+infrastructure:
+  - \"${FX_IMPORT_INFRA%%[./]*}\""
+run_doctor
+(( r1 )) && expect_exit 0 && expect_has "doctor: $FX_IMPORT_UNIT imports $FX_IMPORT_INFRA, infrastructure, in the core" && ok
 finish
 
 begin "doctor: an infrastructure import that the record tracks as boundary debt, or outside the core, is not named"
