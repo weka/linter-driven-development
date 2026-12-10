@@ -225,7 +225,7 @@ use_row() {
   FX_IMPORT_COMMENTED='github.com/lib/pq'
   FX_EXPOSURE_FILE='api/handler.go'
   FX_EXPOSURE_AT=6
-  FX_EXPOSURE_TEXT='http.Error(w, err.Error(), http.StatusInternalServerError)'
+  FX_EXPOSURE_TEXT='http.Error(w, fmt.Errorf("save: %w", err).Error(), http.StatusInternalServerError)'
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
   FX_BLOCK_CLOSE='*/'
@@ -327,7 +327,7 @@ package api
 func handle(w http.ResponseWriter, err error) {
 	slog.Error("save failed", "error", err.Error())
 	http.Error(w, "internal error", http.StatusInternalServerError)
-	http.Error(w, err.Error(), http.StatusInternalServerError)
+	http.Error(w, fmt.Errorf("save: %w", err).Error(), http.StatusInternalServerError)
 }
 GO
 }
@@ -524,7 +524,10 @@ lint_error_exposure_re() {
 
 lint_error_exposure_skip_re() {
   case "$1" in
-    go)                    printf '%s' '(^|[^A-Za-z0-9_])(log|slog|logger|logrus|zap|zerolog|klog|glog|l)\.[A-Za-z]+\(|\.(Debug|Info|Warn|Warning|Error|Fatal|Panic)(f|w|ln|Context)?\("|Fields\{|\.With(Error|Field|Fields)\(' ;;
+    # a logger receiver: a logger package or variable, or a field named for
+    # one (s.logger.Error, h.log.Info); never a method name alone, which
+    # would also match fmt.Errorf("...") wrapping an error into a response
+    go)                    printf '%s' '(^|[^A-Za-z0-9_.])(log|slog|logger|logrus|zap|zerolog|klog|glog|l|lg|sugar)\.[A-Za-z]+\(|\.(log|logger|Log|Logger|lg|sugar)(\(\))?\.[A-Za-z]+\(|Fields\{' ;;
     typescript|javascript) printf '%s' '(^|[^A-Za-z0-9_$])(console|logger|log|pino|winston)\.[A-Za-z]+\(' ;;
   esac
   return 0

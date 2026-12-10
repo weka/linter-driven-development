@@ -297,14 +297,14 @@ Hard residue: none. No plugin-name or command-prefix literal, golangci
 reference, source-file glob, nolint directive, scalar word or retired Go idiom is
 left in core/.
 
-Soft residue by token (151 lines):
+Soft residue by token (152 lines):
 
 | Token | Lines | Files |
 |---|---:|---:|
 | interface | 88 | 26 |
 | Go (the word) | 23 | 10 |
+| Go stdlib | 13 | 7 |
 | Go code fence | 12 | 1 |
-| Go stdlib | 12 | 6 |
 | struct | 7 | 5 |
 | func | 5 | 3 |
 | go.mod | 4 | 3 |
@@ -312,7 +312,7 @@ Soft residue by token (151 lines):
 | race detector | 2 | 2 |
 | sync. | 1 | 1 |
 
-Soft residue by file (151 lines):
+Soft residue by file (152 lines):
 
 | File | Lines | Tokens |
 |---|---:|---:|
@@ -320,7 +320,7 @@ Soft residue by file (151 lines):
 | `rules/R11-conditional-dispatch.md` | 13 | 1 |
 | `rules/R6-test-only-interfaces.md` | 13 | 1 |
 | `includes/scripts/ldd-mixed-fixture.sh` | 11 | 4 |
-| `includes/scripts/ldd-lint-langs.sh` | 9 | 4 |
+| `includes/scripts/ldd-lint-langs.sh` | 10 | 5 |
 | `includes/rules/R6/falsifying-questions.md` | 8 | 1 |
 | `maxims.md` | 7 | 4 |
 | `examples/switch-to-polymorphism.md` | 6 | 2 |

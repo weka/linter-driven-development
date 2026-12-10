@@ -110,7 +110,7 @@ use_row() {
       FX_IMPORT_COMMENTED='github.com/lib/pq'
       FX_EXPOSURE_FILE='api/handler.go'
       FX_EXPOSURE_AT=6
-      FX_EXPOSURE_TEXT='http.Error(w, err.Error(), http.StatusInternalServerError)'
+      FX_EXPOSURE_TEXT='http.Error(w, fmt.Errorf("save: %w", err).Error(), http.StatusInternalServerError)'
       FX_LINE_COMMENT='// note'
       FX_BLOCK_OPEN='/*'
       FX_BLOCK_CLOSE='*/'
@@ -321,7 +321,7 @@ package api
 func handle(w http.ResponseWriter, err error) {
 	slog.Error("save failed", "error", err.Error())
 	http.Error(w, "internal error", http.StatusInternalServerError)
-	http.Error(w, err.Error(), http.StatusInternalServerError)
+	http.Error(w, fmt.Errorf("save: %w", err).Error(), http.StatusInternalServerError)
 }
 GO
       ;;

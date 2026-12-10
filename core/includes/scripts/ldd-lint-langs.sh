@@ -190,7 +190,10 @@ lint_error_exposure_re() {
 
 lint_error_exposure_skip_re() {
   case "$1" in
-    go)                    printf '%s' '(^|[^A-Za-z0-9_])(log|slog|logger|logrus|zap|zerolog|klog|glog|l)\.[A-Za-z]+\(|\.(Debug|Info|Warn|Warning|Error|Fatal|Panic)(f|w|ln|Context)?\("|Fields\{|\.With(Error|Field|Fields)\(' ;;
+    # a logger receiver: a logger package or variable, or a field named for
+    # one (s.logger.Error, h.log.Info); never a method name alone, which
+    # would also match fmt.Errorf("...") wrapping an error into a response
+    go)                    printf '%s' '(^|[^A-Za-z0-9_.])(log|slog|logger|logrus|zap|zerolog|klog|glog|l|lg|sugar)\.[A-Za-z]+\(|\.(log|logger|Log|Logger|lg|sugar)(\(\))?\.[A-Za-z]+\(|Fields\{' ;;
     typescript|javascript) printf '%s' '(^|[^A-Za-z0-9_$])(console|logger|log|pino|winston)\.[A-Za-z]+\(' ;;
   esac
   return 0
