@@ -24,6 +24,22 @@
 #                      error text; "" when the language has no pattern
 #   FX_ERROR_REVERSED_LINE an equality test with the error text on the right;
 #                      "" when the language has no pattern
+#   FX_IMPORT_FILE     a source file under core/ that fx_write_imports writes,
+#                      with one import of each origin and one module named only
+#                      in a comment; FX_IMPORT_UNIT the unit boundaries names
+#                      for it; FX_IMPORT_INFRA, FX_IMPORT_STD and
+#                      FX_IMPORT_LOCAL its imports of an infrastructure
+#                      module, a standard-library module and a local module,
+#                      as boundaries prints them; FX_IMPORT_COMMENTED the
+#                      module the comment names
+#   fx_write_imports                 write $FX_IMPORT_FILE and what makes its
+#                                    local import local
+#   FX_EXPOSURE_FILE   a source file that fx_write_exposure writes: a handler
+#                      that logs an error's text, answers with a generic
+#                      message, and on line FX_EXPOSURE_AT writes the error's
+#                      text into the response; FX_EXPOSURE_TEXT that line,
+#                      trimmed
+#   fx_write_exposure [path]         write that file, at <path> when given
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -85,6 +101,15 @@ use_row() {
   FX_ERROR_NEAR_LINE='log.Print(strings.Contains(name, "x"), err.Error())'
   FX_ERROR_NESTED_LINE='ok := strings.EqualFold(strings.ToLower(kind), err.Error())'
   FX_ERROR_REVERSED_LINE='ok := "duplicate key" == err.Error()'
+  FX_IMPORT_FILE='core/order.go'
+  FX_IMPORT_UNIT='core'
+  FX_IMPORT_INFRA='github.com/jackc/pgx/v5/pgconn'
+  FX_IMPORT_STD='errors'
+  FX_IMPORT_LOCAL='example.com/shop/money'
+  FX_IMPORT_COMMENTED='github.com/lib/pq'
+  FX_EXPOSURE_FILE='api/handler.go'
+  FX_EXPOSURE_AT=6
+  FX_EXPOSURE_TEXT='http.Error(w, err.Error(), http.StatusInternalServerError)'
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
   FX_BLOCK_CLOSE='*/'
@@ -155,4 +180,34 @@ fx_write_linter_config_value() { # <limit text>
 
 fx_write_linter_config_nolimit() {
   printf 'version: "2"\nlinters:\n  settings:\n    revive:\n      rules:\n        - name: file-length-limit\n        - name: argument-limit\n          arguments: [4]\n' > "$REPO/.golangci.yaml"
+}
+
+fx_write_imports() {
+  mkdir -p "$REPO/core"
+  printf 'module example.com/shop\n\ngo 1.22\n' > "$REPO/go.mod"
+  cat > "$REPO/core/order.go" <<'GO'
+package core
+
+import (
+	"errors"
+	// "github.com/lib/pq" is not imported
+	pgconn "github.com/jackc/pgx/v5/pgconn"
+
+	"example.com/shop/money"
+)
+GO
+}
+
+fx_write_exposure() { # [path]
+  local p="${1:-$FX_EXPOSURE_FILE}"
+  mkdir -p "$REPO/$(dirname "$p")"
+  cat > "$REPO/$p" <<'GO'
+package api
+
+func handle(w http.ResponseWriter, err error) {
+	slog.Error("save failed", "error", err.Error())
+	http.Error(w, "internal error", http.StatusInternalServerError)
+	http.Error(w, err.Error(), http.StatusInternalServerError)
+}
+GO
 }

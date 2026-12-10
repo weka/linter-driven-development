@@ -571,6 +571,88 @@ else
 fi
 finish
 
+# fx_origin <origin> — the origin boundaries prints for a non-local module of
+# the row: a Python module is unknown when no python3 can name the standard
+# library
+fx_origin() {
+  if [[ "$ROW" == python ]] && ! command -v python3 >/dev/null 2>&1; then printf 'unknown'; else printf '%s' "$1"; fi
+}
+
+begin "boundaries prints each import of a unit with its origin, and not a module named in a comment"
+fx_write_imports
+run_lint boundaries
+first="$OUT"
+run_lint boundaries
+expect_exit 0 \
+  && expect_has "$ROW${TAB}$FX_IMPORT_UNIT${TAB}$FX_IMPORT_INFRA${TAB}$(fx_origin third-party)" \
+  && expect_has "$ROW${TAB}$FX_IMPORT_UNIT${TAB}$FX_IMPORT_STD${TAB}$(fx_origin std)" \
+  && expect_has "$ROW${TAB}$FX_IMPORT_UNIT${TAB}$FX_IMPORT_LOCAL${TAB}local" \
+  && expect_not "$FX_IMPORT_COMMENTED" \
+  && { [[ "$OUT" == "$first" ]] || bad "two runs over one tree printed different rows"; } \
+  && { [[ "$OUT" == "$(printf '%s\n' "$OUT" | LC_ALL=C sort)" ]] || bad "the rows are not sorted"; } && ok
+finish
+
+begin "boundaries leaves out test files"
+fx_write_imports
+t=$(fx_test_file probe 1); mkdir -p "$REPO/${t%/*}"
+cp "$REPO/$FX_IMPORT_FILE" "$REPO/$t"
+run_lint boundaries
+expect_exit 0 && expect_has "$FX_IMPORT_INFRA" && expect_not "probe" && ok
+finish
+
+begin "boundaries with a subcommand option of another subcommand is a usage error"
+fx_write_imports
+run_lint boundaries --over-limit
+expect_exit 2 && expect_has "only package-size takes --over-limit" && ok
+finish
+
+begin "error-exposure reports an error's text in a response, and not a log line or a generic message"
+fx_write_exposure
+run_lint error-exposure --tsv
+if [[ "$ROW" == python ]] && ! command -v python3 >/dev/null 2>&1; then
+  expect_exit 2 && expect_has "python3 is not on PATH" && expect_has "error-exposure: not measured: python" && ok
+else
+  expect_exit 0 \
+    && { [[ "$OUT" == "$FX_EXPOSURE_FILE${TAB}$FX_EXPOSURE_AT${TAB}error text crosses a trust boundary: $FX_EXPOSURE_TEXT" ]] \
+      || bad "want only the response line's hit, got: $OUT"; } && ok
+fi
+finish
+
+begin "agree --record prints a checked item of a layer-map key"
+fx_write_imports
+run_lint agree --record layers "core core/"
+expect_exit 0 && expect_out '  - "core core"' && ok
+finish
+
+begin "agree --record refuses a role, a path or a policy it does not know"
+fx_write_imports
+run_lint agree --record layers "domain core"
+r1=0; expect_exit 2 && expect_has "the role is core, adapter or edge" && r1=1
+run_lint agree --record layers "core nowhere"
+r2=0; expect_exit 2 && expect_has "no such path under the root: nowhere" && r2=1
+run_lint agree --record error_convention "policy sometimes"
+(( r1 && r2 )) && expect_exit 2 && expect_has "the policy is fail, retry or degrade" && ok
+finish
+
+begin "agree --record takes no other agree option"
+fx_write_imports
+run_lint agree --record infrastructure "$FX_IMPORT_INFRA" --fingerprint
+expect_exit 2 && expect_has "agree --record takes no other agree option" && ok
+finish
+
+begin "error-exposure leaves out test files"
+if [[ "$ROW" == python ]] && ! command -v python3 >/dev/null 2>&1; then
+  skip "python3 is not on PATH"
+else
+  fx_write_exposure
+  fx_write_exposure "$(fx_test_file api 1)"
+  run_lint error-exposure --tsv
+  expect_exit 0 \
+    && { [[ "$OUT" == "$FX_EXPOSURE_FILE${TAB}$FX_EXPOSURE_AT${TAB}"* && "$OUT" != *$'\n'* ]] \
+      || bad "want only the source file's hit, got: $OUT"; } && ok
+fi
+finish
+
 begin "--tsv writes path, line 0 and message as rows, and the threshold to stderr"
 write_src "src/over$FX_EXT" $((MAX_LINES + 1))
 run_lint file-length --tsv
@@ -789,6 +871,54 @@ write_record "agreed:
 $(record_item "$FAKE_LINTER" "$FAKE_RULE" "7" "the team keeps it")"
 run_doctor
 expect_exit 0 && expect_has "$FAKE_RULE: missing;" && expect_has "; agreed: 7" && ok
+finish
+
+begin "doctor: an infrastructure import in a core path that the layer map was agreed without is named"
+fx_write_imports; fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core core\"
+infrastructure:
+  - \"${FX_IMPORT_INFRA%%[./]*}\""
+run_doctor
+expect_exit 0 && { printf '%s\n' "$ERR" | grep -qxF "doctor: $FX_IMPORT_UNIT imports $FX_IMPORT_INFRA, infrastructure, in the core (R13 I2); the layer map was agreed without it" \
+  || bad "no layer line on stderr"; } && ok
+finish
+
+begin "doctor: an infrastructure import that the record tracks as boundary debt, or outside the core, is not named"
+fx_write_imports; fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core core\"
+  - \"core elsewhere\"
+infrastructure:
+  - \"${FX_IMPORT_INFRA%%[./]*}\"
+boundary_debt:
+  - \"$FX_IMPORT_UNIT $FX_IMPORT_INFRA\""
+run_doctor
+expect_exit 0 && expect_not "the layer map was agreed without it" && ok
+finish
+
+begin "doctor: a failure policy other than fail, retry or degrade is named"
+write_src "src/a$FX_EXT" 1; fake_doctor adopt
+write_record "agreed: []
+error_convention:
+  - \"policy sometimes\""
+run_doctor
+expect_exit 0 && expect_has "doctor: .ldd-lint.yaml: error_convention policy must be fail, retry or degrade, got: sometimes" && ok
+finish
+
+begin "doctor --brief counts an infrastructure import in the core as a difference"
+fx_write_imports; fake_doctor adopt
+write_record "agreed:
+$(names_linter)
+layers:
+  - \"core core\"
+infrastructure:
+  - \"${FX_IMPORT_INFRA%%[./]*}\""
+git -C "$REPO" init -q 2>/dev/null; git -C "$REPO" add -A >/dev/null 2>&1
+run_brief
+expect_exit 0 && expect_has "⚙️ Lint setup (.): 1 rule differs from what the team agreed" && ok
 finish
 
 begin "doctor: a missing rule agreed at no setting (-) is not agreed"

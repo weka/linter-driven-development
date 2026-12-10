@@ -37,6 +37,13 @@ Put each rule code of `<rec>` in `--extend-select`, and one `--config` per setti
 `<rec>`. The example shows three of them. `--statistics` prints one line per rule code
 with its count.
 
+**The derived settings of step 3b:** run A takes the house logger as
+`--config 'lint.logger-objects = ["<module>.<logger>"]'`, so the TRY400 and TRY401
+counts cover its calls. The import-linter contract is not a ruff rule: count it with
+`lint-imports --config <tmp>/importlinter.toml` when import-linter is installed (a
+temporary file with the filled contract of `boundaries.md`), else from the import map
+(`boundaries.md` says how).
+
 **Run B, the project's own config:** `ruff check --no-cache --no-fix --exit-zero --statistics .`
 
 **One more value, only when the user asks for it:** run A with `--select <code>` in

@@ -128,6 +128,22 @@ mk_repo() { fx_write_marker "$REPO" fixture; fx_write_code; mk_docs; }
 #                      error text; "" when the language has no pattern
 #   FX_ERROR_REVERSED_LINE an equality test with the error text on the right;
 #                      "" when the language has no pattern
+#   FX_IMPORT_FILE     a source file under core/ that fx_write_imports writes,
+#                      with one import of each origin and one module named only
+#                      in a comment; FX_IMPORT_UNIT the unit boundaries names
+#                      for it; FX_IMPORT_INFRA, FX_IMPORT_STD and
+#                      FX_IMPORT_LOCAL its imports of an infrastructure
+#                      module, a standard-library module and a local module,
+#                      as boundaries prints them; FX_IMPORT_COMMENTED the
+#                      module the comment names
+#   fx_write_imports                 write $FX_IMPORT_FILE and what makes its
+#                                    local import local
+#   FX_EXPOSURE_FILE   a source file that fx_write_exposure writes: a handler
+#                      that logs an error's text, answers with a generic
+#                      message, and on line FX_EXPOSURE_AT writes the error's
+#                      text into the response; FX_EXPOSURE_TEXT that line,
+#                      trimmed
+#   fx_write_exposure [path]         write that file, at <path> when given
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -188,6 +204,15 @@ use_row() {
   FX_ERROR_NEAR_LINE='m = re.match(pattern, name); print(str(e))'
   FX_ERROR_NESTED_LINE='m = re.search(pattern(kind), str(e))'
   FX_ERROR_REVERSED_LINE='ok = "duplicate key" == e.args[0]'
+  FX_IMPORT_FILE='core/order.py'
+  FX_IMPORT_UNIT='core/order.py'
+  FX_IMPORT_INFRA='sqlalchemy.exc'
+  FX_IMPORT_STD='os'
+  FX_IMPORT_LOCAL='core'
+  FX_IMPORT_COMMENTED='requests'
+  FX_EXPOSURE_FILE='api/routes.py'
+  FX_EXPOSURE_AT=12
+  FX_EXPOSURE_TEXT='raise HTTPException(status_code=400, detail=str(e))'
   FX_LINE_COMMENT='# note'
   FX_BLOCK_OPEN=''
   FX_BLOCK_CLOSE=''
@@ -249,6 +274,35 @@ fx_write_linter_config_value() { # <limit text>
 
 fx_write_linter_config_nolimit() {
   printf '[tool.pylint.format]\nmax-module-lines = none\n' > "$REPO/pyproject.toml"
+}
+
+fx_write_imports() {
+  mkdir -p "$REPO/core"
+  cat > "$REPO/core/order.py" <<'PY'
+import os
+# import requests is named in a comment only
+from sqlalchemy.exc import IntegrityError
+from core import money
+PY
+}
+
+fx_write_exposure() { # [path]
+  local p="${1:-$FX_EXPOSURE_FILE}"
+  mkdir -p "$REPO/$(dirname "$p")"
+  cat > "$REPO/$p" <<'PY'
+import logging
+from fastapi import HTTPException
+
+
+def create(repo):
+    try:
+        repo.save()
+    except ValueError as e:
+        logging.error("save failed: %s", str(e))
+        raise HTTPException(status_code=500, detail="internal error")
+    except KeyError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+PY
 }
 
 # ---------- the mixed repository: D, Python, Go and TypeScript in one tree ----------
