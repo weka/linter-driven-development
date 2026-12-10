@@ -42,6 +42,7 @@ The cases, the fixtures, the runner and the baselines are in [weka/ldd-evals](ht
 | 🐍 | [`python-linter-driven-development`](python-linter-driven-development/README.md) | 0.6.0 | Python |
 | 🧩 | [`linter-driven-development`](linter-driven-development/README.md) | 0.7.0 | Any language without a binding — detects the language at run time |
 | ⚛️ | [`ts-react-linter-driven-development`](ts-react-linter-driven-development/README.md) | 2.2.0 | TypeScript + React |
+| 🔎 | [`ldd-pr-review`](ldd-pr-review/README.md) | 1.0.0 | A composed review of a branch or a pull request, in any language |
 
 Plus the coding rules as a single document, for a project that does not use the plugin:
 
@@ -76,6 +77,10 @@ The same core rendered for repositories without a language binding. It detects t
 
 The same core rendered for a React single-page application in TypeScript: every canonical example is TypeScript or TSX, every detect line runs over `.ts` and `.tsx` files, the linter routing is keyed by ESLint rule ids (SonarJS, react-hooks, typescript-eslint), and the testing skill speaks Vitest, React Testing Library and MSW. Where a Go idiom has no TypeScript twin the plugin takes a position — `undefined` as declared absence, parse at the API boundary, discriminated unions closed by `assertNever`, effects that return their cleanup, context providers over module singletons, MSW over `vi.mock` — recorded in [docs/language-residue.md](docs/language-residue.md). Details: [plugin README](ts-react-linter-driven-development/README.md).
 
+### PR review plugin
+
+`ldd-pr-review` is a composed review for a branch or a pull request. It runs one parallel round: the `pre-commit-review` of the language plugin for each language in the diff, three `pr-review-toolkit` agents, and five risk-triggered semantic reviewers. Then it fixes the bugs, runs one reviewer over the fixes, and pushes. The plugin is hand-written, not generated. Details: [plugin README](ldd-pr-review/README.md).
+
 ## Installation
 
 **Step 1: Add the marketplace**
@@ -89,6 +94,12 @@ The same core rendered for a React single-page application in TypeScript: every 
 /plugin install python-linter-driven-development@weka-ldd
 /plugin install linter-driven-development@weka-ldd
 /plugin install ts-react-linter-driven-development@weka-ldd
+```
+
+For the PR review, install `ldd-pr-review` and its dependency `pr-review-toolkit`:
+```
+/plugin install pr-review-toolkit@claude-plugins-official
+/plugin install ldd-pr-review@weka-ldd
 ```
 
 **Verify:** `/plugin list` should show the plugin as `enabled`.
@@ -119,9 +130,24 @@ Add the marketplace and the plugin to your project's `.claude/settings.json`. Cl
 
 Use the key of the plugin for your language in `enabledPlugins`.
 
+## Headless Runs
+
+A `claude -p` run cannot answer a permission question, so Claude Code refuses each command that no rule allows. The skills read their rule files with `sed -n` and run their scripts with `bash`. Give the run these rules:
+
+```
+claude -p "<prompt>" --add-dir <the folder of the plugins> --allowedTools \
+  Read Grep Glob Agent Skill \
+  "Bash(sed -n:*)" "Bash(bash:*)" "Bash(awk:*)" "Bash(git:*)" \
+  "Bash(ls:*)" "Bash(cat:*)" "Bash(head:*)" "Bash(wc:*)" "Bash(find:*)" "Bash(diff:*)"
+```
+
+- `--add-dir` lets the agents read the plugin files.
+- Add the tools of your project: the linter, the tests, `task`.
+- The first step of `pre-commit-review` is one compound command. Claude Code cannot check it before it runs, so an allow rule does not let it run. Tell the agent to run its parts as separate Bash calls, or use `--permission-mode bypassPermissions` in a sandbox.
+
 ## Developing the Plugins
 
-1. Clone the repo. All four plugin directories are generated, and so are `coding-rules/go.md`, `coding-rules/python.md`, `coding-rules/ts-react.md` and `coding-rules/generic.md` and their `.digest.md` digests: edit the sources under `core/` (language-neutral text, with the neutral defaults under `core/includes/`) and `lang/go/`, `lang/python/`, `lang/ts-react/` or `lang/generic/` (the bindings), then run `task generate`, `task generate BINDING=python`, `task generate BINDING=ts-react` and `task generate BINDING=generic` and commit all of them. `task check` fails when a plugin directory, a handbook or a digest drifts from its sources. How the pieces fit: [core/README.md](core/README.md), [docs/generator.md](docs/generator.md) and [docs/handbook.md](docs/handbook.md).
+1. Clone the repo. The four language plugin directories are generated, and so are `coding-rules/go.md`, `coding-rules/python.md`, `coding-rules/ts-react.md` and `coding-rules/generic.md` and their `.digest.md` digests: edit the sources under `core/` (language-neutral text, with the neutral defaults under `core/includes/`) and `lang/go/`, `lang/python/`, `lang/ts-react/` or `lang/generic/` (the bindings), then run `task generate`, `task generate BINDING=python`, `task generate BINDING=ts-react` and `task generate BINDING=generic` and commit all of them. `task check` fails when a plugin directory, a handbook or a digest drifts from its sources. How the pieces fit: [core/README.md](core/README.md), [docs/generator.md](docs/generator.md) and [docs/handbook.md](docs/handbook.md).
 2. Test a change on the spot: start a session that loads the plugin straight from your checkout.
    ```
    claude --plugin-dir ./linter-driven-development/go-linter-driven-development

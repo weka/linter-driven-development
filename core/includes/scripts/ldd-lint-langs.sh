@@ -15,6 +15,10 @@
 #   lint_package_skip_re <id>       ERE over a relative path: source files a
 #                                   directory count leaves out (an index module,
 #                                   a package marker, generated stubs); "" for none
+#   lint_error_text_re <id>         ERE over a code line with comments removed:
+#                                   a branch on an error's message text (R13);
+#                                   "" for a language whose linter config holds
+#                                   it, or that has no pattern
 #   lint_file_length_rule <id>      "<rule> in <config file>" when a linter config
 #                                   at the repository root names a file-length
 #                                   rule outside a comment, else
@@ -108,6 +112,22 @@ lint_package_skip_re() {
     go)                    printf '%s' '(_gen|\.pb)\.go$' ;;
     python)                printf '%s' '(^|/)(__init__|conftest)\.py$|_pb2(_grpc)?\.py$' ;;
     typescript|javascript) printf '%s' '(^|/)index\.[cm]?[jt]sx?$|\.stories\.[cm]?[jt]sx?$' ;;
+  esac
+  return 0
+}
+
+# Go: a substring, prefix or equality test on err.Error(). Python: a test on
+# str(e), repr(e) or e.args[0] of a name that holds an exception. A call's
+# arguments may hold calls one level deep; the error text must be an argument
+# of that call, not of a call after it. TypeScript leaves it to the
+# no-restricted-syntax selectors of the recommended config.
+lint_error_text_re() {
+  local exc='(e|err|exc|error|ex|exception)'
+  case "$1" in
+    go)
+      printf '%s' 'strings\.(Contains|HasPrefix|HasSuffix|EqualFold|Index)[A-Za-z]*\(([^()]|\([^()]*\))*\.Error\(\)|\.Error\(\)[[:space:]]*[!=]=|[!=]=[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)' ;;
+    python)
+      printf '%s' "in[[:space:]]+(str|repr)\\($exc\\)|(str|repr)\\($exc\\)\\.(startswith|endswith|find|index|count)\\(|(str|repr)\\($exc\\)[[:space:]]*[!=]=|[!=]=[[:space:]]*(str|repr)\\($exc\\)|(^|[^A-Za-z0-9_])$exc\\.args\\[0\\][[:space:]]*[!=]=|[!=]=[[:space:]]*$exc\\.args\\[0\\]|re\\.(search|match|fullmatch)\\(([^()]|\\([^()]*\\))*(str|repr)\\($exc\\)" ;;
   esac
   return 0
 }

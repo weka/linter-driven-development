@@ -21,16 +21,16 @@ that ran it: put it at the same path in the private `weka/ldd-evals-traces`
 repository. The traces make later calibration free; the scaffolds are not kept,
 so graders that read the tree cannot be regraded from a clone.
 
-The Go suite's current baseline measures plugin 2.13.2 at b56f79b, the close of the
-token-budget stages, and lives in the evals repository at
-[`baselines/go-2.13.2-b56f79b/`](https://github.com/weka/ldd-evals/tree/main/baselines/go-2.13.2-b56f79b);
+The Go suite's current baseline measures plugin 2.17.0 at 39a29d2, after the
+private-leaf, deferral-ledger and mutation-tool changes, and lives in the evals repository at
+[`baselines/go-2.17.0-39a29d2/`](https://github.com/weka/ldd-evals/tree/main/baselines/go-2.17.0-39a29d2);
 its README compares it case by case with the earlier
-[`baselines/go-2.11.0-c78b55f/`](https://github.com/weka/ldd-evals/tree/main/baselines/go-2.11.0-c78b55f),
-carries the first spend section, and names the reading guide for the next comparison:
-one grader on a scoped review is noise and the same grader missing in both runs is a
-signal, the whole-repository review inside 104 to 109 of 114 is noise, a refactor case
-needs a second run before a change of up to three graders is read, and any change on a
-case that has never flipped is a signal. The generic
+[`baselines/go-2.13.2-b56f79b/`](https://github.com/weka/ldd-evals/tree/main/baselines/go-2.13.2-b56f79b),
+the close of the token-budget stages, carries the spend section, and names the reading
+guide for the next comparison: up to two graders on a scoped review is noise and the same
+grader missing in every run is a signal, the whole-repository review inside 114 to 118 of
+123 is noise, a refactor case needs a second run before a change of up to four graders is
+read, and any change on a case that has never flipped is a signal. The generic
 plugin's floor on the same fixture is
 [`baselines/generic-gomini-0.1.0-109b0db/`](https://github.com/weka/ldd-evals/tree/main/baselines/generic-gomini-0.1.0-109b0db),
 compared with it grader by grader. The Python suite's first baseline is that same
@@ -41,16 +41,17 @@ read against that floor.
 
 ## The noise floor
 Graders that flip between runs of the same case, on the same plugin, are the noise
-floor. In the current baseline: two graders flip on Case A's review, one each on
-Cases B, C and F, three on Case E's and on the centerpiece's; in the medium tier,
-run twice, one grader on Case D, the centerpiece and quickfix, three on Case E. The
-whole-repo review is read on its grader count (90 of 111 against the earlier band of
-91–94), because two of its three runs reviewed an empty scope. The practical reading
-rules:
+floor. In the current baseline (go-2.17.0-39a29d2): one grader flips on Case A's
+review, two each on Cases B and E and on the centerpiece's, one on the mutation
+review; the whole-repo review's three runs differ on seven graders, between 114 and
+118 of 123. The medium tier runs each refactor case once, so its floor comes from the
+same case across baselines: the centerpiece refactor has read 5, 9 and 5 of 11 or 12.
+The practical reading rules:
 
-- A per-case change smaller than one flipping grader is noise.
-- Compare the whole-repo review on its grader count (91 to 94 of 111), not on
+- A per-case change of up to two flipping graders on a scoped review is noise.
+- Compare the whole-repo review on its grader count (114 to 118 of 123), not on
   pass or fail.
+- Read a refactor case only after a second run when it moves by up to four graders.
 - In baselines graded by a single-vote judge (every baseline up to go-2.10.0-5828c34)
   an llm judge flipping between a live run and a regrade of the same file is noise;
   the runner now votes two of three, so a flip in a later baseline is a finding.
@@ -84,6 +85,7 @@ Tests cover what an eval cannot. A rule that works on one fixture does not need 
 | Text under one `lang/<binding>/` directory | Narrow check on each binding that renders it. The generic binding renders the Go `examples/` includes, so a change there reaches Go and generic. |
 | Language-specific script code (for example a suppression pattern) | Shell test for that binding. Narrow check only if a hunter reads its output. |
 | Docs, changelog, README | No eval. |
+| The hand-written `ldd-pr-review/` plugin only | `task check-plugins`. No eval: the eval suite does not run it. |
 
 Pick the narrow cases from the rule ids in the plugin text that changed. A case qualifies when `violations.yaml` of that language plants a violation of the rule. When no case qualifies, use `review-full`.
 

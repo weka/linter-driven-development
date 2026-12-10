@@ -126,7 +126,7 @@ private-function test.
   that hold. In CI, `--threshold-efficacy` with the same `--timeout-coefficient` on that package only, never on `./...`, so
   orchestrator packages are not mutated. `/go-ldd-setup` recommends the install:
   a `mutate` target beside `test` and `lint` in the repository's Taskfile or Makefile
-  that runs `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest` and then
+  that runs `go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0` and then
   `gremlins unleash --timeout-coefficient 50 ./<leaf>`; with no task runner, that `go install` line for
   the developer to run. Never substitute a different invocation. When `gremlins` is
   not on `PATH` at the time of a check, do not install it and do not propose it: do
@@ -180,6 +180,11 @@ ROW
   commit) stays uncovered, with a one-line comment at the branch that says why. Never
   add a test-only interface to reach it (`R6-test-only-interfaces.md`). No mutation
   run: put the logic that needs one in a leaf.
+- **Error paths of an adapter and an edge**: each translation an adapter makes (a
+  foreign failure into a domain kind) and each row of the edge's kind-to-response
+  mapping has its own case. The adapter's cases assert the kind and that the foreign
+  error cannot be matched; the edge's cases assert the status and the public message,
+  and that the error's text is not in the response (`R13-error-invariants.md`).
 - **Orchestrating types**: integration-style tests wiring real collaborators — real
   store over an embedded DB, real client against an in-process HTTP server — never
   interface-injected doubles (`R6-test-only-interfaces.md`). They cover the seams;

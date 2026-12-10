@@ -84,7 +84,8 @@ render in a boolean), `react/no-array-index-key` when the item has an id
 (`key={item.id}`; when nothing in the item identifies it, escalate to R1 — the list
 element has no identity, which is a missing type, not a key problem),
 `react/forbid-dom-props` / `react/forbid-component-props` on an inline `style` (the
-SCSS module class), magic values (`no-magic-numbers` — mechanical ONLY when the value is not an
+SCSS module class), `preserve-caught-error` (pass `{ cause }`), `no-useless-catch`
+(delete the catch that only rethrows), magic values (`no-magic-numbers` — mechanical ONLY when the value is not an
 enum-shaped domain concept; enum-shaped hits like `=== 'READY'` status strings
 escalate, see the table), `@typescript-eslint/no-floating-promises` fixed with `await`
 — or `void` only when the promise is genuinely fire-and-forget at an entry point;
@@ -109,6 +110,8 @@ this table:
 | `react/no-array-index-key` when the item has no id field | rules/R1-primitive-obsession.md (the list element has no identity — a missing type, not a key problem) |
 | `jsx-a11y/click-events-have-key-events` / `no-static-element-interactions` / `interactive-supports-focus` when the honest fix is `role` + `tabIndex` + `onKeyDown` on a non-interactive element | escalate — a design question for the component |
 | `import/no-mutable-exports` / `no-restricted-syntax` on `import.meta.env` outside the config module | rules/R8-no-globals.md |
+| `sonarjs/no-ignored-exceptions`; `@typescript-eslint/consistent-type-assertions` on a caught error; `no-restricted-syntax` on an error's `message` or `JSON.stringify(error)` | rules/R13-error-invariants.md (Extract Gateway: the API client throws `AppError`; the view shows text from the kind table) |
+| `@typescript-eslint/consistent-type-assertions` elsewhere; `@typescript-eslint/only-throw-error` / `@typescript-eslint/prefer-promise-reject-errors` / `@typescript-eslint/use-unknown-in-catch-callback-variable` | rules/R2-self-validating-types.md (parse at the boundary; throw only `Error` subclasses) |
 | `no-param-reassign` / `sonarjs/prefer-read-only-props` / `react/no-direct-mutation-state` | rules/R12-mutation-discipline.md |
 | a `vi.mock` of an internal module (review-only) | rules/R6-test-only-interfaces.md |
 
@@ -119,6 +122,12 @@ this table:
   `rules` override, `ignores` entry or loosened compiler option.
 - Never touch test semantics: you may fix lint inside `*.test.ts`/`*.test.tsx` files,
   but never weaken, remove, or reorder assertions.
+- Never change which error a caller can match: a translation of a foreign error at
+  an adapter, a new error type, or a removed identity changes which branch a caller
+  takes. Escalate it to rules/R13-error-invariants.md, where it is a Parallel Change
+  with characterization tests first.
+- Wrap an error in the style the surrounding code already uses; never introduce a
+  second wrapping style or an error library.
 
 **Report format** — the literal words at the start of the line, because the caller and
 the evals parse them; a report in any other shape is a report that did not happen:

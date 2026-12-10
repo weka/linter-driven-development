@@ -1,7 +1,7 @@
 ---
 type: guide
 description: is linter-driven development worth its tokens: the twelve experiments that would answer it, the three-layer scorecard every run is graded on, the ISO 25010 framing that survives scrutiny, and the order to run them in
-generated: 2026-09-21
+generated: 2026-11-30
 status: draft
 ---
 # Return Experiments
@@ -406,10 +406,131 @@ static number.
 
 | Layer | Measures | Why this | Have / add |
 |---|---|---|---|
-| A · Correctness | hidden tests pass; existing suite regressions; a differential check of behaviour against a reference implementation; pass^k across the k runs of a cell, not pass@1; mutation score of the tests the arm wrote, gremlins for Go and mutmut for Python, optional and budgeted | around 30 percent of "plausible" agent patches on public benchmarks behave differently from the reference under differential testing; a single run correlates weakly with true reliability | have tests and postcheck; add the differential check, pass^k and mutation testing |
+| A · Correctness | hidden tests pass; existing suite regressions; a differential check of behaviour against a reference implementation; pass^k across the k runs of a cell, not pass@1; mutation score of the tests the arm wrote, gremlins for Go and mutmut for Python, budgeted, and required in every arm of an experiment that changes code because verified volume reads it | around 30 percent of "plausible" agent patches on public benchmarks behave differently from the reference under differential testing; a single run correlates weakly with true reliability | have tests and postcheck; add the differential check, pass^k and mutation testing |
 | B · Structure, as ISO 25010 via SIG | deltas against the pre-change tree: share of LOC in units over 30 and over 60 lines; share in units with McCabe over 10 and over 25; *erosion*, new complexity landing in functions already over the band; duplicated blocks; module fan-in and cycle count; unused code and hard-coded literals; volume added, reported raw | correctness-independent and owned by nobody in the project; erosion and verbosity rose in 80 and 90 percent of agent trajectories in one 2026 benchmark even when tests passed | have radon, complexipy, gocyclo, gocognit; add lizard or funlen, jscpd, the import-graph script and a pre/post diff script, none of which exists yet |
 | C · Design | the plugin review's plant count, kept and labelled *rules conformance*; plus an independent judge: pairwise between two arms' diffs, position randomised and swapped, provenance blinded, comments and model names stripped, repo-grounded rubric, calibrated on about 30 pairs labelled by hand and reported with chance-corrected kappa | the plugin review is the plugin grading its own homework; absolute-scale PASS/FAIL judging is the weakest judge design in the literature, pairwise with position swaps holds up; superficial cues alone move judge accuracy by up to 27 points | have the review and the art judge; convert the art judge to pairwise |
-| Always alongside | cost per passing feature; tokens in and out; turns; diff size | quality without price is not a return | have, in `result.json` |
+| Always alongside | cost per passing feature; tokens in and out; turns; diff size; verified volume, below | quality without price is not a return; volume without verification reads every extraction as cost | have cost, tokens, turns and diff size in `result.json`; add verified volume |
+
+### Volume against verification
+
+The plugin's rules add code on purpose. R1 and R2 turn primitives into types, R3
+splits long functions, R4 moves helpers onto the type that owns their data. A raw
+volume count reads every one of those moves as cost. The plugin claims something
+else: an extraction moves logic out of a large function into a leaf, where a table
+test and a mutation run check it in isolation. The code grows, and the share of it
+that tests check grows faster. That claim can be measured, and the scorecard should
+measure it instead of leaving volume as a charge against the plugin with no
+counterweight.
+
+The same measure tells checked growth from unchecked growth, which a line count
+cannot. Extracted logic was already in the code and becomes checkable, so it raises
+the verified share. Code that nothing reaches (an option nothing sets, a branch no
+input takes) has no test and no killed mutant, so it lowers the share, and layer B's
+unused-code count finds the part of it that has no caller. Neither figure says
+whether growth was asked for: a feature nobody requested can have callers and tests
+that kill every mutant, and a leaf with no production caller can be fully tested.
+Whether the growth belongs to the feature is layer C's question, read against the
+feature spec.
+
+**Which lines count.** The measure is taken over eligible lines: production lines
+that the language's coverage tool counts as statements. Test files, comments,
+imports and declarations are not eligible, because no coverage or mutation
+criterion can verify them; adding more table rows for logic that is already
+checked must not lower a share. They are reported as test volume and
+non-executable volume, counts beside raw volume.
+
+**Units are classed by what they do, not by what they import.** R7 defines a pure
+logic leaf as code that does no I/O (network, files, environment variables, clock).
+Importing an I/O-capable library is not I/O: a Go leaf that parses durations
+imports the clock's package without reading the clock. So the classifier works per
+function, seeded by calls to effectful operations from a list written into the case
+before the first run: for Go, opening or writing files, reading the environment,
+dialling the network, serving or calling HTTP, the database driver, and reading or
+waiting on the clock; the Python and TypeScript lists name the same effects in
+their libraries.
+
+| Function | Does | A changed eligible line in it is verified when | Tool |
+|---|---|---|---|
+| Pure | calls no effectful operation, directly or through functions of the module | it sits in a leaf package, a test covers it and no mutant on it lived | gremlins for Go, mutmut for Python, StrykerJS for TypeScript, scoped to the touched leaf packages |
+| I/O | calls an effectful operation | a test at the rung that adds its layer covers it | coverage |
+| Orchestrating | calls no effectful operation itself, but calls a function of the module that does | an integration-style test covers it | coverage |
+
+Code that runs when a module or package is loaded (module-scope assignments in
+Python and TypeScript, package-level initializers and init functions in Go) is
+classed like a function: a module that reads the environment at import time does
+I/O even when none of its functions do. A leaf package is one whose functions are
+all pure and whose load-time code calls no effectful operation. Every other changed eligible
+line is unverified: no test covers it, or a mutant on it lived.
+
+Two counts sit beside verified volume and are never part of it:
+
+- **Exempt volume.** A branch in an I/O function that no real fake can reach, and
+  that carries R7's one-line comment saying why. R7 lets it stay uncovered, and that
+  exemption is not test evidence, so an arm cannot raise its verified volume by
+  writing comments.
+- **Mixed volume.** A pure function outside a leaf package, whether beside I/O code
+  or beside orchestration. R7 holds pure logic to a mutation run and never runs the
+  tool over a package that does I/O, so coverage cannot stand in, and moving logic
+  out of a leaf must not raise an arm's score. R7 lets a private function that only
+  the I/O code calls stay beside it; those helpers are left out of the count.
+
+**The classification is a script's, not the plugin's.** The import-graph script
+that layer B already needs builds the call graph and applies the table. The plugin's
+own classification is never used, or the arm under test would choose which of its
+lines count.
+
+**What a run reports**, beside the raw volume layer B already reports and never
+instead of it:
+
+- verified volume: the changed eligible lines that are verified, as a count, with
+  exempt, mixed, test and non-executable volume as counts beside it;
+- the verified share of the change: verified volume over all changed eligible lines.
+  This is the figure that says whether the arm's additions are checked;
+- the verified share of the eligible lines in the touched files before and after the
+  change, from the same classification run on the pre-change tree. This is
+  aggregate evidence: it moves with the additions, with new tests of code that was
+  already there, and with unchecked code that was deleted, so it never says on its
+  own whether the additions are checked.
+
+High and low, for the verified share of the change, are thresholds written into the
+case before the first run, like the other thresholds on this page.
+
+Nothing is divided by lines of code across arms. The shares are properties of each
+arm's own change, read next to its raw volume, so the warning above against
+normalising by size still holds.
+
+**Reading it.** Read the two shares together, with raw volume beside them. A
+touched-file share that is already near 100% stays flat when every addition is
+checked, so flat is not a failure there.
+
+| Verified share of the change | Touched-file share, before to after | Reading |
+|---|---|---|
+| high | up | the extraction claim holds: the additions are checked, and the touched code is more checkable than before |
+| high | flat | the additions are checked; the touched code was as checkable before, or already near 100% |
+| low | up | the additions fall short of the threshold; the aggregate rose because they are still checked at a higher rate than the code before them, or because code that was already there gained tests, or because unchecked code was deleted |
+| low | flat or down | the additions are unchecked; layer B's unused-code count says which of them have no caller |
+
+**Cost and scope.** It needs layer A's mutation run in every arm of the experiments
+that change code (2, 7, 9, 10, 12), not only in the plugin's arms. Without the
+no-plugin arm's figure there is nothing to compare against. The before-share needs
+its own run over each distinct pre-change tree, cached by the commit of that tree,
+code and tests together. In 2, 7 and 9 every run starts from the fixture, so one
+baseline per fixture serves them. In 10 each run starts from a tree with an injected
+bug and the failing test that exposes it, so each injected-bug tree gets its own
+baseline. R7 runs mutation only over a green suite, so that baseline is taken with
+the supplied failing test left out, and the run records that it was. In 12 each feature starts from the previous
+feature's result, so every step of every sequence gets its own baseline. The run is
+scoped to the touched leaf packages, as R7 scopes it, so it stays as fast as their
+tables. A run where the tool is missing or times out is recorded as not run, never
+as zero survivors, the same rule R7's `mutation-not-run` ledger row follows.
+
+**What would convince.** In experiment 2, the plugin arm's verified share of the
+change is high, and its verified share of the touched files rises by more than the
+noise floor while the control's does not, with the plugin's raw volume growing and
+its mixed volume not. That would answer the critic who says the plugin makes code
+bigger: bigger, and checked. If the plugin's volume grows and the verified share of
+its change is low, its extractions are cost, and the over-abstraction skeptic's
+scorecard is where to look.
 
 ### Method rules the literature agrees on
 
@@ -463,7 +584,9 @@ is an upgrade to try, not a dependency.
 **What this changes in the plan.** Layer B is new work before the first paid run:
 a pre/post script over the tree that emits the SIG bands, erosion, duplication,
 fan-in and volume, run in every arm of every experiment that changes code (2, 7,
-9, 10, 12). Layer C's pairwise judge replaces the art judge's PASS/FAIL, with Jev
+9, 10, 12). The same script builds the call graph that classes functions as pure, I/O
+or orchestrating for verified volume, and layer A's mutation run moves from optional to every arm of
+those experiments. Layer C's pairwise judge replaces the art judge's PASS/FAIL, with Jev
 as its scorer if it passes calibration. Layer A's differential check needs a
 reference implementation of each of the three features, which the specs already
 imply. None of it is expensive; all of it is what makes a result quotable outside

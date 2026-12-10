@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/weka/linter-driven-development/tools/ldd-gen/internal/invariants"
 )
 
 // The question files, in core and in every binding. A binding renders its own
@@ -38,25 +40,21 @@ func (p Problem) String() string {
 // sorted by path and line. It fails only on a file that cannot be read.
 func Lint(repo fs.FS) ([]Problem, error) {
 	var problems []Problem
+	core, err := fs.Sub(repo, "core")
+	if err != nil {
+		return nil, fmt.Errorf("detect: %w", err)
+	}
+	set, err := invariants.Load(core)
+	if err != nil {
+		return nil, err
+	}
 	counts := map[string]map[string]int{} // rule -> path -> number of questions
 	for _, pattern := range []string{coreQuestions, langQuestions} {
-		paths, err := fs.Glob(repo, pattern)
+		found, err := lintGlob(repo, pattern, set, counts)
 		if err != nil {
-			return nil, fmt.Errorf("detect: %w", err)
+			return nil, err
 		}
-		for _, p := range paths {
-			data, err := fs.ReadFile(repo, p)
-			if err != nil {
-				return nil, fmt.Errorf("detect: %w", err)
-			}
-			items := parse(string(data))
-			problems = append(problems, lintItems(p, items)...)
-			rule := path.Base(path.Dir(p))
-			if counts[rule] == nil {
-				counts[rule] = map[string]int{}
-			}
-			counts[rule][p] = len(items)
-		}
+		problems = append(problems, found...)
 	}
 	problems = append(problems, lintCounts(counts)...)
 	sort.Slice(problems, func(i, j int) bool {
@@ -66,6 +64,77 @@ func Lint(repo fs.FS) ([]Problem, error) {
 		return problems[i].Line < problems[j].Line
 	})
 	return problems, nil
+}
+
+// lintGlob lints every question file the glob matches and records its
+// number of questions in counts, by rule and path.
+func lintGlob(repo fs.FS, pattern string, set invariants.Set, counts map[string]map[string]int) ([]Problem, error) {
+	paths, err := fs.Glob(repo, pattern)
+	if err != nil {
+		return nil, fmt.Errorf("detect: %w", err)
+	}
+	var problems []Problem
+	for _, p := range paths {
+		data, err := fs.ReadFile(repo, p)
+		if err != nil {
+			return nil, fmt.Errorf("detect: %w", err)
+		}
+		items, found, err := lintFile(p, string(data), set)
+		if err != nil {
+			return nil, err
+		}
+		problems = append(problems, found...)
+		rule := path.Base(path.Dir(p))
+		if counts[rule] == nil {
+			counts[rule] = map[string]int{}
+		}
+		counts[rule][p] = len(items)
+	}
+	return problems, nil
+}
+
+// lintFile lints every rendering of one question file and returns the items
+// of the first, which every rendering shares, with the problems found once.
+func lintFile(p, text string, set invariants.Set) ([]item, []Problem, error) {
+	variants, err := expand(text, set)
+	if err != nil {
+		return nil, nil, fmt.Errorf("detect: %s: %w", p, err)
+	}
+	var problems []Problem
+	seen := map[Problem]bool{}
+	for _, v := range variants {
+		for _, pr := range lintItems(p, parse(v)) {
+			if !seen[pr] {
+				seen[pr] = true
+				problems = append(problems, pr)
+			}
+		}
+	}
+	return parse(variants[0]), problems, nil
+}
+
+// invariantCall is the template call that renders the error invariants'
+// questions from core/invariants.yaml into a question file.
+const invariantCall = "{{invariantQuestions}}"
+
+// expand returns the question file as each binding renders it: the text
+// itself when it does not call invariantQuestions, else one text per linter
+// the source names plus the default, since the detect line of a question can
+// differ per linter. Line numbers after the call shift; a problem is still
+// reported in the file that holds the call.
+func expand(text string, set invariants.Set) ([]string, error) {
+	if !strings.Contains(text, invariantCall) {
+		return []string{text}, nil
+	}
+	var out []string
+	for _, linter := range append([]string{""}, set.Linters()...) {
+		qs, err := set.Questions(linter)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, strings.Replace(text, invariantCall, qs, 1))
+	}
+	return out, nil
 }
 
 // item is one numbered question with the detect lines found under it.
@@ -159,7 +228,7 @@ func lintDetect(text string) string {
 // each with the subcommands the detection pass may call.
 func scriptSubcommands(script string) ([]string, bool) {
 	if script == "ldd-lint" {
-		return []string{"file-length", "package-size"}, true
+		return []string{"file-length", "package-size", "error-text"}, true
 	}
 	return nil, false
 }

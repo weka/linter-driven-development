@@ -4,7 +4,7 @@
 would write them.**
 
 This Claude Code plugin is built from the same core as
-[`go-linter-driven-development`](../go-linter-driven-development/README.md): twelve
+[`go-linter-driven-development`](../go-linter-driven-development/README.md): thirteen
 design rules stated once as data, thin skills that sequence design, TDD, refactoring,
 testing, review and documentation, and an evidence-based review run by fresh-context
 agents. What differs is the language-shaped part: every canonical example is Python,
@@ -135,7 +135,7 @@ python-linter-driven-development/
                   that group reviewed by the plugin installed for its language
 ```
 
-- **[`rules/`](rules/)** — R1–R12, each a self-contained hunter rulebook: Principle,
+- **[`rules/`](rules/)** — R1–R13, each a self-contained hunter rulebook: Principle,
   Why, a canonical before/after in Python, Design guidance, a Fix pattern, and
   Falsifying questions, each with a detect line the detection script runs over `.py`
   files — a grep or path pattern, an R9 gate question, a gap-linter script, or `judgment`.

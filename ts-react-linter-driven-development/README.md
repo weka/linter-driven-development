@@ -4,7 +4,7 @@
 developer would write them for a React application.**
 
 This Claude Code plugin is built from the same core as
-[`go-linter-driven-development`](../go-linter-driven-development/README.md): twelve
+[`go-linter-driven-development`](../go-linter-driven-development/README.md): thirteen
 design rules stated once as data, thin skills that sequence design, TDD, refactoring,
 testing, review and documentation, and an evidence-based review run by fresh-context
 agents. What differs is the language-shaped part: every canonical example is
@@ -178,7 +178,7 @@ ts-react-linter-driven-development/
 coding-rules/ts-react.md   the handbook — the same rules as one document, outside the plugin
 ```
 
-- **[`rules/`](rules/)** — R1–R12, each a self-contained hunter rulebook: Principle,
+- **[`rules/`](rules/)** — R1–R13, each a self-contained hunter rulebook: Principle,
   Why, a canonical before/after in TypeScript, Design guidance, a Fix pattern, and
   Falsifying questions, each with a detect line the detection script runs over
   `.ts`/`.tsx` files — a grep or path pattern, an R9 gate question, a gap-linter script, or `judgment`.
@@ -206,7 +206,7 @@ coding-rules/ts-react.md   the handbook — the same rules as one document, outs
   judged one by one. The verdicts and decision questions are the same as the Go
   plugin's; the code is this plugin's.
 - **`coding-rules/ts-react.md`** — at the repository root, outside the plugin: the
-  TypeScript + React coding-rules handbook, the twelve rules with TypeScript
+  TypeScript + React coding-rules handbook, the thirteen rules with TypeScript
   examples and the binding's positions as asides, the house rules with their
   TypeScript spelling, a self-review checklist and the mechanics. Generated from
   `core/handbook/` and `lang/ts-react/handbook/` in the same run as this plugin,

@@ -108,10 +108,16 @@ Copy collections into a validated type, return copies or iterators, and change i
 - **Moves:** Copy on the Way In · Copy on the Way Out / Encapsulate Collection · Separate Query from Modifier · Remove Setting Method · Split Variable
 - **Ask:** Does a constructor store a caller-provided array or Map without copying? · Does one method both return domain data and mutate the receiver? · Is one variable reassigned to mean something different?
 
+### R13 — Error Invariants
+
+Let a bug crash; handle a failure once, at its owner; send a client only a public message.
+
+- **Ask:** Can an error's text cross a trust boundary? · Is an error inspected by its text?
+
 ## House rules
 
 Before you ask for review, answer each question:
 
 - Did the diff add an `eslint-disable`, `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck` or `prettier-ignore`, or edit `eslint.config.*`, `tsconfig*.json` or `.prettierrc*`?
-- Does any `catch` swallow the error, return `null` for a failure, both `console.error` and rethrow, inspect `message`, or throw without its `cause`?
+- Does any `catch` swallow the error, both `console.error` and rethrow, or throw without its `cause`?
 - Does any public signature carry an `any`, an `as` or `!` outside the boundary parser, or an `object`- or `unknown`-valued container? · Is any props type, returned array or table mutable? · Is any component an arrow, a second component in a file, or defined inside another component's body? · Does any test `vi.mock` a module the repository owns, or reach for a test id where a role or a label would do? · Does any effect start a timer, subscription or fetch without a cleanup, fetch where a query hook would do, or disable `react-hooks/exhaustive-deps`?

@@ -69,7 +69,9 @@ which the caller does not respawn. Never run past the budget to get to green.
 
 **Escalation contract (the core of this job):** mechanical issues you fix —
 formatting, import ordering, unused vars/params, unchecked errors (`errcheck`),
-error wrapping (`wrapcheck`: `fmt.Errorf("context: %w", err)`), constant extraction
+error wrapping (`wrapcheck`: the style the package already uses, `fmt.Errorf("context: %w", err)`
+when it uses none), `errorlint` on the package's own errors (`%w`, `errors.Is`,
+`errors.As`), closing rows and bodies (`rowserrcheck`, `sqlclosecheck`, `bodyclose`), constant extraction
 (`goconst` — mechanical ONLY when the repeated value is not an enum-shaped domain
 concept; enum-shaped hits like `== "READY"` status strings escalate, see the table),
 renames (`varnamelen`, `misspell`), simple style fixes (revive
@@ -90,6 +92,8 @@ this table:
 | `gochecknoglobals` / `gochecknoinits` | rules/R8-no-globals.md |
 | `ireturn` / interface lint on single-impl interfaces | rules/R6-test-only-interfaces.md |
 | `go test -race` failures; `govet` `copylocks` | rules/R10-concurrency-safety.md (via @refactoring) |
+| `errorlint` on an infrastructure error matched above its adapter; `scripts/ldd-lint.sh error-text` findings | rules/R13-error-invariants.md (Move Function into the adapter; Parallel Change when callers branch on it) |
+| `nilerr` | rules/R13-error-invariants.md (Log at the Owner) |
 | `goconst` (enum-shaped strings) | rules/R1-primitive-obsession.md ("Name enum strings" move) |
 
 **Hard limits:**
@@ -97,6 +101,12 @@ this table:
 - Never edit `.golangci.yaml`.
 - Never touch test semantics: you may fix lint inside `_test.go` files, but never
   weaken, remove, or reorder assertions.
+- Never change which error a caller can match: a translation of a foreign error at
+  an adapter, a new error type, or a removed identity changes which branch a caller
+  takes. Escalate it to rules/R13-error-invariants.md, where it is a Parallel Change
+  with characterization tests first.
+- Wrap an error in the style the surrounding code already uses; never introduce a
+  second wrapping style or an error library.
 
 **Report format** — the literal words at the start of the line, because the caller and
 the evals parse them; a report in any other shape is a report that did not happen:

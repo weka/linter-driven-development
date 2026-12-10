@@ -100,17 +100,17 @@ plants seven rules at once; a hidden black-box suite replays recorded heartbeats
 against the rebuilt service so any refactor is judged on preservation.
 
 ## Results so far
-The Go suite's current baseline measures plugin 2.11.0 at c78b55f, the close of Phase 2, and lives
-in the evals repository under
-[`baselines/go-2.11.0-c78b55f/`](https://github.com/weka/ldd-evals/tree/main/baselines/go-2.11.0-c78b55f)
-with a write-up: cheap 22 of 29 runs pass, medium 5 of 10 (one pass; the noise floor
-reuses the two-pass measurement of the previous baseline plus the same-head swings
-observed during Phase 2), the whole-repository review at 104 and 103 of 111 in the runs
-that delivered a report. It compares every case with the previous reference,
-[`baselines/go-2.10.0-5828c34/`](https://github.com/weka/ldd-evals/tree/main/baselines/go-2.10.0-5828c34)
-(plugin 2.10.0, before Phase 2), and no case regressed. Both were recorded from a Claude
-Code on the web container so that every baseline shares one environment; the new one's
-findings drive the plugin's next changes, and the comparison procedure is in
+The Go suite's current baseline measures plugin 2.17.0 at 39a29d2 and lives in the
+evals repository under
+[`baselines/go-2.17.0-39a29d2/`](https://github.com/weka/ldd-evals/tree/main/baselines/go-2.17.0-39a29d2)
+with a write-up: cheap 33 of 42 runs pass, medium 7 of 16, the whole-repository review
+at 118, 117 and 114 of 123. It compares every case with the previous reference,
+[`baselines/go-2.13.2-b56f79b/`](https://github.com/weka/ldd-evals/tree/main/baselines/go-2.13.2-b56f79b)
+(plugin 2.13.2, the close of the token-budget stages): the two review findings that
+baseline named are fixed, the centerpiece refactor dropped in its one run, the
+whole-repository review now fails some precision controls, and the new
+`mutation-leaf-no-tool` case shows the agent still gets gremlins when it is not
+installed. Its findings drive the plugin's next changes, and the comparison procedure is in
 [eval-baseline.md](eval-baseline.md). The generic plugin's floor on go-mini,
 [`baselines/generic-gomini-0.1.0-109b0db/`](https://github.com/weka/ldd-evals/tree/main/baselines/generic-gomini-0.1.0-109b0db),
 passes 21 of 29 cheap runs against the Go plugin's 22 with every scoped-review

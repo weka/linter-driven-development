@@ -12,6 +12,7 @@
 | Data race; copied lock; unsynchronized shared state | rules/R10-concurrency-safety.md (via @refactoring) |
 | Repeated string constant that is enum-shaped | rules/R1-primitive-obsession.md ("Name enum strings" move) |
 | Too many return values; an unnamed result | rules/R1-primitive-obsession.md ("Name the Container" move) |
+| A foreign error matched above its adapter; a branch on an error's message text; an error checked and then dropped | rules/R13-error-invariants.md (Move Function into the adapter; Log at the Owner) |
 | A finding no row above describes | Escalate to the rule its *message* describes, and name the linter it came from — never silence it, never guess |
 
 The rows name finding families, not one linter's check names: the repository's linter

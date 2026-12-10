@@ -28,6 +28,8 @@ jobs:
         run: task test-gate
       - name: Documentation gate
         run: task docs:check
+      - name: Marketplace plugins load and their names agree
+        run: task check-plugins
       - name: Script tests
         run: task test-scripts
       # The routing check reads the linters' configs without running them; its

@@ -5,7 +5,7 @@ description: |
   Use when linter fails with complexity issues (cyclomatic, cognitive, maintainability) or when code feels hard to read/maintain.
   Also the skill for removing a `# noqa` directive or a package-level global (R8): "drop the suppression", "remove the global", "make the linter pass without suppressions" route here, one green step per commit.
   Also runs PREPARATORY mode: reshape code an approved plan touches, before the first RED, so the feature lands add-only.
-  Applies storifying, type extraction, function extraction, conditional-dispatch, and mutation-discipline patterns via rules/R1-R8 and R10-R12.
+  Applies storifying, type extraction, function extraction, conditional-dispatch, mutation-discipline and error-invariant patterns via rules/R1-R8 and R10-R13.
 allowed-tools:
   - Skill(python-linter-driven-development:code-designing)
   - Skill(python-linter-driven-development:testing)
@@ -55,7 +55,11 @@ findings the hunters own alone.
 | A `Protocol`/ABC with one implementer; a factory annotated to return the Protocol (review-only) | `../../rules/R6-test-only-interfaces.md` |
 | Unguarded shared state; a `daemon=True` worker; `time.sleep` in a stoppable loop (review-only) | `../../rules/R10-concurrency-safety.md` |
 | `B006` (mutable default argument) / `B008` (call in a default) | `../../rules/R12-mutation-discipline.md` (an immutable default, or a Null Object constant — never a shared literal) |
-| `ARG` (unused argument), `SIM` (simplify), `RET` (return style), `B904` (`raise … from`), `BLE001`/`E722` (broad or bare `except`), `PLR2004` (magic value), `F401`/`F841` (unused import/variable), `I` (import order), `E`/`W` (style), `D` (docstring form), ty `invalid-argument-type`/`invalid-return-type`/`invalid-assignment` (mypy `arg-type`/`return-value`/`assignment`) | Mechanical — fix directly (name the constant, narrow the `except`, chain the exception, fix the type or the call, delete the unused symbol, write the docstring per @documentation's menus). Enum-shaped `PLR2004` strings and `== "READY"` comparisons → R1's "Name enum strings" move. A ty `invalid-return-type` (mypy `return-value`) on `return None` is R1 Q4 — never a `# ty: ignore` or `# type: ignore`. |
+| `B904` (`raise … from`), `TRY002` (a bare `Exception`), `TRY201` (`raise e`), `TRY203` (an `except` that only re-raises) | `../../rules/R13-error-invariants.md` — chain with `from err`, raise a domain subclass, re-raise with a bare `raise`, delete the useless `except`; a raise that changes the type a caller catches is the Parallel Change |
+| `TRY400` / `TRY401` (logging in `except`) | `../../rules/R13-error-invariants.md` — Log at the Owner: rewrite the log call by hand (`logger.exception` without the exception in the message), or delete it when the caller logs; never ruff's fix alone, which trips `TRY401` |
+| `scripts/ldd-lint.sh error-text` findings (`in str(e)`, `e.args[0] ==`) | `../../rules/R13-error-invariants.md` — Move Function into the adapter: match the driver's error class or code there and raise a domain subclass |
+| A response, message or rendered text built from an error's text; a secret in an error or a log line; an error returned for a state the code's own types make impossible (review-only) | `../../rules/R13-error-invariants.md` — Map at the Edge; Introduce a Redacting Type; Replace Error with Crash |
+| `ARG` (unused argument), `SIM` (simplify), `RET` (return style), `BLE001`/`E722`/`S110`/`S112` (broad or bare `except`), `PLR2004` (magic value), `F401`/`F841` (unused import/variable), `I` (import order), `E`/`W` (style), `D` (docstring form), ty `invalid-argument-type`/`invalid-return-type`/`invalid-assignment` (mypy `arg-type`/`return-value`/`assignment`) | Mechanical — fix directly (name the constant, narrow the `except`, chain the exception, fix the type or the call, delete the unused symbol, write the docstring per @documentation's menus). Enum-shaped `PLR2004` strings and `== "READY"` comparisons → R1's "Name enum strings" move. A ty `invalid-return-type` (mypy `return-value`) on `return None` is R1 Q4 — never a `# ty: ignore` or `# type: ignore`. |
 </routing_table>
 
 <pattern_index>

@@ -33,13 +33,13 @@ nothing for it. Continue with the other projects and rules.
 
 ## What to find
 
-For a language or a linter, find the rules that hold the limits of the twelve rules.
+For a language or a linter, find the rules that hold the limits of the thirteen rules.
 The recommended configs under `<this skill dir>/../../setup/` show what to look for:
 the complexity, length, nesting, argument and file-length limits, and the rules about
 globals, mutation and exhaustive dispatch. For each rule, find:
 
 - the linter and the rule that hold it, and the config file and key;
-- the value that the community uses, and the limit of the twelve rules;
+- the value that the community uses, and the limit of the thirteen rules;
 - the command that checks a config, and the command that counts the findings;
 - the "new issues only" forms of that linter, if any.
 

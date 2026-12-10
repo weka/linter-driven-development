@@ -3,7 +3,7 @@ name: code-designing
 description: |
   FORWARD view over rules/ — domain type design and architectural planning for Go code BEFORE it exists.
   Use when planning new features, designing self-validating types, preventing primitive obsession, or when refactoring reveals need for new types.
-  Dispatches into the Design guidance sections of rules/R1-R8 and R10-R12.
+  Dispatches into the Design guidance sections of rules/R1-R8 and R10-R13.
 allowed-tools:
   - Skill(go-linter-driven-development:testing)
 ---
@@ -113,6 +113,7 @@ For each concept in the design, open the rule that owns the question and apply i
 | `../../rules/R10-concurrency-safety.md` | Every planned goroutine gets an owner (stop + wait) and an exit path at construction time; shared state designed with its guard on one type — or designed away via handoff/confinement. |
 | `../../rules/R11-conditional-dispatch.md` | How each kind/variant family dispatches: behavior-heavy or open set → interface chosen once at the boundary; single-behavior variance → strategy map; single-site closed enum → one exhaustive switch (named enum per R1). |
 | `../../rules/R12-mutation-discipline.md` | Each type's mutation surface: constructors copy slice/map arguments; queries return copies or iterators, never internal references; no setters around validating constructors; query and modifier as separate methods. |
+| `../../rules/R13-error-invariants.md` | Each failure's owner and kind: bugs crash, expected failures are domain errors with a kind; one adapter per dependency classifies its failures; the edge maps kinds to public messages and logs once; secrets get a redacting type. |
 </rule_dispatch>
 
 <design_checklist>

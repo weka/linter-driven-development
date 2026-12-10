@@ -131,8 +131,9 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
 
 1. **Does any package declare mutable state at package level?**
    Detect-grep: `^var ([A-Za-z][A-Za-z0-9_]*\b|\($)`
-   Detection: then exclude const-like declarations (`var Err... = errors.New(...)` sentinels,
-   compile-time interface checks `var _ I = ...`).
+   Detection: then exclude const-like declarations (`var Err... = errors.New(...)` sentinels
+   and other immutable error values built once by a constructor, compile-time interface
+   checks `var _ I = ...`).
    Violation: a package-level `var` that is written after initialization or holds
    configuration/state — reject it into a constructor-injected field.
 

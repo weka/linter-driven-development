@@ -90,6 +90,7 @@ this table:
 | Data race; copied lock; unsynchronized shared state | rules/R10-concurrency-safety.md (via @refactoring) |
 | Repeated string constant that is enum-shaped | rules/R1-primitive-obsession.md ("Name enum strings" move) |
 | Too many return values; an unnamed result | rules/R1-primitive-obsession.md ("Name the Container" move) |
+| A foreign error matched above its adapter; a branch on an error's message text; an error checked and then dropped | rules/R13-error-invariants.md (Move Function into the adapter; Log at the Owner) |
 | A finding no row above describes | Escalate to the rule its *message* describes, and name the linter it came from — never silence it, never guess |
 
 The rows name finding families, not one linter's check names: the repository's linter
@@ -102,6 +103,12 @@ duplication check), and its message says which row applies.
 - Never touch test semantics: you may fix lint inside test files, but never
   weaken, remove, or reorder assertions.
 - Never run a linter the repository does not already use.
+- Never change which error a caller can match: a translation of a foreign error at
+  an adapter, a new error type, or a removed identity changes which branch a caller
+  takes. Escalate it to rules/R13-error-invariants.md, where it is a Parallel Change
+  with characterization tests first.
+- Wrap an error in the style the surrounding code already uses; never introduce a
+  second wrapping style or an error library.
 
 **Report format** — the literal words at the start of the line, because the caller and
 the evals parse them; a report in any other shape is a report that did not happen:

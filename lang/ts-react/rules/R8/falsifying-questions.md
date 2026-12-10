@@ -8,7 +8,8 @@ the repository uses to wire the application.
    Detection: sort the hits into three lists:
    - silent everywhere: an `UPPER_CASE` constant bound to a literal, an `as const`
      object or an `enum`, a do-nothing instance used as a constant (`NULL_SINK`), a
-     `type`/`interface`/`class` declaration, a pure function, the `createContext(…)`
+     `type`/`interface`/`class` declaration, a frozen error value built once by a
+     constructor, a pure function, the `createContext(…)`
      key, a `styles` import;
    - silent only in the composition root: `const queryClient = new QueryClient()`,
      `createBrowserRouter(…)`, `const config = readAppConfig(…)`, the provider

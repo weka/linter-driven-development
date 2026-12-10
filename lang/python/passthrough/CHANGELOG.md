@@ -7,6 +7,30 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Added
 
+- **R13, error invariants.** A new design rule holds six invariants: a bug crashes
+  and is not returned as an error; only an explicit public message crosses a trust
+  boundary; foreign errors stop at the adapter; secrets redact themselves; an error
+  is handled and logged once; errors are inspected by kind, never by text. The
+  mechanism (error type, wrapping style, logger) stays the repository's choice. The
+  rule has seven Fix patterns, from Parallel Change to Log at the Owner, and seven
+  falsifying questions. The tests-and-dependencies hunter reviews it. Two
+  questions have a grep lead: a bug returned as an error starts from each
+  validated type (`__post_init__`, `__new__`, a pydantic validator), and a foreign
+  error above the adapter starts from `__cause__`, `errno` and catches of a file,
+  database or HTTP client error outside a repository or an adapter.
+- **One source for the invariants.** `core/invariants.yaml` holds each invariant's
+  sentence, review question and enforcing linter rules. The generator renders the
+  rule's table and questions and the comments of the setup configs from it, and
+  `task check` fails when a listed rule is off in its config.
+- **`ldd-lint.sh error-text`.** The gap linter reports a branch on an error's
+  message text in Go and Python files. R13's question on error text runs it.
+  When a language in scope has no pattern, it exits 2, so the review judges that
+  question and does not take it as clean.
+- **R7 tests error paths.** Each adapter translation and each row of the edge's
+  error mapping gets its own test case.
+- **The recommended ruff config selects `S112`, `TRY002`, `TRY201`, `TRY203`,
+  `TRY400` and `TRY401`.** `TRY400` and `TRY401` route to R13 as a rewrite of the log
+  call, not as ruff's fix.
 - **The setup command checks the mutation testing tool.** `/py-ldd-setup` finds the
   mutation testing tool (mutmut), its task and its config. When one of them is
   missing, the table shows a row that recommends a `mutate` task, and the edit plan
@@ -64,6 +88,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Changed
 
+- **H2 is the summary of R13.** The Python aside no longer repeats the rule on
+  `str(e)`; R13 and the error-text gap check hold it.
 - **The refactoring report ends the turn only when it runs alone.** When the
   workflow or quickfix invokes @refactoring, its report is not the end of the turn:
   the INCREMENTAL review and the ship step follow, and the ship summary ends the turn.
@@ -91,6 +117,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Fixed
 
+- **The testing skill says not to install a missing mutation tool.** R7 already
+  said it, but the testing skill, which the agent follows while it writes tests,
+  named only the bar ("no untriaged survivor when the mutation tool runs"). In an
+  eval where the tool was missing, the agent installed it with `@latest` to reach
+  that bar. The skill now says: never install it, do R7's hand check, and write the
+  `mutation-not-run` row with the cause `not installed; run` the setup command.
+- **The review names every file it skips.** A file with no extension (a Makefile, a
+  script with a shebang) was dropped from the review with no word on stderr, and a
+  dot in a directory name was read as the file's extension. The scope script now
+  counts every file that is not source and names it by the extension of its base
+  name, or as `no extension`.
 - **The recommended ruff config names the exception rules the plugin relies on.**
   R10 leaves swallowed exceptions, bare `except:`, a `raise` without `from` and
   unclosed files to the linter, and house rule H2 names `BLE001` and `B904`, but

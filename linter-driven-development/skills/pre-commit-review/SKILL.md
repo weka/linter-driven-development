@@ -13,7 +13,7 @@ allowed-tools:
 ---
 
 <objective>
-Verify a finished diff against the plugin's rules (R1–R12) with evidence, by orchestrating
+Verify a finished diff against the plugin's rules (R1–R13) with evidence, by orchestrating
 four parallel rule-family hunters, one over-abstraction skeptic and one comment
 critic — the agents `linter-driven-development:rule-hunter`, `linter-driven-development:overabstraction-skeptic` and
 `linter-driven-development:comment-critic`, spawned by those names and no others; a language group
@@ -148,7 +148,7 @@ families:
 |--------|-------|--------|
 | types | R1, R2, R11, R12 | primitives, validation, enums and sentinels, options |
 | structure | R3, R4, R5 | package, file and function shape |
-| tests and dependencies | R6, R7, R8, R10 | tests, globals, dependency injection, dependencies |
+| tests and dependencies | R6, R7, R8, R10, R13 | tests, globals, dependency injection, dependencies, error handling |
 | documentation | R9 | comments and the documentation network — runs beside the comment-critic (step 3b) |
 
 A family none of whose rules had a hit gets no hunter — its `judgment` rows alone
@@ -358,7 +358,7 @@ once, now. The contract it spells out, kept whatever the scope:
 </protocol>
 
 <modes>
-**FULL:** the detection pass over the whole scope, all twelve rules; report every
+**FULL:** the detection pass over the whole scope, all thirteen rules; report every
 surviving finding. **INCREMENTAL:** scope = the files changed since the last review;
 run steps 1–3 on it and report the delta against the previous findings — ✅ Fixed (its
 question's row in the new counts table is clear, or the hunter's re-judgment confirms),

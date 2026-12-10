@@ -108,10 +108,16 @@ Copy collections into a validated type, return copies or iterators, and change i
 - **Moves:** Copy on the Way In · Copy on the Way Out / Encapsulate Collection · Separate Query from Modifier · Remove Setting Method · Split Variable
 - **Ask:** Does a constructor store a caller-provided list or dict without copying? · Does one method both return domain data and mutate the receiver? · Is one variable reassigned to mean something different?
 
+### R13 — Error Invariants
+
+Let a bug crash; handle a failure once, at its owner; send a client only a public message.
+
+- **Ask:** Can an error's text cross a trust boundary? · Is an error inspected by its text?
+
 ## House rules
 
 Before you ask for review, answer each question:
 
 - Did the diff add a `# noqa`, `# ty: ignore` or `# type: ignore`, or edit `[tool.ruff]`, `[tool.ty]` or `[tool.mypy]`?
-- Does any `except` catch `Exception`, `BaseException` or nothing at all away from the process boundary, re-raise without `from`, both log and raise, or inspect a message string?
+- Does any `except` catch `Exception`, `BaseException` or nothing at all away from the process boundary, re-raise without `from`, or both log and raise?
 - Is any `bool` parameter positional? · Is any default a mutable literal or a call, or a `None` a method later guards? · Does any test import a `_private` name? · Does any fixture return the literal a test is about? · Does any public signature carry an unexplained `Any`, an `object`- or `Any`-valued container, or lack an annotation?

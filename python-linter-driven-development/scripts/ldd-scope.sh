@@ -29,15 +29,18 @@
 # Languages: a file's language is told by its extension (the language table
 # below). A code file of a language with no row of its own is in the group
 # "other", which the linter-driven-development plugin reviews. A file with no
-# source extension is not in scope; stderr names its extension. Every language
+# source extension is not in scope; stderr names its extension, or that it has
+# none. Every language
 # group goes to the plugin that reviews it: a language this plugin's block
 # serves is bundled here; a language another installed plugin is written for
 # goes to that plugin's ldd-scope.sh, which writes the group's bundle; a
 # language with no installed plugin of its own is bundled here when this block
 # has a row for it, else by the linter-driven-development plugin when it is
 # installed, else the group is excluded and every one of its files is named on
-# stderr with the reason. The installed plugins are read from ~/.claude/plugins/installed_plugins.json
-# (LDD_INSTALLED_PLUGINS names another file).
+# stderr with the reason. A plugin is found as installed_plugin_dir in the
+# language table says: its folder in LDD_PLUGIN_DIRS, else an entry of the
+# installed-plugins file; with jq, only an entry for the user or this project
+# that the settings do not disable.
 #
 # One group reviewed here writes the bundle flat under --out. Several groups,
 # or one group another plugin reviews, write groups.txt under --out and one
@@ -164,9 +167,9 @@ ROOT=$(pwd)
 #   GENERIC_PLUGIN            the plugin that reviews any language
 #   plugin_cmd_prefix <name>  the prefix of that plugin's commands, as in
 #                             /<prefix>-setup
-#   installed_plugin_dir <n>  where plugin <n> is installed, from the
-#                             installed-plugins file, or "" when it is not;
-#                             LDD_INSTALLED_PLUGINS names another file
+#   installed_plugin_dir <n>  the folder of plugin <n> that this session can
+#                             use, or "" when there is none
+#   plugin_absence_reason <n> why installed_plugin_dir found no folder
 GENERIC_PLUGIN='linter-driven-development'
 
 # A .h header is C++ when the repository has C++ sources, C otherwise.
@@ -230,14 +233,116 @@ plugin_cmd_prefix() {
   return 0
 }
 
-installed_plugin_dir() {
-  local f="${LDD_INSTALLED_PLUGINS:-$HOME/.claude/plugins/installed_plugins.json}"
-  [[ -f "$f" ]] || return 0
-  awk -v key="\"$1@" '
-    index($0, key) { found = 1; next }
-    found && /"installPath"/ { sub(/^[^:]*:[ \t]*"/, ""); sub(/".*$/, ""); print; exit }
-  ' "$f"
+# _json_top_name <file>: the top-level "name" string of a JSON object, for a
+# run without jq. It reads the file in any layout, and skips a "name" inside a
+# nested object.
+_json_top_name() {
+  awk 'BEGIN { RS = "\001" } {
+    n = length($0); depth = 0; key = ""; want = 0; i = 1
+    while (i <= n) {
+      c = substr($0, i, 1)
+      if (c == "\"") {
+        str = ""; j = i + 1
+        while (j <= n) {
+          d = substr($0, j, 1)
+          if (d == "\\") { str = str substr($0, j, 2); j += 2; continue }
+          if (d == "\"") break
+          str = str d; j++
+        }
+        if (want) { print str; exit }
+        key = (depth == 1) ? str : ""; i = j + 1; continue
+      }
+      if (c == ":") want = (depth == 1 && key == "name")
+      else if (c == "{" || c == "[") { depth++; want = 0 }
+      else if (c == "}" || c == "]") { depth--; want = 0 }
+      else if (c == ",") { key = ""; want = 0 }
+      i++
+    }
+  }' "$1"
 }
+# How a plugin is found, in this order:
+#   1. LDD_PLUGIN_DIRS, a ":"-separated list of absolute plugin folders (the
+#      folders a session loads with "claude --plugin-dir"): the first folder
+#      whose .claude-plugin/plugin.json has the name <n>. A relative folder
+#      does not count: the scripts run from --root, not from the caller's
+#      folder.
+#   2. The installed-plugins file (LDD_INSTALLED_PLUGINS names another file):
+#      the first entry for <n> that has an installPath, has the scope "user"
+#      or the scope "project" or "local" with a projectPath that holds $ROOT,
+#      and that the settings do not disable. The settings are the user file
+#      (LDD_USER_SETTINGS names another one; none when LDD_INSTALLED_PLUGINS
+#      is set and LDD_USER_SETTINGS is not), then $ROOT/.claude/settings.json,
+#      then $ROOT/.claude/settings.local.json; the last one that names the
+#      entry decides.
+# Step 2 needs jq (LDD_JQ names another binary). Without jq, the first entry
+# of the file counts, with no scope or settings check, and the file must have
+# one key per line, as Claude Code writes it.
+_plugin_lookup() {
+  local name="$1" root="${ROOT:-$(pwd)}" jq="${LDD_JQ:-jq}" d n
+  command -v "$jq" >/dev/null 2>&1 || jq=""
+  while IFS= read -r d; do
+    [[ "$d" == /* && -f "$d/.claude-plugin/plugin.json" ]] || continue
+    if [[ -n "$jq" ]]; then n=$("$jq" -r '.name // ""' "$d/.claude-plugin/plugin.json" 2>/dev/null)
+    else n=$(_json_top_name "$d/.claude-plugin/plugin.json"); fi
+    if [[ "$n" == "$name" ]]; then printf 'dir\t%s\n' "$(cd "$d" && pwd)"; return 0; fi
+  done < <(printf '%s\n' "${LDD_PLUGIN_DIRS:-}" | tr ':' '\n')
+  local f="${LDD_INSTALLED_PLUGINS:-$HOME/.claude/plugins/installed_plugins.json}"
+  [[ -f "$f" ]] || { printf 'why\t%s\n' "$name is not installed (no $f)"; return 0; }
+  if [[ -z "$jq" ]]; then
+    d=$(awk -v key="\"$name@" '
+      index($0, key) { if (/"installPath"/) exit; found = 1; next }
+      found && /"[^"]*@[^"]*"[[:space:]]*:/ { exit }
+      found && /"installPath"/ { sub(/^[^:]*:[ \t]*"/, ""); sub(/".*$/, ""); print; done = 1; exit }
+      END { if (found && !done) print "-" }
+    ' "$f")
+    if [[ "$d" == "-" ]]; then printf 'why\t%s\n' "$name is listed with no installPath in $f"
+    elif [[ -n "$d" ]]; then printf 'dir\t%s\n' "$d"
+    elif grep -q "\"$name@" "$f"; then printf 'why\t%s\n' "$name is in $f, but without jq the file must have one key per line"
+    else printf 'why\t%s\n' "$name is not listed in $f"; fi
+    return 0
+  fi
+  local hits key path settings s v why=""
+  # One line per entry: "dir TAB key TAB path" for an entry of this session,
+  # else one "why" line.
+  if ! hits=$("$jq" -r --arg n "$name@" --arg root "$root" '
+    [(.plugins // {}) | to_entries[] | select(.key | startswith($n)) | .key as $k | .value[] | . + {key: $k}] as $all
+    | [$all[] | select(.installPath != null and (.scope == "user"
+          or ((.scope == "project" or .scope == "local") and .projectPath != null
+              and (.projectPath as $pp | $root == $pp or ($root | startswith($pp + "/"))))))] as $here
+    | if ($here | length) > 0 then $here[] | "dir\t\(.key)\t\(.installPath)"
+      elif ($all | length) > 0 then "why\t" + ([
+          ([$all[] | select(.installPath == null)] | select(length > 0) | "listed with no installPath"),
+          ([$all[] | select(.installPath != null and (.scope == "project" or .scope == "local") and .projectPath != null) | .projectPath]
+            | select(length > 0) | "listed only for another project (\(join(", ")))"),
+          ([$all[] | select(.installPath != null and (.scope == "project" or .scope == "local") and .projectPath == null)]
+            | select(length > 0) | "listed for a project with no projectPath"),
+          ([$all[] | select(.installPath != null and .scope != "user" and .scope != "project" and .scope != "local") | .scope // "none"]
+            | unique | select(length > 0) | "listed with an unknown scope (\(join(", ")))")
+        ] | join("; "))
+      else "why\tnot listed" end' "$f" 2>&1); then
+    printf 'why\t%s\n' "$name: jq cannot read $f: ${hits##*$'\n'}"; return 0
+  fi
+  case "$hits" in
+    "") printf 'why\t%s\n' "$name: $f is empty"; return 0 ;;
+    why*) printf 'why\t%s %s in %s\n' "$name is" "${hits#why	}" "$f"; return 0 ;;
+  esac
+  if [[ -n "${LDD_USER_SETTINGS+x}" ]]; then settings="$LDD_USER_SETTINGS"
+  elif [[ -n "${LDD_INSTALLED_PLUGINS:-}" ]]; then settings=""
+  else settings="$HOME/.claude/settings.json"; fi
+  while IFS=$'\t' read -r _ key path; do
+    v="" d=""
+    for s in "$settings" "$root/.claude/settings.json" "$root/.claude/settings.local.json"; do
+      [[ -n "$s" && -f "$s" ]] || continue
+      n=$("$jq" -r --arg k "$key" '.enabledPlugins[$k] | if . == null then "" else tostring end' "$s" 2>/dev/null) || continue
+      [[ -n "$n" ]] && { v="$n"; d="$s"; }
+    done
+    if [[ "$v" != "false" ]]; then printf 'dir\t%s\n' "$path"; return 0; fi
+    why="${why:-$name is disabled in $d}"
+  done <<< "$hits"
+  printf 'why\t%s\n' "$why"
+}
+installed_plugin_dir() { _plugin_lookup "$1" | awk -F'\t' '$1 == "dir" { print $2 }'; }
+plugin_absence_reason() { _plugin_lookup "$1" | awk -F'\t' '$1 == "why" { print $2 }'; }
 # ================== end language table ==================
 
 # ===================== language block: python =====================
@@ -329,31 +434,48 @@ CLASSIFIED=$(mktemp)
 n_candidates=0
 unknown_exts=""
 n_unknown=0
+no_ext=""
 while IFS= read -r f; do
   f="${f#./}"
   [[ -z "$f" ]] && continue
   n_candidates=$((n_candidates + 1))
   id=$(lang_of_path "$f")
   if [[ -z "$id" ]]; then
-    case "$f" in *.*) n_unknown=$((n_unknown + 1)); ext=".${f##*.}"; case " $unknown_exts " in *" $ext "*) ;; *) unknown_exts="$unknown_exts $ext" ;; esac ;; esac
+    # Every file that is not source is counted and named by its extension,
+    # read from the base name so a dotted directory is not taken for one; a
+    # file with none (a Makefile, a script with a shebang) is named as such.
+    n_unknown=$((n_unknown + 1))
+    base="${f##*/}"
+    case "$base" in
+      *.*) ext=".${base##*.}"; case " $unknown_exts " in *" $ext "*) ;; *) unknown_exts="$unknown_exts $ext" ;; esac ;;
+      *)    no_ext=1 ;;
+    esac
     continue
   fi
   [[ -n "$OPT_LANG" && "$id" != "$OPT_LANG" ]] && continue
   printf '%s\t%s\n' "$id" "$f" >> "$CLASSIFIED"
 done < "$CANDIDATES"
 LC_ALL=C sort -u -o "$CLASSIFIED" "$CLASSIFIED"
+# not_source_kinds — the extensions of the files that are not source, comma
+# separated, with "no extension" last when such a file was seen
+not_source_kinds() {
+  local kinds="${unknown_exts# }"
+  kinds="${kinds// /, }"
+  [[ -n "$no_ext" ]] && kinds="${kinds:+$kinds, }no extension"
+  printf '%s' "$kinds"
+}
 
 GROUP_IDS=$(cut -f1 "$CLASSIFIED" | LC_ALL=C sort -u)
 if [[ -z "$GROUP_IDS" ]]; then
   echo "$SCRIPT_NAME: nothing to review"
-  if [[ -n "$unknown_exts" && -z "$OPT_LANG" ]]; then
-    echo "$SCRIPT_NAME: $n_candidates file(s) in the rung, none with a source extension the language table knows (${unknown_exts# }); pass --glob '<pattern>' to review one of them as a language of its own" >&2
+  if (( n_unknown > 0 )) && [[ -z "$OPT_LANG" && -z "$OPT_GLOB" ]]; then
+    echo "$SCRIPT_NAME: $n_candidates file(s) in the rung, none with a source extension the language table knows ($(not_source_kinds)); pass --glob '<pattern>' to review one of them as a language of its own" >&2
   fi
   exit 0
 fi
 n_groups=$(printf '%s\n' "$GROUP_IDS" | grep -c .)
-if [[ -n "$unknown_exts" && -z "$OPT_LANG" && -z "$OPT_GLOB" ]]; then
-  echo "$SCRIPT_NAME: $n_unknown file(s) not reviewed: not source by the language table (${unknown_exts# })" >&2
+if (( n_unknown > 0 )) && [[ -z "$OPT_LANG" && -z "$OPT_GLOB" ]]; then
+  echo "$SCRIPT_NAME: $n_unknown file(s) not reviewed: not source by the language table ($(not_source_kinds))" >&2
 fi
 
 # ---------- one bundle ----------
@@ -568,7 +690,7 @@ for id in $GROUP_IDS; do
         rm -rf "$OUT/$id"
       fi
     else
-      note="$dedicated is not installed"
+      note="$(plugin_absence_reason "$dedicated")"
     fi
   fi
   # 2. this plugin's own block
@@ -590,7 +712,7 @@ for id in $GROUP_IDS; do
   if [[ -z "$plugin" && "$PLUGIN_NAME" != "$GENERIC_PLUGIN" ]]; then
     dir=$(installed_plugin_dir "$GENERIC_PLUGIN")
     if [[ -z "$dir" ]]; then
-      note="${note:+$note; }$GENERIC_PLUGIN is not installed"
+      note="${note:+$note; }$(plugin_absence_reason "$GENERIC_PLUGIN")"
     elif body=$(route_to "$dir" "$id" "$OUT/$id"); then
       plugin="$GENERIC_PLUGIN" plugin_dir="$dir" bundle="$OUT/$id"
     else

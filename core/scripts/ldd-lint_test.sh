@@ -16,6 +16,9 @@
 # Uses only POSIX-portable tools, like the script under test.
 
 set -u
+# A fixed git identity: without one, git looks up the host name for each reflog
+# entry, and on some machines that lookup waits 5 s
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 LINT="${1:-$HERE/ldd-lint.sh}"
@@ -30,6 +33,8 @@ MAX_FILES={{.PackageMaxFiles}}
 NO_PLUGINS=$(mktemp)
 printf '{ "version": 2, "plugins": {} }\n' > "$NO_PLUGINS"
 export LDD_INSTALLED_PLUGINS="$NO_PLUGINS"
+# The user's own session must not reach the cases.
+unset LDD_PLUGIN_DIRS LDD_USER_SETTINGS LDD_JQ
 
 pass=0 failed=0 skipped=0
 CASE=""
@@ -523,6 +528,47 @@ fill_dir small 2; fill_dir big 3
 run_lint package-size
 expect_exit 0 && expect_has "small: 2 source files (warning at 2, .ldd-lint.yaml)" \
   && expect_has "big: 3 source files (limit 3, .ldd-lint.yaml)" && ok
+finish
+
+begin "error-text reports a branch on an error's text with its line, and not a branch on its kind"
+if [[ -z "$FX_ERROR_TEXT_LINE" ]]; then
+  skip "no error-text pattern for this language"
+else
+  mkdir -p "$REPO/src"
+  printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$FX_LINE_COMMENT" "$FX_ERROR_KIND_LINE" "$FX_ERROR_TEXT_LINE" \
+    "$FX_ERROR_NEAR_LINE" "$FX_ERROR_NESTED_LINE" "$FX_ERROR_REVERSED_LINE" > "$REPO/src/a$FX_EXT"
+  run_lint error-text --tsv
+  expect_exit 0 && expect_has "src/a$FX_EXT${TAB}3${TAB}error inspected by its text: $FX_ERROR_TEXT_LINE" \
+    && expect_has "src/a$FX_EXT${TAB}5${TAB}error inspected by its text: $FX_ERROR_NESTED_LINE" \
+    && expect_has "src/a$FX_EXT${TAB}6${TAB}error inspected by its text: $FX_ERROR_REVERSED_LINE" \
+    && expect_not "${TAB}2${TAB}" && expect_not "${TAB}4${TAB}" && ok
+fi
+finish
+
+begin "error-text leaves out test files and comments"
+if [[ -z "$FX_ERROR_TEXT_LINE" ]]; then
+  skip "no error-text pattern for this language"
+else
+  t=$(fx_test_file src 1); mkdir -p "$REPO/${t%/*}"
+  printf '%s\n' "$FX_ERROR_TEXT_LINE" > "$REPO/$t"
+  printf '%s %s\n' "${FX_LINE_COMMENT%% *}" "$FX_ERROR_TEXT_LINE" > "$REPO/src/b$FX_EXT"
+  printf '%s\n' "$FX_ERROR_TEXT_LINE" > "$REPO/src/c$FX_EXT"
+  run_lint error-text --tsv
+  expect_exit 0 \
+    && { [[ "$OUT" == "src/c$FX_EXT${TAB}1${TAB}error inspected by its text: $FX_ERROR_TEXT_LINE" ]] \
+      || bad "want only the plain source file's hit, got: $OUT"; } && ok
+fi
+finish
+
+begin "error-text names the language it has no pattern for"
+if [[ -n "$FX_ERROR_TEXT_LINE" ]]; then
+  skip "this language has an error-text pattern"
+else
+  write_src "src/a$FX_EXT" 1
+  run_lint error-text
+  expect_exit 2 && expect_has "error text — no pattern for this language" \
+    && expect_has "error-text: not measured:" && ok
+fi
 finish
 
 begin "--tsv writes path, line 0 and message as rows, and the threshold to stderr"

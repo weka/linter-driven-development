@@ -4,7 +4,7 @@
 repository is written in.**
 
 This Claude Code plugin is built from the same core as
-[`go-linter-driven-development`](../go-linter-driven-development/README.md): twelve
+[`go-linter-driven-development`](../go-linter-driven-development/README.md): thirteen
 design rules stated once as data, thin skills that sequence design, TDD, refactoring,
 testing, review and documentation, and an evidence-based review run by fresh-context
 agents. What differs is how the language-shaped parts are filled: the Go plugin knows
@@ -66,7 +66,7 @@ phase is exactly as strong as your repository's own linter configuration:
   escalated to the rule its message describes, and the report names the linter it
   came from. No suppression directive is ever added.
 - **No linter is itself a finding.** A repository without a linter gets a 🟠 New
-  Practice finding in every review report, and the review continues on the twelve
+  Practice finding in every review report, and the review continues on the thirteen
   rules alone — the hunters, the skeptic and the critic need no linter.
 
 ## Architecture: Rules as Data
@@ -85,7 +85,7 @@ linter-driven-development/
                   ldd-scope.sh · ldd-detect.sh — the review's scope bundle and detection pass
 ```
 
-- **[`rules/`](rules/)** — R1–R12, each a self-contained hunter rulebook: Principle,
+- **[`rules/`](rules/)** — R1–R13, each a self-contained hunter rulebook: Principle,
   Why, a canonical before/after shape, Design guidance, a Fix pattern, and Falsifying
   questions with what to search for — a detect line where a pattern is
   language-neutral, `judgment` where only a reading answers.
@@ -143,8 +143,10 @@ it:
 
 The report is one report with a section per language; a group with no findings is
 reported as such, never dropped. The same split applies in `/ldd-review`,
-`/ldd-quickfix`, `/ldd-analyze` and the orchestrator's review phase. Installed
-plugins are read from `~/.claude/plugins/installed_plugins.json`.
+`/ldd-quickfix`, `/ldd-analyze` and the orchestrator's review phase. A plugin
+counts when its own folder is in `LDD_PLUGIN_DIRS`, or when
+`~/.claude/plugins/installed_plugins.json` lists it. With `jq`, the entry must be
+for the user or this project, and the settings must not disable it.
 
 ## The Five-Phase Flow
 

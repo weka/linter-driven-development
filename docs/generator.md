@@ -1,12 +1,14 @@
 ---
 type: guide
-description: how the plugin directories are generated from core/ and one binding under lang/, and the checks that keep them honest, including the one that every linter rule a routing table relies on is enabled in the binding's setup config
+description: how the plugin directories are generated from core/ and one binding under lang/, and the checks that keep them honest, including the one that every linter rule a routing table relies on is enabled in the binding's setup config, and the one source of the error invariants that R13 and the configs render from
 ---
 # Plugin Generator
 
-The directories the marketplace serves, `go-linter-driven-development/`,
-`python-linter-driven-development/`, `ts-react-linter-driven-development/` and
-`linter-driven-development/`, are not edited by hand. `tools/ldd-gen` renders each
+The four language plugin directories the marketplace serves,
+`go-linter-driven-development/`, `python-linter-driven-development/`,
+`ts-react-linter-driven-development/` and `linter-driven-development/`, are not
+edited by hand. The marketplace also serves `ldd-pr-review/`, which is hand-written
+and which the generator does not read. `tools/ldd-gen` renders each
 from two sources: `core/`, the language-neutral text of the rules, skills, agents,
 commands and the repo-brain gate, and one binding under `lang/` — `lang/go/` for the
 Go plugin, `lang/python/` for the Python plugin, `lang/ts-react/` for the TypeScript +
@@ -51,7 +53,9 @@ generated script passes its own fixture matrix — the repo-brain gate, the revi
 scope bundle and its detection pass, the deferral ledger with one file for each branch, the Go, Python and TypeScript plugins on their
 own row, the generic plugin once per language its block has a row for, and every
 plugin on the mixed repository — D, Python, Go and TypeScript in one tree — that
-proves the split by language), and the generator's unit tests and linter. The fixture matrix uses
+proves the split by language), and the generator's unit tests and linter. `task test-gate` runs
+the twenty test scripts (five scripts for each of the four plugins) at the same time. Each output line starts with
+`[<plugin>/<script>]`, and the run fails when one script fails. The fixture matrix uses
 GNU `sed`, so on macOS two of its cases fail while the same run passes on Linux.
 Paths listed under `ignore` in the profile, such as eval cases copied under the
 plugin's `evals/` directory at run time, are left alone by both `check` and
@@ -67,7 +71,8 @@ rule off, nothing reports it and nothing hunts it. `task check` therefore reads,
 every binding whose profile has a `lint_routing` block, the resolved text of
 `agents/lint-fixer/routing-table.md` and `skills/refactoring/routing-table.md` (only
 the rows whose route names a `rules/R…` file), `rules/R10/linter-neighbors.md` and
-every `handbook/H*/spelling.md`, each from the binding or else its core default. Every
+every `handbook/H*/spelling.md`, each from the binding or else its core default, and
+the linter rules `core/invariants.yaml` lists for the binding's linter. Every
 inline code span with the shape of the linter's rule names (a golangci-lint linter,
 revive rule or govet analyzer; a ruff code or prefix; an ESLint rule id with a dash
 or a slash) must be enabled by the rendered config the block names, read the way the
@@ -136,6 +141,29 @@ when its tool is not on PATH; CI installs ruff and golangci-lint at the versions
 eval fixtures pin and sets `LDD_REQUIRE_LINTERS`, so there a missing tool fails. The
 check does not read `linters.default: all` or `fast`, whose sets only the installed
 linter knows: a config that uses one fails.
+
+## The error invariants source
+
+`core/invariants.yaml` is the one source of R13's invariants. Each record has an id
+(`I0`…), a short name, the invariant's sentence, the falsifying question, its detect
+line (a default, and one per linter where the languages differ), how a reviewer finds
+a violation, what a violation is, and under `enforced_by` the rules of each linter
+that really check it, plus the checks only a reader does. The file is data: the
+generator never renders it into a plugin, and three template functions read it.
+
+- `{{invariantTable}}` renders the invariant table of the rule's Why section. The
+  enforcing column names the rules of the binding's `lint_routing.linter`, or every
+  linter's rules for a binding without one.
+- `{{invariantQuestions}}` renders one numbered falsifying question per invariant,
+  with the binding's detect line. The detect-line lint (`task lint-core`) expands the
+  call once per linter and lints each rendering.
+- `{{invariantLabel "nilerr"}}` renders the invariants a linter rule enforces, as
+  `I4 (handle once, log once)`, for a comment in a setup config. A rule the source
+  does not list fails the render, so a comment cannot claim an invariant the source
+  dropped.
+
+The routing check holds every listed rule to the binding's setup config, and a listed
+name without the shape of the linter's rule names fails it.
 
 ## The generator
 

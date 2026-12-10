@@ -21,12 +21,17 @@
 # Uses only POSIX-portable tools, like the script under test.
 
 set -u
+# A fixed git identity: without one, git looks up the host name for each reflog
+# entry, and on some machines that lookup waits 5 s
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 DETECT="${1:-$HERE/ldd-detect.sh}"
 [[ -f "$DETECT" ]] || { echo "no such script: $DETECT" >&2; exit 2; }
 DETECT=$(cd "$(dirname "$DETECT")" && pwd)/$(basename "$DETECT")
 RULES=$(cd "$(dirname "$DETECT")/../rules" && pwd)
+# The rules' Detect-script questions, as the plan counts them.
+N_SCRIPT=$(bash "$DETECT" --plan --rules "$RULES" | awk -F'\t' '$3 == "script"' | wc -l | tr -d ' ')
 SCOPE_SH=$(dirname "$DETECT")/ldd-scope.sh
 MAX_LINES={{.FileMaxLines}}
 WARN_FILES={{.PackageWarnFiles}}
@@ -42,6 +47,8 @@ NO_PLUGINS=$(mktemp)
 printf '{ "version": 2, "plugins": {} }\n' > "$NO_PLUGINS"
 SIBLINGS_FILE=$(mktemp)
 export LDD_INSTALLED_PLUGINS="$NO_PLUGINS"
+# The user's own session must not reach the cases.
+unset LDD_PLUGIN_DIRS LDD_USER_SETTINGS LDD_JQ
 trap 'rm -f "$NO_PLUGINS" "$SIBLINGS_FILE"' EXIT
 
 # ---------- harness ----------
@@ -311,16 +318,19 @@ begin "--gate-budget stops a slow gate and its children; the gate questions are 
 mk_repo; : > "$BUNDLE/dirs.txt"
 FAKE=$(mktemp -d)
 cp "$DETECT" "$FAKE/ldd-detect.sh"; cp "$(dirname "$DETECT")/ldd-lint.sh" "$FAKE/ldd-lint.sh"
-printf '#!/usr/bin/env bash\nsleep 37\necho never\n' > "$FAKE/check-repo-brain.sh"
+# The sleep has a duration of its own, so pgrep and pkill find only the child of
+# this run, not a sleep of a test that runs at the same time
+slow="sleep 38.$$"; slow_re="^sleep 38\\.$$\$"
+printf '#!/usr/bin/env bash\n%s\necho never\n' "$slow" > "$FAKE/check-repo-brain.sh"
 t0=$SECONDS
 OUT=$(cd "$REPO" && bash "$FAKE/ldd-detect.sh" --rules "$RULES" --gate-budget 1 --root . "$BUNDLE" 2>"$BUNDLE/.stderr"); CODE=$?
 ERR=$(cat "$BUNDLE/.stderr"); rm -f "$BUNDLE/.stderr"
 took=$((SECONDS - t0))
 expect_exit 0 && { (( took < 15 )) || bad "the run took ${took}s with a 1s gate budget"; } && (( took < 15 )) \
   && expect_has "R9 gate: inconclusive" && expect_count R9 1 inconclusive && expect_has "inconclusive" \
-  && { ! pgrep -f 'sleep 37' >/dev/null || bad "the gate's child process outlived the budget"; } \
-  && ! pgrep -f 'sleep 37' >/dev/null && ok
-pkill -f 'sleep 37' 2>/dev/null
+  && { ! pgrep -f "$slow_re" >/dev/null || bad "the gate's child process outlived the budget"; } \
+  && ! pgrep -f "$slow_re" >/dev/null && ok
+pkill -f "$slow_re" 2>/dev/null
 rm -rf "$FAKE"
 finish
 
@@ -439,7 +449,7 @@ want="R5${TAB}6${TAB}script${TAB}services/long$FX_EXT${TAB}0${TAB}$((MAX_LINES +
 expect_exit 0 && expect_count R5 6 1 \
   && { grep -qxF "$want" "$BUNDLE/hits.tsv" || bad "hits.tsv has no row: $want"; } \
   && grep -qxF "$want" "$BUNDLE/hits.tsv" \
-  && expect_has "ldd-lint: threshold: " && expect_has "2 script," && ok
+  && expect_has "ldd-lint: threshold: " && expect_has "$N_SCRIPT script," && ok
 finish
 
 begin "a file over the limit of a linter that holds the rule is an R5 Q6 hit that names the rule"
