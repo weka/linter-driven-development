@@ -254,9 +254,12 @@ What to do with a stable miss a baseline finds:
   hunter, answer a question another way): go straight to the rule fix. This
   experiment shows a stopgap does not carry it.
 - **Do not adopt Harbor for the plugin's lessons.** The one further run worth
-  its cost is S and F on a newer model (about $25), to see whether a stronger
-  model follows the R7 Q7 prose; run it only if method-changing lessons keep
-  coming up.
+  its cost is A, S and F on a newer model (about $35), to see whether a
+  stronger model follows the R7 Q7 prose; run it only if method-changing
+  lessons keep coming up. The live A arm is required: the A results above are
+  on another model, and if the newer one passes R7 Q7 without the lesson, S
+  matching F would not show that it followed the prose. Its targets are chosen
+  from that live A run, with the eligibility rule above.
 
 ## Before the first paid run
 
