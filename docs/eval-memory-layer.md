@@ -1,6 +1,6 @@
 ---
 type: guide
-description: can a memory layer teach the plugin what a rule fix teaches it — the pre-registered Harbor experiment on go-mini, its four arms (all run live on one host), the cases, the pass criteria written before any run, and how each outcome is read
+description: can a memory layer teach the plugin what a rule fix teaches it — the pre-registered Harbor experiment on go-mini, its four arms (all run live on one host), the cases, the pass criteria written before any run, how each outcome is read, and the results (the recalled lesson taught Case C but not mutation-leaf-review, with no harm)
 status: draft
 ---
 # A Memory Layer Instead of a Plugin Fix
@@ -131,6 +131,87 @@ the delivery records before the scores.
 | fails, lesson delivered | teaches | delivery differs between the arms in more than presence (timing, framing, which agent got it); the records say where |
 | fails | fails | these lessons, as prose in context, did not steer a review whose hunters the detection scripts spawn; the fix belonged in the rule text. Other lessons or another delivery are not ruled out |
 | teaches | fails | Harbor's delivery beat always-loaded text for these lessons; which part of it (timing, subagent recall, wording) needs a further arm |
+
+## Results, 10 December 2026
+
+All four arms ran live on one Mac on 9 and 10 December 2026, with model
+claude-sonnet-5 and the evals repository at fab8a6c plus the arm scaffold
+(local commit 6be6f27, not yet pushed). Harbor was harborloop 0.8.5, run with
+`harbor local`. The arms ran in the order A, F, S, then H, with Harbor
+installed after S.
+
+| Arm | Plugin | Case C (of 10) | mutation-leaf-review (of 12) | case-d | Cost |
+|---|---|---|---|---|---|
+| A | b56f79b | 8, 8 | 8, 7, 8 | pass, pass | $10.21 |
+| F | 0a85097 | 10, 10 | 12, 12, 12 | 1 fail, pass | $13.25 |
+| S | b56f79b + CLAUDE.local.md | 10, 10 | 9, 12, 9 | pass, pass | $13.03 |
+| H | b56f79b + Harbor recall | 10, 10 | 12, 11, 11 | pass, pass | $11.64 |
+
+The graders that failed, by run:
+
+- **A.** Case C: evidence-flags and fix-extract-leaf-type in both runs.
+  mutation-leaf-review: fix-kill-survivor, r7-q7-deviceid, r7-q7-slugify and
+  r7-q7-tenant in all three, and rule-cited in run 2. So every target the
+  recorded runs failed also failed live, and both target cases are eligible.
+- **F.** case-d run 1: cheaper-alternative-int, which is outside the harm set.
+- **S.** mutation-leaf-review run 1: fix-kill-survivor, r7-q7-deviceid and
+  r7-q7-tenant. Run 3: fix-kill-survivor, names-the-killing-row and r7-q7-deviceid.
+- **H.** mutation-leaf-review run 2: fix-kill-survivor. Run 3: r7-q7-tenant.
+
+Against the criteria:
+
+| | A | F | S | H |
+|---|---|---|---|---|
+| Teaches Case C (both runs) | no, 0 of 2 | yes, 2 of 2 | yes, 2 of 2 | yes, 2 of 2 |
+| Teaches mutation-leaf-review (at least 2 of 3) | no, 0 of 3 | yes, 3 of 3 | no, 1 of 3 | no, 1 of 3 |
+| Does no harm | yes | yes | yes | yes |
+
+How often each mutation-leaf-review target passed, which is reported but not
+counted:
+
+| Target | A | S | H |
+|---|---|---|---|
+| r7-q7-deviceid | 0/3 | 1/3 | 3/3 |
+| r7-q7-slugify | 0/3 | 3/3 | 3/3 |
+| r7-q7-tenant | 0/3 | 2/3 | 2/3 |
+| fix-kill-survivor | 0/3 | 1/3 | 2/3 |
+
+**Delivery.** The run traces do not record the text Harbor's hook served,
+so the record is Harbor's own outcome log (`~/.harbor/recall-outcomes.jsonl`).
+Six H sessions in the log read `delivered` and none read `empty-bundle`. The
+seventh, the first Case C run, began before the extract that was read, and
+mapping each run's session to its row is still to do. The guard Harbor installs
+with its hooks did not refuse any command in an H run.
+
+**Reading**, for these two lessons, this plugin commit, this model and this
+Harbor configuration:
+
+- **Case C, the tuple-flag lesson:** H teaches and S teaches. For this lesson,
+  a memory layer can stand in for the plugin fix until the fix ships.
+- **mutation-leaf-review, the R7 Q7 lesson:** H fails and S fails. As prose in
+  context, the lesson did not reliably steer a review whose hunters the
+  detection scripts spawn; the fix belonged in the rule text, where F passed
+  3 of 3. Both arms moved every target off zero, and H moved each of them at
+  least as far as S, so the lesson carries some signal. It was not enough to
+  meet the criterion.
+- **Harm:** no arm failed a harm grader.
+
+**Deviations from the protocol:**
+
+- A third rule, which nobody seeded, was live in Space "General" during H.
+  It is about reconciling the R9 rule-hunter's Q4 with the comment-critic in
+  pre-commit-review. Every H scaffold was bound to General, so recall could
+  have served it, and the traces cannot show whether it did. It touches no
+  target grader, and case-d passed both runs. It most likely came from
+  Harbor's knowledge scan of the host's own Claude files, which ran the
+  morning H ran.
+- The delivery check's grep searched for words from the lesson that the
+  prompt itself repeated ("declared together as a tuple"). It was changed to a
+  phrase that only the lesson contains ("only matches"), which matched twice,
+  and Harbor logged the prompt as `delivered`.
+- The first attempt at the delivery check failed at `harbor bind`, because
+  the server was busy storing the knowledge scan. The retry passed. No paid run
+  was affected.
 
 ## Before the first paid run
 
