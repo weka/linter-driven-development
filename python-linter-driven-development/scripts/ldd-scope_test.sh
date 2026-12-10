@@ -135,7 +135,7 @@ mk_repo() { fx_write_marker "$REPO" fixture; fx_write_code; mk_docs; }
 #                      FX_IMPORT_LOCAL its imports of an infrastructure
 #                      module, a standard-library module and a local module,
 #                      as boundaries prints them; FX_IMPORT_COMMENTED the
-#                      module the comment names
+#                      module that a comment and a string literal name
 #   fx_write_imports                 write $FX_IMPORT_FILE and what makes its
 #                                    local import local
 #   FX_EXPOSURE_FILE   a source file that fx_write_exposure writes: a handler
@@ -283,6 +283,10 @@ import os
 # import requests is named in a comment only
 from sqlalchemy.exc import IntegrityError
 from core import money
+
+USAGE = """
+import requests
+"""
 PY
 }
 

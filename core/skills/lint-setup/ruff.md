@@ -40,7 +40,9 @@ with its count.
 **The derived settings of step 3b:** run A takes the house logger as
 `--config 'lint.logger-objects = ["<module>.<logger>"]'`, so the TRY400 and TRY401
 counts cover its calls. The import-linter contract is not a ruff rule: count it with
-`lint-imports --config <tmp>/importlinter.toml` when import-linter is installed (a
+`lint-imports --no-cache --config <tmp>/importlinter.toml` when import-linter is
+installed (`--no-cache`: by default it writes `.import_linter_cache/` into the
+repository, an edit before step 6) (a
 temporary file with the filled contract of `boundaries.md`), else from the import map
 (`boundaries.md` says how).
 

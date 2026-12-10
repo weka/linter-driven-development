@@ -578,7 +578,7 @@ fx_origin() {
   if [[ "$ROW" == python ]] && ! command -v python3 >/dev/null 2>&1; then printf 'unknown'; else printf '%s' "$1"; fi
 }
 
-begin "boundaries prints each import of a unit with its origin, and not a module named in a comment"
+begin "boundaries prints each import of a unit with its origin, and not a module named in a comment or a string"
 fx_write_imports
 run_lint boundaries
 first="$OUT"
@@ -630,7 +630,7 @@ run_lint agree --record layers "domain core"
 r1=0; expect_exit 2 && expect_has "the role is core, adapter or edge" && r1=1
 run_lint agree --record layers "core nowhere"
 r2=0; expect_exit 2 && expect_has "no such path under the root: nowhere" && r2=1
-run_lint agree --record error_convention "policy sometimes"
+run_lint agree --record error_convention "$ROW policy sometimes"
 (( r1 && r2 )) && expect_exit 2 && expect_has "the policy is fail, retry or degrade" && ok
 finish
 
@@ -648,6 +648,14 @@ run_lint agree --record boundary_rules "depguard core-no-infrastructure = off | 
 r1=0; expect_exit 0 && expect_out '  - "depguard core-no-infrastructure = off | bans are reviewed"' && r1=1
 run_lint agree --record boundary_rules "depguard = 7"
 (( r1 )) && expect_exit 2 && expect_has "<rule> = <off|org> | <reason>" && ok
+finish
+
+begin "agree --record names the language of a convention item, and refuses an item without one"
+fx_write_imports
+run_lint agree --record error_convention "$ROW policy fail"
+r1=0; expect_exit 0 && expect_out "  - \"$ROW policy fail\"" && r1=1
+run_lint agree --record error_convention "policy fail"
+(( r1 )) && expect_exit 2 && expect_has "<language> <part> <value>" && ok
 finish
 
 begin "agree --record takes no other agree option"
@@ -939,7 +947,7 @@ begin "doctor: a failure policy other than fail, retry or degrade is named"
 write_src "src/a$FX_EXT" 1; fake_doctor adopt
 write_record "agreed: []
 error_convention:
-  - \"policy sometimes\""
+  - \"$ROW policy sometimes\""
 run_doctor
 expect_exit 0 && expect_has "doctor: .ldd-lint.yaml: error_convention policy must be fail, retry or degrade, got: sometimes" && ok
 finish

@@ -176,8 +176,9 @@
 #                     stderr, once per file. It ignores an item of a linter the
 #                     run does not report, and an item of a linter that reports
 #                     its settings: the rows of that linter show a changed value.
-#   error_convention  "<part> <value>", the house convention of R13 that the
-#                     setup recorded: errors (the error package or library),
+#   error_convention  "<language> <part> <value>", the house convention of R13
+#                     that the setup recorded, per language (two languages can
+#                     share one record): errors (the error package or library),
 #                     wrap (the wrapper), logger, and policy (fail, retry or
 #                     degrade). The doctor warns about a policy item with
 #                     another value.
@@ -239,7 +240,7 @@
 #       the path a file inside the git work tree of the project
 #   agree --record <key> <text>
 #       "<text>", one item of that key, checked first: error_convention takes
-#       "<part> <value>" with part errors, wrap, logger or policy, and a policy
+#       "<language> <part> <value>" with part errors, wrap, logger or policy, and a policy
 #       of fail, retry or degrade; layers takes "<role> <path>" with role core,
 #       adapter or edge and a path that exists under the root, written as the
 #       import map writes it (no "./", no trailing "/"); infrastructure
@@ -666,9 +667,13 @@ run_agree_record() {
   a=${t%% *}; b=""; [[ "$t" == *" "* ]] && b=${t#* }
   case "$k" in
     error_convention)
-      case "$a" in errors|wrap|logger|policy) ;; *) die "agree --record error_convention: the part is errors, wrap, logger or policy, got: $a" ;; esac
-      [[ -n "$b" ]] || die "agree --record error_convention: $a needs a value"
-      [[ "$a" != policy ]] || case "$b" in fail|retry|degrade) ;; *) die "agree --record error_convention: the policy is fail, retry or degrade, got: $b" ;; esac ;;
+      # "<language> <part> <value>": one repository can hold several languages
+      [[ "$a" =~ ^[a-z][a-z0-9-]*$ && "$b" == *" "* ]] \
+        || die "agree --record error_convention: \"<language> <part> <value>\", got: $t"
+      local part=${b%% *} val=${b#* }
+      case "$part" in errors|wrap|logger|policy) ;; *) die "agree --record error_convention: the part is errors, wrap, logger or policy, got: $part" ;; esac
+      [[ -n "${val// /}" ]] || die "agree --record error_convention: $part needs a value"
+      [[ "$part" != policy ]] || case "$val" in fail|retry|degrade) ;; *) die "agree --record error_convention: the policy is fail, retry or degrade, got: $val" ;; esac ;;
     layers)
       case "$a" in core|adapter|edge) ;; *) die "agree --record layers: the role is core, adapter or edge, got: $a" ;; esac
       [[ -n "$b" ]] || die "agree --record layers: no such path under the root: (none)"
@@ -975,8 +980,9 @@ report_layers() {
   [[ -f "$OVERRIDE_FILE" ]] || return 0
   local item v cores infra debt id
   while IFS= read -r item; do
-    [[ "$item" == "policy "* ]] || continue
-    v=${item#policy }
+    # "<language> policy <value>"
+    [[ "$item" == *" policy "* ]] || continue
+    v=${item#* policy }
     case "$v" in
       fail|retry|degrade) ;;
       *) echo "doctor: $OVERRIDE_FILE: error_convention policy must be fail, retry or degrade, got: $v" >&2 ;;
@@ -990,7 +996,10 @@ report_layers() {
     [[ "$item" == *" "* ]] && printf '%s %s\n' "$(canonical_path "${item%% *}")" "${item#* }"; done)
   : > "$LINT_TMP/layer-rows"
   for id in $ids; do
-    boundaries_mapped "$id" && boundaries_rows "$id" >> "$LINT_TMP/layer-rows"
+    boundaries_mapped "$id" || continue
+    # each language's own exclusions and test pattern, not the last one's
+    lang_configure "$id" || continue
+    boundaries_rows "$id" >> "$LINT_TMP/layer-rows"
   done
   LC_ALL=C sort -u "$LINT_TMP/layer-rows" | CORES="$cores" INFRA="$infra" DEBT="$debt" awk -F'\t' '
     function under(u, p) { return p == "." || u == p || index(u, p "/") == 1 }

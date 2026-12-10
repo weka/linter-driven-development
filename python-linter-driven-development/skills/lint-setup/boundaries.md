@@ -106,7 +106,8 @@ about the core inspecting a foreign error, not about every path in the import gr
 A repository with layers named by directory can add a `layers` contract (edge above
 adapter above core) beside it; propose it only when the layers of step 3b are clean
 packages. The plan installs `import-linter` as a dev dependency only when the user
-agrees to that line. Count it in step 4 with `lint-imports` when it is installed;
+agrees to that line. Count it in step 4 with `lint-imports --no-cache` when it is
+installed (without `--no-cache` it writes a cache directory into the repository);
 else count the core rows of `boundaries` whose import the contract forbids, and say
 that the count comes from the import map.
 

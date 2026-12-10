@@ -176,8 +176,9 @@
 #                     stderr, once per file. It ignores an item of a linter the
 #                     run does not report, and an item of a linter that reports
 #                     its settings: the rows of that linter show a changed value.
-#   error_convention  "<part> <value>", the house convention of R13 that the
-#                     setup recorded: errors (the error package or library),
+#   error_convention  "<language> <part> <value>", the house convention of R13
+#                     that the setup recorded, per language (two languages can
+#                     share one record): errors (the error package or library),
 #                     wrap (the wrapper), logger, and policy (fail, retry or
 #                     degrade). The doctor warns about a policy item with
 #                     another value.
@@ -239,7 +240,7 @@
 #       the path a file inside the git work tree of the project
 #   agree --record <key> <text>
 #       "<text>", one item of that key, checked first: error_convention takes
-#       "<part> <value>" with part errors, wrap, logger or policy, and a policy
+#       "<language> <part> <value>" with part errors, wrap, logger or policy, and a policy
 #       of fail, retry or degrade; layers takes "<role> <path>" with role core,
 #       adapter or edge and a path that exists under the root, written as the
 #       import map writes it (no "./", no trailing "/"); infrastructure
@@ -648,9 +649,12 @@ lang_is_test() {
 # purpose, the same in every rendering.
 #
 #   lint_comment_style <id>         c (// and /* */), d (also /+ +/) or hash (#)
-#   lint_strip_comments <style> <file>  the file with every comment removed and
-#                                   string literals kept, one output line per
-#                                   input line: a comment-only line prints empty.
+#   lint_strip_comments <style> <file> [blank]  the file with every comment
+#                                   removed and string literals kept, one output
+#                                   line per input line: a comment-only line
+#                                   prints empty. With blank 1, the text inside a
+#                                   string that can span lines (a backtick
+#                                   string, a triple-quoted string) is dropped.
 #                                   Styles: c, d, hash (# and triple-quoted
 #                                   strings), ini (# and a leading ;)
 #   lint_package_skip_re <id>       ERE over a relative path: source files a
@@ -920,8 +924,10 @@ lint_error_exposure_ast() {
 }
 
 # ---------- boundaries ----------
-# lint_imports reads the file with comments removed, so an import named in a
-# comment is not an import. Go: the path of each import line or import block
+# lint_imports reads the file with comments removed and the text of long
+# strings (backtick, triple-quoted) dropped, so an import named in a comment
+# or a docstring is not an import; a TypeScript static import must start its
+# statement, so "import ... from" inside a quoted string is not one either. Go: the path of each import line or import block
 # item. Python: the module of "import a.b" (each name of a list) and of
 # "from a.b import c"; a relative module keeps its dots. JavaScript and
 # TypeScript: the specifier of import ... from, a bare import, export ...
@@ -929,14 +935,14 @@ lint_error_exposure_ast() {
 lint_imports() { # <id> <file>
   case "$1" in
     go)
-      lint_strip_comments c "$2" | awk '
+      lint_strip_comments c "$2" 1 | awk '
         /^[[:space:]]*import[[:space:]]*\(/ { block = 1; next }
         block && /^[[:space:]]*\)/ { block = 0; next }
         block || /^[[:space:]]*import[[:space:]]/ {
           if (match($0, /"[^"]+"/)) print substr($0, RSTART + 1, RLENGTH - 2)
         }' ;;
     python)
-      lint_strip_comments hash "$2" | awk '
+      lint_strip_comments hash "$2" 1 | awk '
         /^[[:space:]]*from[[:space:]]+[.A-Za-z_]/ {
           s = $0; sub(/^[[:space:]]*from[[:space:]]+/, "", s); sub(/[[:space:]].*$/, "", s); print s; next
         }
@@ -946,9 +952,20 @@ lint_imports() { # <id> <file>
           for (i = 1; i <= n; i++) { p = parts[i]; sub(/^[[:space:]]+/, "", p); sub(/[[:space:]].*$/, "", p); if (p != "") print p }
         }' ;;
     typescript|javascript)
-      lint_strip_comments c "$2" \
-        | grep -oE "(^|[^A-Za-z0-9_\$.])(from|import|require\\(|import\\()[[:space:]]*['\"][^'\"]+['\"]" \
-        | sed -E "s/^.*['\"]([^'\"]+)['\"]\$/\\1/" ;;
+      # a static import starts its statement (import ... from, a bare import,
+      # export ... from, or the "} from" line of a multi-line import); a
+      # require() or import() call may sit anywhere in an expression
+      lint_strip_comments c "$2" 1 | awk -v q="'" '
+        function spec(s) { sub("^[^\"" q "]*[\"" q "]", "", s); sub("[\"" q "].*$", "", s); return s }
+        /^[[:space:]]*(import|export)[[:space:]]/ || /^[[:space:]]*}[[:space:]]*from[[:space:]]*["\047]/ {
+          s = $0
+          if (match(s, /(^|[^A-Za-z0-9_$.])from[[:space:]]*["\047][^"\047]+["\047]/)) { print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) }
+          else if (match(s, /^[[:space:]]*import[[:space:]]*["\047][^"\047]+["\047]/)) { print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) }
+        }
+        { s = $0
+          while (match(s, /(^|[^A-Za-z0-9_$.])(require|import)[[:space:]]*\([[:space:]]*["\047][^"\047]+["\047]/)) {
+            print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH)
+          } }' ;;
   esac
   return 0
 }
@@ -956,8 +973,9 @@ lint_imports() { # <id> <file>
 # lint_local_names <id> — the names that mark an import as local, one per
 # line. Go: the module path of each go.mod of the repository. Python: each
 # name directly under an import root (the repository root, src/, a directory
-# with a pyproject.toml, setup.py or setup.cfg) and each package directory. JavaScript and TypeScript: the path aliases of a
-# tsconfig or jsconfig at the root ("@/x", "~/x" and "#x" are always local).
+# with a pyproject.toml, setup.py or setup.cfg). JavaScript and TypeScript: the path aliases of a
+# tsconfig or jsconfig at the root, exact or wildcard ("@/x", "~/x" and "#x"
+# are always local).
 lint_local_names() { # <id>
   case "$1" in
     go)
@@ -968,24 +986,32 @@ lint_local_names() { # <id>
       awk -F'\t' '$1 == "python" { print $2 }' "$INVENTORY" "$SCOPE" | LC_ALL=C sort -u > "$LINT_TMP/py-files"
       # the import roots: the repository root, src/, and each directory that
       # holds a pyproject.toml, setup.py or setup.cfg; a name directly under a
-      # root is local, and so is each package directory (one with __init__.py)
+      # root is local
       { printf '.\nsrc\n'
         list_repo | grep -E '(^|/)(pyproject\.toml|setup\.py|setup\.cfg)$' | while IFS= read -r m; do dir_of "$m"; done
       } | LC_ALL=C sort -u > "$LINT_TMP/py-roots"
+      # a nested package's name is not a root name: shop/http/ must not make
+      # "import http.client" local
       awk 'NR == FNR { root[$0] = 1; next }
         { n = split($0, c, "/"); d = "."
           for (i = 1; i <= n; i++) {
             name = c[i]; if (i == n) sub(/\.py$/, "", name)
             if (d in root) print name
             d = (d == ".") ? c[i] : d "/" c[i]
-          } }' "$LINT_TMP/py-roots" "$LINT_TMP/py-files"
-      sed 's|/[^/]*$||' "$LINT_TMP/py-files" | LC_ALL=C sort -u | while IFS= read -r d; do
-        [[ -f "./$d/__init__.py" ]] && printf '%s\n' "${d##*/}"
-      done ;;
+          } }' "$LINT_TMP/py-roots" "$LINT_TMP/py-files" ;;
     typescript|javascript)
       for f in tsconfig.json jsconfig.json tsconfig.base.json; do
         [[ -f "$f" ]] || continue
-        grep -oE '"[^"*]+/\*"[[:space:]]*:' "$f" | sed -E 's/^"([^"*]+)\/\*".*$/\1/'
+        # each key of "paths", exact ("@client") or wildcard ("@w/*", read as "@w")
+        tr -d '\n' < "$f" | awk '{
+          s = $0; p = index(s, "\"paths\""); if (!p) exit
+          s = substr(s, p + 7); s = substr(s, index(s, "{") + 1); d = 1; out = ""
+          for (i = 1; i <= length(s) && d > 0; i++) { c = substr(s, i, 1); if (c == "{") d++; if (c == "}") d--; if (d == 1) out = out c }
+          while (match(out, /"[^"]+"[[:space:]]*:/)) {
+            k = substr(out, RSTART + 1, RLENGTH - 1); sub(/"[[:space:]]*:$/, "", k); sub(/\/?\*$/, "", k)
+            if (k != "") print k
+            out = substr(out, RSTART + RLENGTH)
+          } }'
       done ;;
   esac | awk 'NF && !seen[$0]++'
 }
@@ -1058,7 +1084,8 @@ BEGIN { bq = sprintf("%c", 96); sq = sprintf("%c", 39); dq = "\"" }
     if (q != "") {
       if (ch == "\\" && (q == dq || q == sq)) { out = out substr(line, i, 2); i += 2; continue }
       if (substr(line, i, length(q)) == q) { out = out q; i += length(q); q = ""; continue }
-      out = out ch; i++; continue
+      if (!(blank && (q == bq || length(q) == 3))) out = out ch
+      i++; continue
     }
     if (style == "hash" || style == "ini") {
       if (ch == "#") break
@@ -1078,8 +1105,8 @@ BEGIN { bq = sprintf("%c", 96); sq = sprintf("%c", 39); dq = "\"" }
 }
 '
 
-lint_strip_comments() { # <style> <file>
-  awk -v style="$1" "$LINT_STRIP_AWK" "$2"
+lint_strip_comments() { # <style> <file> [blank]
+  awk -v style="$1" -v blank="${3:-0}" "$LINT_STRIP_AWK" "$2"
 }
 
 # _lint_config_style <config file> — how that config format writes a comment
@@ -2035,9 +2062,13 @@ run_agree_record() {
   a=${t%% *}; b=""; [[ "$t" == *" "* ]] && b=${t#* }
   case "$k" in
     error_convention)
-      case "$a" in errors|wrap|logger|policy) ;; *) die "agree --record error_convention: the part is errors, wrap, logger or policy, got: $a" ;; esac
-      [[ -n "$b" ]] || die "agree --record error_convention: $a needs a value"
-      [[ "$a" != policy ]] || case "$b" in fail|retry|degrade) ;; *) die "agree --record error_convention: the policy is fail, retry or degrade, got: $b" ;; esac ;;
+      # "<language> <part> <value>": one repository can hold several languages
+      [[ "$a" =~ ^[a-z][a-z0-9-]*$ && "$b" == *" "* ]] \
+        || die "agree --record error_convention: \"<language> <part> <value>\", got: $t"
+      local part=${b%% *} val=${b#* }
+      case "$part" in errors|wrap|logger|policy) ;; *) die "agree --record error_convention: the part is errors, wrap, logger or policy, got: $part" ;; esac
+      [[ -n "${val// /}" ]] || die "agree --record error_convention: $part needs a value"
+      [[ "$part" != policy ]] || case "$val" in fail|retry|degrade) ;; *) die "agree --record error_convention: the policy is fail, retry or degrade, got: $val" ;; esac ;;
     layers)
       case "$a" in core|adapter|edge) ;; *) die "agree --record layers: the role is core, adapter or edge, got: $a" ;; esac
       [[ -n "$b" ]] || die "agree --record layers: no such path under the root: (none)"
@@ -2344,8 +2375,9 @@ report_layers() {
   [[ -f "$OVERRIDE_FILE" ]] || return 0
   local item v cores infra debt id
   while IFS= read -r item; do
-    [[ "$item" == "policy "* ]] || continue
-    v=${item#policy }
+    # "<language> policy <value>"
+    [[ "$item" == *" policy "* ]] || continue
+    v=${item#* policy }
     case "$v" in
       fail|retry|degrade) ;;
       *) echo "doctor: $OVERRIDE_FILE: error_convention policy must be fail, retry or degrade, got: $v" >&2 ;;
@@ -2359,7 +2391,10 @@ report_layers() {
     [[ "$item" == *" "* ]] && printf '%s %s\n' "$(canonical_path "${item%% *}")" "${item#* }"; done)
   : > "$LINT_TMP/layer-rows"
   for id in $ids; do
-    boundaries_mapped "$id" && boundaries_rows "$id" >> "$LINT_TMP/layer-rows"
+    boundaries_mapped "$id" || continue
+    # each language's own exclusions and test pattern, not the last one's
+    lang_configure "$id" || continue
+    boundaries_rows "$id" >> "$LINT_TMP/layer-rows"
   done
   LC_ALL=C sort -u "$LINT_TMP/layer-rows" | CORES="$cores" INFRA="$infra" DEBT="$debt" awk -F'\t' '
     function under(u, p) { return p == "." || u == p || index(u, p "/") == 1 }

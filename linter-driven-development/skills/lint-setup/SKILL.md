@@ -274,8 +274,11 @@ that `bash <this skill dir>/../../scripts/ldd-lint.sh agree --root <dir> --recor
 prints; it checks the item (a role, a path that exists, a policy value) and runs no
 linter:
 
-- `error_convention`: one item per part, `"<part> <value>"`: `errors`, `wrap`,
-  `logger`, `policy`;
+- `error_convention`: one item per language and part,
+  `"<language> <part> <value>"`, with the language id of the doctor's rows (`go`,
+  `python`, `typescript`) and the part `errors`, `wrap`, `logger` or `policy`, for
+  example `"python logger structlog"`. A project with two languages has a convention
+  for each;
 - `layers`: one item per path, `"<role> <path>"`, role `core`, `adapter` or `edge`;
 - `infrastructure`: one item per infrastructure module that the core must not
   import, `"<module>"`;
@@ -454,6 +457,8 @@ the house convention for errors.
       `boundary_rules:`. With no
       `agreed` line, write `agreed: []`. Write only the key lines and the copied
       lines. Keep the other keys of the file (for example `file_max_lines`). Keep the
+      `error_convention` items of each language that this run did not map: another
+      plugin's setup wrote them. Keep the
       line of each agreed rule that this run did not ask about, and replace the line
       of each rule that the user decided again. Replace the fingerprint lines of the
       linters that this run checked. Replace the `linters:` items of the linters that
@@ -485,7 +490,7 @@ linters:
 agreed:
   - "<linter> <rule> = <value> | <reason>"
 error_convention:
-  - "policy fail"
+  - "<language> policy fail"
 layers:
   - "core <path>"
 infrastructure:
