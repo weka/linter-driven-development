@@ -1,6 +1,6 @@
 ---
 type: guide
-description: how to start working with a linter-driven-development plugin — from setting up the linter and the one-line prompt that runs the whole workflow, through reviewing and fixing code you already wrote, to feeding it a plan, running it from a subagent, and sharing a repository between two language plugins
+description: how to start working with a linter-driven-development plugin — from setting up the linter, with the error-boundary rules it derives from the repository's layers, and the one-line prompt that runs the whole workflow, through reviewing and fixing code you already wrote, to feeding it a plan, running it from a subagent, and sharing a repository between two language plugins
 ---
 # Quick Start
 
@@ -40,19 +40,34 @@ fire. The command does this:
 1. It compares the linter setup of the project with the recommended one. It also
    checks the mutation testing tool that runs over each pure leaf type (gremlins for
    Go, mutmut for Python, StrykerJS for TypeScript).
-2. It shows each rule that needs a decision, with the recommended value, the
-   project's value and the finding count at each. When the mutation tool or its
-   task is missing, a row recommends a `mutate` task that installs and runs it.
-3. You agree per rule: take the recommended value, keep your own, give another
+2. It maps the error boundaries of R13 from the code. The gap linter's
+   `boundaries` subcommand lists each package's imports; the command sorts the
+   packages into the core, the adapters (they import a database driver, an HTTP
+   client, a cloud SDK or a broker) and the client-facing edges. It reads the house
+   convention: the error library, the wrapper, the logger and the failure policy
+   (fail by default). It scans three leaks: an error's text sent to a client
+   (`error-exposure`), an infrastructure error inspected above an adapter, and an
+   error inspected by its text (`error-text`). A repository with no layers and no
+   client skips this step and says why.
+3. It shows each rule that needs a decision, with the recommended value, the
+   project's value and the finding count at each. Each leak class is a row too: the
+   rule that would catch it, filled with the repository's own paths (`depguard` for
+   Go, an import-linter contract for Python, `no-restricted-imports` and
+   `no-restricted-syntax` selectors for TypeScript), with examples and a count. The
+   leaks that exist today are listed once, ranked, as work to track. When the
+   mutation tool or its task is missing, a row recommends a `mutate` task that
+   installs and runs it.
+4. You agree per rule: take the recommended value, keep your own, give another
    value, turn the rule off, or leave the value to your organization.
-4. It shows the edit plan as one diff per file, and the hooks that change for each
+5. It shows the edit plan as one diff per file, and the hooks that change for each
    teammate's commit.
-5. It edits only after you say yes to the plan. Then it records the agreement in
-   `.ldd-lint.yaml`.
+6. It edits only after you say yes to the plan. Then it records the agreement in
+   `.ldd-lint.yaml`, with the layer map and the house convention.
 
 An agreed rule is not asked about again. The mutation tool row has no record, so
 the command asks again while the tool is missing. `/go-ldd-status` shows a "Lint setup" line
-only after a setup ran and the linter no longer matches what you agreed. Run
+only after a setup ran and the linter no longer matches what you agreed, or a core
+package imports an infrastructure package that the layer map was agreed without. Run
 `/go-ldd-setup` again to agree the change or to restore the agreed value. A repository
 with more than one project takes a directory per project: `/go-ldd-setup web/ api/`.
 

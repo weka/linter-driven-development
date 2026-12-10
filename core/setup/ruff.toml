@@ -57,6 +57,33 @@ extend-select = [
   "PGH003",   # H1 suppressions: a bare # type: ignore names no rule
 ]
 
+# Two R13 settings that lint-setup fills from the repository, and writes only
+# after the user agrees:
+# - TRY400 and TRY401 find a logger by its name: a house logger that is not
+#   "logging" goes here, by its import path.
+#   logger-objects = ["<package>.log.logger"]
+# - R13 I2, the core imports no infrastructure. Two tools hold it: ruff's
+#   TID251 bans the standard-library modules (urllib.request, urllib.error,
+#   http.client) in a nested ruff.toml per core directory that extends this
+#   file:
+#     extend = "<path to this file>"
+#     [lint]
+#     extend-select = ["TID251"]
+#     [lint.flake8-tidy-imports.banned-api]
+#     "urllib.error".msg = "R13 I2: the adapter classifies transport failures"
+#   and an import-linter contract bans the top-level packages (import-linter
+#   cannot name a submodule of a package outside the project), in
+#   pyproject.toml:
+#     [tool.importlinter]
+#     root_packages = ["<package>"]
+#     include_external_packages = true
+#     [[tool.importlinter.contracts]]
+#     name = "R13 I2: the core imports no infrastructure"
+#     type = "forbidden"
+#     source_modules = ["<package>.<core module>"]
+#     forbidden_modules = ["<infrastructure module>"]
+#     allow_indirect_imports = true
+
 [lint.mccabe]
 max-complexity = 8
 

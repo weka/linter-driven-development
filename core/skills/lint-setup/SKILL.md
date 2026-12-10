@@ -35,8 +35,8 @@ the review keeps the limits of the rules.
   `git commit`, `git checkout`, `git stash`, `git reset` or `git clean`. Do not
   install a package.
 - **Headless:** when no user turn can come after step 5 (a headless run, or a run as
-  a subagent), print the table of step 5 and the plan of step 6, and stop. Edit
-  nothing.
+  a subagent), print the layer map of step 3b, the table of step 5 and the plan
+  of step 6, and stop. Edit nothing.
 </promise>
 
 <paths>
@@ -164,6 +164,125 @@ the review keeps the limits of the rules.
    for the language. When the language has no maintained tool, tell the user that R7
    uses a check by hand, and add no row in step 5.
 
+## 3b. Map the error boundaries
+
+R13 holds the error invariants. Three of them depend on where a codebase draws its
+layers: **I1** (no error's default text crosses a trust boundary), **I2** (no code
+above an adapter imports an infrastructure package to inspect its errors) and **I5**
+(errors are inspected by identity, kind or behaviour, never by text). This step
+derives the rules that hold them from the repository's own layers, so that step 4
+counts them and step 5 asks about them. It edits nothing: like every step before 6,
+it reads and runs the script. The per-language lists are in
+`<this skill dir>/boundaries.md`: read it in this step.
+
+1. **Map the layers.** Run
+   `bash <this skill dir>/../../scripts/ldd-lint.sh boundaries --root <dir>`. Each
+   row is: language, unit (a package directory or a file), import, origin (`local`,
+   `std`, `third-party` or `unknown`). Exit 2 after rows names a language it has no
+   import reader for: map that language by reading its imports.
+   - Classify each `std`, `third-party` and `unknown` import: **infrastructure**
+     (a database driver or ORM, an HTTP client or server, a cloud SDK, a broker or
+     queue client, a cache client), or not. Use the list in `boundaries.md`; judge
+     an import that the list does not name from its package's own description, and
+     say in the table that you judged it.
+   - Assign each unit a layer by its responsibility, not by its imports alone: its
+     directory and package names (`domain`, `model`, `service`, `usecase`;
+     `store`, `repository`, `client`, `adapter`; `handler`, `api`, `routes`,
+     `views`), what its code does, and which units call it. A unit whose job is to
+     talk to a dependency is an **adapter**, or an **edge** when it serves requests
+     (step 3b.3). A unit that holds business rules and that adapters or edges call
+     (`local` rows) is the **core**, also when it imports infrastructure: a domain
+     package that imports a driver only to inspect its error stays core, and that
+     import is an I2 violation (item 4), not a reason to call it an adapter. Name
+     the core by its directories, not file by file.
+   - **No layers and no client-facing edge:** a repository with no infrastructure
+     import and no edge (a library, a command-line tool that prints to its own
+     operator) skips the rest of this step. Say so in one line, with the reason, for
+     example "No layers to map: no unit imports infrastructure, and nothing serves a
+     client." The record gets no layer map.
+2. **Record the house convention.** Read the error package or library, the wrapper,
+   the logger and the failure policy that the code uses, from the imports and a
+   sample of the adapters and edges (`boundaries.md` names the common ones):
+   - `errors`: the error package or library, `wrap`: the wrapper (a library's wrap
+     function, or the repository's own helper), `logger`: the logger;
+   - `policy`: what an adapter does when a dependency fails: `fail`, `retry` or
+     `degrade`. The default is `fail`, as R13 says; propose another value only where
+     the code already retries or degrades on purpose.
+
+   When the code uses two styles for one part (two error libraries, two loggers),
+   show both with a count and two `file:line` examples each, and ask the user to pick
+   one. After the setup, a second style in new code is a must finding of R13's
+   review. Headless, propose the style with more uses and mark it as unconfirmed.
+3. **Find the client-facing edges.** The units that serve a client: HTTP or RPC
+   handlers, a public API client that answers a caller, a queue publisher, the views
+   that render text for a user. `boundaries.md` says how to recognise them. A
+   command-line tool that prints to its own operator, or a worker with no client, has
+   no edge: propose no exposure rule for it.
+4. **Scan the three high-risk leak classes.** Only these three; other classes only
+   when the user asks:
+   - **I1, error text across a trust boundary:**
+     `bash <this skill dir>/../../scripts/ldd-lint.sh error-exposure --root <dir> --tsv`.
+     A finding outside the edges of item 3 is a lead, not a finding: read it. A log
+     line is not a trust boundary; the script never reports one.
+   - **I2, infrastructure errors inspected above an adapter:** the core and edge rows
+     of item 1 whose import is infrastructure, or whose import holds a transport
+     error type: a type that `boundaries.md` lists as one, or the error class of the
+     repository's own API client. Read each one: an import that is used
+     to match an error (an identity test, a type test, a catch clause of its error
+     type) is a violation; another use of the package is a layering finding for the
+     review, not for this table.
+   - **I5, errors inspected by text:**
+     `bash <this skill dir>/../../scripts/ldd-lint.sh error-text --root <dir> --tsv`.
+     Exit 2 names a language whose linter config holds the check, or that has no
+     pattern: count the linter's rule for it in step 4.
+5. **Propose, per leak class, one row for step 5's table.** Each row names the rule
+   that catches the class, the paths the template is filled with, two or three
+   `file:line` examples, and the finding count. The templates are in the recommended
+   configs, commented out, and `boundaries.md` shows each filled in:
+   - I2: the boundary rules of the language, scoped to the core of item 1, with the
+     infrastructure imports and the transport error types of item 4 as their deny
+     list;
+   - I1: the exposure rule of the language, scoped to the edges of item 3, where the
+     language's linter has one; else `ldd-lint.sh error-exposure` stays the check;
+   - I5: the rule that the recommended config already enables, or the
+     `error-text` gap check.
+
+   Two settings come from item 2, not from a leak: the house wrapper goes where the
+   linter learns it (`boundaries.md` names the key per linter), and so does the
+   detected logger. Each is one more row of step 5's table.
+6. **Existing violations come back once.** List the must violations that the scan
+   found, ranked by risk: I1 first, then I2, then I5. Show them once, in step 5,
+   under the table, as tracked work: the plan in step 6 offers to write them where
+   the team tracks work, and the record lists each I2 import in `boundary_debt`, so
+   that the doctor does not report it again. They are not findings of every session:
+   R13's review sees them only where a change edits that code.
+
+The record of this step, written in step 6 with the other keys. Each item is a line
+that `bash <this skill dir>/../../scripts/ldd-lint.sh agree --root <dir> --record <key> '<text>'`
+prints; it checks the item (a role, a path that exists, a policy value) and runs no
+linter:
+
+- `error_convention`: one item per language and part,
+  `"<language> <part> <value>"`, with the language id of the doctor's rows (`go`,
+  `python`, `typescript`) and the part `errors`, `wrap`, `logger` or `policy`, for
+  example `"python logger structlog"`. A project with two languages has a convention
+  for each;
+- `layers`: one item per path, `"<role> <path>"`, role `core`, `adapter` or `edge`;
+- `infrastructure`: one item per infrastructure module that the core must not
+  import, `"<module>"`;
+- `boundary_debt`: one item per tracked I2 violation, `"<unit> <module>"`;
+- `boundary_rules`: one item per step 3b row that the user declined,
+  `"<rule> = <off|org> | <reason>"`, for example
+  `"depguard core-no-infrastructure = off | the team bans imports in review"`.
+
+The doctor reads these keys: an import of an `infrastructure` module in a `core`
+path that no `boundary_debt` item names is drift (`doctor: <unit> imports <module>,
+infrastructure, in the core (R13 I2); the layer map was agreed without it`), and so
+is a `policy` other than `fail`, `retry` or `degrade`. The plan of step 6 also adds
+one line to the repository's coding standards (its `CLAUDE.md`, `AGENTS.md` or
+conventions doc, whichever it has) that points to these keys of `.ldd-lint.yaml` as
+the house convention for errors.
+
 ## 4. Count the findings
 
 1. **Say the time cost first.** Before the first run, tell the user how long one run
@@ -201,6 +320,15 @@ the review keeps the limits of the rules.
      that installs it and runs it over one leaf". Its choices
      are `recommended` and `off`, and the default is `recommended`. This row gets no
      record line, so the next setup asks again while the tool is missing.
+   - each proposal row of step 3b: the rule, the paths it is filled with, two or
+     three `file:line` examples and the finding count. Its choices are
+     `recommended` (write the filled rule), `off` and `org`; the default is
+     `recommended`. `off` and `org` get a `boundary_rules` record line, written with
+     `agree --record`, never with `agree --rule`: these rules have no doctor row. A
+     rule that a `boundary_rules` line names gets no row in a later setup, unless the
+     layer map changed (a new core path or a new infrastructure module). A rule of a step 3b row that the repository's config already
+     holds at the same paths needs no row. The existing violations of step 3b.6 go
+     in one list under the table, ranked I1, I2, I5.
 
    Say each row in plain words: what the rule limits, the project's value, the
    recommended value, and the finding count at each. For example: "Function
@@ -238,8 +366,8 @@ the review keeps the limits of the rules.
       lint-fixer does not find the file, so never offer the file alone.
 
    The per-rule choices apply in each step.
-5. Headless: print the tables and the plan of step 6 with the default choices, and
-   stop.
+5. Headless: print the layer map of step 3b, the tables and the plan of step 6 with
+   the default choices, and stop.
 
 ## 6. Show the edit plan, then edit
 
@@ -309,16 +437,23 @@ the review keeps the limits of the rules.
       (write `agreed: []`), and say the same for the project.
    6. With a strict file, its line:
       `bash <this skill dir>/../../scripts/ldd-lint.sh agree --root <dir> --lint-config <linter> <strict file>`.
+      With a layer map or a house convention from step 3b, one line per item:
+      `bash <this skill dir>/../../scripts/ldd-lint.sh agree --root <dir> --record <key> '<text>'`.
    7. **Write the record last.** Copy each line that `agree` printed unchanged, under
-      its key: `agreed:`, `lint_config:`, `lint_fingerprint:` or `linters:`. With no
+      its key: `agreed:`, `lint_config:`, `lint_fingerprint:`, `linters:`,
+      `error_convention:`, `layers:`, `infrastructure:`, `boundary_debt:` or
+      `boundary_rules:`. With no
       `agreed` line, write `agreed: []`. Write only the key lines and the copied
       lines. Keep the other keys of the file (for example `file_max_lines`). Keep the
+      `error_convention` items of each language that this run did not map: another
+      plugin's setup wrote them. Keep the
       line of each agreed rule that this run did not ask about, and replace the line
       of each rule that the user decided again. Replace the fingerprint lines of the
       linters that this run checked. Replace the `linters:` items of the linters that
       `agree --linters` printed. Remove the `lint_config` item of a linter whose
       strict file the plan drops, and replace the item of a linter whose strict file
-      the plan renames. Keep every other item: another plugin owns the items of a
+      the plan renames. Replace the items of a step 3b key that this run decided
+      again. Keep every other item: another plugin owns the items of a
       linter that this plugin does not report.
 9. `agree` changes each ` | ` in a reason to ` / `. When a printed line is not the
    line in the plan, show the difference before you write the record.
@@ -342,6 +477,12 @@ linters:
   - "<linter>"
 agreed:
   - "<linter> <rule> = <value> | <reason>"
+error_convention:
+  - "<language> policy fail"
+layers:
+  - "core <path>"
+infrastructure:
+  - "<module>"
 ```
 
 ## 7. Verify

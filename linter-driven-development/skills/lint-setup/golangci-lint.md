@@ -71,6 +71,11 @@ from the version on PATH, and that the pinned version can enable other linters.
    cannot count, and name the first `typecheck` error of `<tmp>/a.txt`. The user
    fixes the build first.
 
+**The derived rules of step 3b** go into the copy of run A too: `depguard` and
+`forbidigo` with the filled rules of `boundaries.md`, and the
+`wrapcheck.extra-ignore-sigs` of the house wrapper. The counts of `depguard` and of
+the forbidigo findings whose text holds `R13 I2` add up to the I2 count of its row.
+
 **Run B, the project's own config:** the same command with `-c <the project's config>`.
 When the config has an `issues.new*` key or `issues.fix`, use a copy without them,
 made as in run A. Never run golangci-lint before step 6 without `--fix=false`. A

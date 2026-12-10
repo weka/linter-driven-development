@@ -21,6 +21,25 @@
 #                          test files are left out. Exits 2 after its findings
 #                          when a language in scope has no pattern: that
 #                          language was not measured, so no finding is not clean
+#   error-exposure         lines that write an error's default text where a
+#                          client reads it: a response, an HTTP or RPC status,
+#                          a rendered view (R13 I1); a log line never counts,
+#                          and test files are left out. A tripwire: the
+#                          review's question on I1 judges the rest. Python
+#                          needs python3 (it reads the syntax tree). Exits 2
+#                          after its findings when a language in scope has no
+#                          check, or python3 is missing
+#   boundaries             the import map: one row per source unit (the
+#                          directory, where a package is a directory; else
+#                          the file) and module it
+#                          imports, always as tab-separated rows on stdout:
+#                          language TAB unit TAB import TAB origin, where
+#                          origin is local, std, third-party or unknown (a
+#                          Python module with no python3 to tell the standard
+#                          library). Test files are left out. Sorted, so two
+#                          runs over one tree print the same rows. Exits 2
+#                          after its rows when a language in scope has no
+#                          import reader
 #   --over-limit           package-size: leave out the warning zone; list only
 #                          the directories at or over the limit
 #   doctor                 per language of the repository, each rule of the
@@ -61,6 +80,10 @@
 #                          lint_config item of that linter
 #   --lint-config <linter> <path>  agree: the line that names a config file
 #                          for that linter
+#   --record <key> <text>  agree: one item of a key of the layer map and the
+#                          house convention (error_convention, layers,
+#                          infrastructure, boundary_debt, boundary_rules),
+#                          checked (below)
 #   --glob <pattern>       source-file glob, for a language the table does not
 #                          know (Python block below)
 #   --test-re <ERE>        test-file pattern over relative paths
@@ -153,6 +176,29 @@
 #                     stderr, once per file. It ignores an item of a linter the
 #                     run does not report, and an item of a linter that reports
 #                     its settings: the rows of that linter show a changed value.
+#   error_convention  "<language> <part> <value>", the house convention of R13
+#                     that the setup recorded, per language (two languages can
+#                     share one record): errors (the error package or library),
+#                     wrap (the wrapper), logger, and policy (fail, retry or
+#                     degrade). The doctor warns about a policy item with
+#                     another value.
+#   layers            "<role> <path>", role core, adapter or edge: the layer
+#                     map of R13. A path is a directory or a file; a unit is in
+#                     it when the unit is the path or lies below it.
+#   infrastructure    "<module>", a module the setup classified as
+#                     infrastructure; an import is that module or below it
+#                     ("/" or "." after the name), whatever its origin: a
+#                     repository-owned SDK can be infrastructure too
+#   boundary_debt     "<unit> <module>", an import of infrastructure in the
+#                     core that the team tracks as work. When the record has a
+#                     core path and an infrastructure item, the doctor prints
+#                     "doctor: <unit> imports <module>, infrastructure, in the
+#                     core (R13 I2); the layer map was agreed without it" on
+#                     stderr, once per unit and module, for each import that
+#                     no boundary_debt item names.
+#   boundary_rules    "<rule> = <off|org> | <reason>", a rule that the setup
+#                     derived from the layer map and the team declined; the
+#                     doctor does not read it.
 #   linters           "<linter>", one item per linter the setup covers, also a
 #                     linter with no item in another key (a setup that took every
 #                     recommended value has none). doctor --brief counts the rows
@@ -193,6 +239,16 @@
 #   agree --lint-config <linter> <path>
 #       "<linter> <path>"; the linter must be one that this plugin checks, and
 #       the path a file inside the git work tree of the project
+#   agree --record <key> <text>
+#       "<text>", one item of that key, checked first: error_convention takes
+#       "<language> <part> <value>" with part errors, wrap, logger or policy, and a policy
+#       of fail, retry or degrade; layers takes "<role> <path>" with role core,
+#       adapter or edge and a path that exists under the root, written as the
+#       import map writes it (no "./", no trailing "/"); infrastructure
+#       takes one module name; boundary_debt takes "<unit> <module>" with a unit
+#       that exists; boundary_rules takes "<rule> = <off|org> | <reason>", a
+#       derived rule the team declined. It runs no linter, and it cannot combine with the other
+#       agree options
 #   agree --linters
 #       "<linter>" for each linter this run reports and checked, one line each.
 #       A linter whose row of rule "-" is cannot verify gets no line. When no linter
@@ -232,6 +288,8 @@
 #   a row of any state whose agreed value changed: its current ends in
 #     "; agreed: <value>"
 #   a config file that changed since the setup was agreed
+#   an import of infrastructure in the core that the layer map was agreed
+#     without
 # A row of rule "-" that cannot verify, for a cause that is the same in every
 # clone (the linter rejects the config, the agreed config is gone), gives the
 # last line in place of a count. A linter that is not installed on this machine,
@@ -288,6 +346,8 @@ AGREE_FINGERPRINT=0
 AGREE_LINTERS=0
 AGREE_CONFIG_LINTER=""
 AGREE_CONFIG_PATH=""
+AGREE_RECORD_KEY=""
+AGREE_RECORD_TEXT=""
 AGREE_SET=""
 LINTER_SET=0
 OPT_CONFIG=""
@@ -302,7 +362,7 @@ value() { (( $2 >= 2 )) || die "$1 needs a value"; }
 
 while (( $# > 0 )); do
   case "$1" in
-    file-length|package-size|error-text|doctor|agree) [[ -n "$SUBCOMMAND" ]] && die "one subcommand, got also: $1"; SUBCOMMAND="$1"; shift ;;
+    file-length|package-size|error-text|error-exposure|boundaries|doctor|agree) [[ -n "$SUBCOMMAND" ]] && die "one subcommand, got also: $1"; SUBCOMMAND="$1"; shift ;;
     --root)    value "$1" $#; ROOT="$2"; shift 2 ;;
     --files)   value "$1" $#; FILES_LIST="$2"; shift 2 ;;
     --tsv)     TSV=1; shift ;;
@@ -316,6 +376,8 @@ while (( $# > 0 )); do
     --linters)     AGREE_LINTERS=1; AGREE_SET="$AGREE_SET $1"; shift ;;
     --lint-config) (( $# >= 3 )) || die "$1 needs a linter and a path"
                    AGREE_CONFIG_LINTER="$2"; AGREE_CONFIG_PATH="$3"; AGREE_SET="$AGREE_SET $1"; shift 3 ;;
+    --record)  (( $# >= 3 )) || die "$1 needs a key and a text"
+               AGREE_RECORD_KEY="$2"; AGREE_RECORD_TEXT="$3"; AGREE_SET="$AGREE_SET $1"; shift 3 ;;
     --config)  value "$1" $#; OPT_CONFIG="$2"; shift 2 ;;
     --brief)   BRIEF=1; shift ;;
     --glob)    value "$1" $#; OPT_GLOB="$2"; shift 2 ;;
@@ -324,7 +386,7 @@ while (( $# > 0 )); do
     *)         die "unknown argument: $1 (see --help)" ;;
   esac
 done
-[[ -n "$SUBCOMMAND" ]] || die "name a subcommand: file-length, package-size, error-text, doctor or agree (see --help)"
+[[ -n "$SUBCOMMAND" ]] || die "name a subcommand: file-length, package-size, error-text, error-exposure, boundaries, doctor or agree (see --help)"
 [[ -z "$AGREE_SET" || "$SUBCOMMAND" == agree ]] || die "only agree takes:$AGREE_SET"
 [[ -z "$OPT_CONFIG" || "$SUBCOMMAND" == doctor || "$SUBCOMMAND" == agree ]] || die "only doctor and agree take --config"
 (( ! LINTER_SET )) || [[ "$SUBCOMMAND" == agree || ( "$SUBCOMMAND" == doctor && -n "$OPT_CONFIG" ) ]] \
@@ -588,9 +650,12 @@ lang_is_test() {
 # purpose, the same in every rendering.
 #
 #   lint_comment_style <id>         c (// and /* */), d (also /+ +/) or hash (#)
-#   lint_strip_comments <style> <file>  the file with every comment removed and
-#                                   string literals kept, one output line per
-#                                   input line: a comment-only line prints empty.
+#   lint_strip_comments <style> <file> [blank]  the file with every comment
+#                                   removed and string literals kept, one output
+#                                   line per input line: a comment-only line
+#                                   prints empty. With blank 1, the text inside a
+#                                   string that can span lines (a backtick
+#                                   string, a triple-quoted string) is dropped.
 #                                   Styles: c, d, hash (# and triple-quoted
 #                                   strings), ini (# and a leading ;)
 #   lint_package_skip_re <id>       ERE over a relative path: source files a
@@ -600,6 +665,30 @@ lang_is_test() {
 #                                   a branch on an error's message text (R13);
 #                                   "" for a language whose linter config holds
 #                                   it, or that has no pattern
+#   lint_error_exposure_mode <id>   how error-exposure reads the language: re
+#                                   (lint_error_exposure_re over each code
+#                                   line), ast (lint_error_exposure_ast, which
+#                                   needs python3), or "" for no check
+#   lint_error_exposure_re <id>     ERE over a code line with comments removed:
+#                                   an error's default text written into a
+#                                   response, a status or a rendered view (R13
+#                                   I1); lint_error_exposure_skip_re <id> the
+#                                   lines that are log calls, never a finding
+#   lint_error_exposure_ast         reads "path" lines on stdin and prints
+#                                   "path TAB line TAB excerpt" for each error
+#                                   text that flows into a response, an HTTP
+#                                   exception or a template (Python, by AST)
+#   lint_imports <id> <file>        the import specifiers of a source file, one
+#                                   per line, in file order: a Go import path,
+#                                   a Python module ("." first when relative),
+#                                   a JavaScript or TypeScript module specifier;
+#                                   nothing for a language with no reader
+#   lint_import_origin <id> <spec>  local, std, third-party or unknown: where an
+#                                   import comes from, as boundaries reports it;
+#                                   reads LINT_LOCAL_NAMES, the local module
+#                                   roots lint_local_names <id> lists, and for
+#                                   Python LINT_PY_STD, which
+#                                   lint_py_std_load fills once
 #   lint_file_length_rule <id>      "<rule> in <config file>" when a linter config
 #                                   at the repository root names a file-length
 #                                   rule outside a comment, else
@@ -713,6 +802,289 @@ lint_error_text_re() {
   return 0
 }
 
+# ---------- error exposure (R13 I1) ----------
+# A tripwire: an error's default text written where a client reads it. A log
+# line is not a trust boundary, so a line that is a log call never fires. The
+# review's question on I1 judges what a pattern cannot see.
+lint_error_exposure_mode() {
+  case "$1" in
+    go|typescript|javascript) printf 're' ;;
+    python)                   printf 'ast' ;;
+  esac
+  return 0
+}
+
+# Go: http.Error, a gRPC status, a JSON or text body of gin, echo or fiber, a
+# map or struct field named for an error, and a raw write to the response
+# writer, each built from err.Error() (or, for a format call, from an err
+# argument). TypeScript and JavaScript: an error's message or stack in a JSX
+# expression, in res.send/json/end/write (Express, Fastify's reply), in
+# Response.json or new Response, or in a Koa body.
+lint_error_exposure_re() {
+  local ev='(e|err|error|ex|exc|exception|reason)'
+  case "$1" in
+    go)
+      printf '%s' 'http\.Error\([^,]+,[^;]*\.Error\(\)|status\.(Error|New)\(codes\.[A-Za-z]+,[^;]*\.Error\(\)|status\.(Errorf|Newf)\(codes\.[A-Za-z]+,[^;]*,[[:space:]]*(err|e)[),]|\.(JSON|IndentedJSON|PureJSON|String|XML|AbortWithStatusJSON|AbortWithError|SendString)\([^;]*\.Error\(\)|"(error|err|message|msg|detail|details|reason)"[[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)|(Error|Err|Message|Msg|Detail|Details|Reason)[[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)|\.Write\(\[\]byte\([^;]*\.Error\(\)|(io\.WriteString|fmt\.Fprint[a-z]*)\((w|rw|resp|writer|c\.Writer|c\.Response\(\))[,)][^;]*(\.Error\(\)|,[[:space:]]*(err|e)[),])' ;;
+    typescript|javascript)
+      printf '%s' "(^|[^\$])\\{[[:space:]]*$ev\\??\\.(message|stack)[[:space:]]*\\}|(res|reply|response)\\.(status\\([^)]*\\)\\.|code\\([^)]*\\)\\.)?(send|json|end|write)\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(Response|NextResponse)\\.json\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|new[[:space:]]+Response\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|ctx\\.body[[:space:]]*=.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)" ;;
+  esac
+  return 0
+}
+
+lint_error_exposure_skip_re() {
+  case "$1" in
+    # a logger receiver: a logger package or variable, or a field named for
+    # one (s.logger.Error, h.log.Info); never a method name alone, which
+    # would also match fmt.Errorf("...") wrapping an error into a response
+    go)                    printf '%s' '(^|[^A-Za-z0-9_.])(log|slog|logger|logrus|zap|zerolog|klog|glog|l|lg|sugar)\.[A-Za-z]+\(|\.(log|logger|Log|Logger|lg|sugar)(\(\))?\.[A-Za-z]+\(|Fields\{' ;;
+    typescript|javascript) printf '%s' '(^|[^A-Za-z0-9_$])(console|logger|log|pino|winston)\.[A-Za-z]+\(' ;;
+  esac
+  return 0
+}
+
+# LINT_EXPOSURE_PY: names bound by "except ... as <name>" in a function are
+# its caught errors. A caught error's text is str() or repr() of it, an
+# f-string or a format that holds it, its args or message, and anywhere the
+# text of traceback.format_exc() or format_exception(). A finding is such
+# text inside a sink: an HTTP exception or response (FastAPI, Starlette,
+# Flask, Django, aiohttp), a template render, abort(), any call that takes a
+# status, status_code or http_status keyword or a named status as an argument
+# (HTTPStatus.NOT_FOUND, status.HTTP_404_NOT_FOUND: a house response helper or
+# exception; a call to a log method such as error or info is not one, so a
+# structured log line with a status field never fires), or a dict returned by a
+# route handler (a function under a decorator named for an HTTP method or a
+# route). A logging call is never a sink.
+LINT_EXPOSURE_PY='
+import ast, sys
+SINKS = {"HTTPException", "JSONResponse", "PlainTextResponse", "HTMLResponse", "Response",
+         "ORJSONResponse", "UJSONResponse", "abort", "jsonify", "make_response",
+         "render_template", "render_template_string", "TemplateResponse", "render",
+         "HttpResponse", "JsonResponse", "HttpResponseBadRequest", "HttpResponseServerError",
+         "HttpResponseNotFound", "HttpResponseForbidden", "json_response",
+         "HTTPBadRequest", "HTTPInternalServerError", "HTTPNotFound", "HTTPConflict",
+         "WebSocketException", "HTTPError"}
+ROUTE = {"get", "post", "put", "patch", "delete", "head", "options", "route", "api_route", "websocket"}
+STATUS = {"status", "status_code", "http_status"}
+LOG = {"debug", "info", "warning", "warn", "error", "exception", "critical", "fatal", "log", "msg"}
+TB = {"format_exc", "format_exception", "format_exception_only", "format_tb"}
+def name_of(f):
+    if isinstance(f, ast.Name): return f.id
+    if isinstance(f, ast.Attribute): return f.attr
+    return ""
+def tainted(node, caught):
+    for n in ast.walk(node):
+        if isinstance(n, ast.Call):
+            fn = name_of(n.func)
+            if fn in ("str", "repr", "format") and any(isinstance(a, ast.Name) and a.id in caught for a in n.args):
+                return True
+            if fn in TB: return True
+        if isinstance(n, ast.FormattedValue) and isinstance(n.value, ast.Name) and n.value.id in caught:
+            return True
+        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Mod) and isinstance(n.left, ast.Constant) \
+           and isinstance(n.left.value, str) and any(isinstance(x, ast.Name) and x.id in caught for x in ast.walk(n.right)):
+            return True
+        if isinstance(n, ast.Attribute) and n.attr in ("args", "message", "msg", "detail") \
+           and isinstance(n.value, ast.Name) and n.value.id in caught:
+            return True
+    return False
+def named_status(a):
+    if not isinstance(a, ast.Attribute): return False
+    base = name_of(a.value)
+    return base == "HTTPStatus" or (base == "status" and a.attr.startswith("HTTP_"))
+def route(fn):
+    for d in fn.decorator_list:
+        f = d.func if isinstance(d, ast.Call) else d
+        if isinstance(f, ast.Attribute) and f.attr in ROUTE: return True
+    return False
+def scan(path, out):
+    try:
+        src = open(path, encoding="utf-8", errors="replace").read()
+        tree = ast.parse(src, path)
+    except (SyntaxError, ValueError, OSError):
+        return
+    lines = src.splitlines()
+    seen = set()
+    def hit(node):
+        ln = node.lineno
+        if ln in seen: return
+        seen.add(ln)
+        text = lines[ln - 1].strip()[:120] if ln <= len(lines) else ""
+        out.append((path, ln, text))
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)): continue
+        caught = {h.name for h in ast.walk(fn) if isinstance(h, ast.ExceptHandler) and h.name}
+        is_route = route(fn)
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call) and (name_of(n.func) in SINKS or (name_of(n.func) not in LOG and (any(k.arg in STATUS for k in n.keywords) or any(named_status(a) for a in n.args)))):
+                if any(tainted(a, caught) for a in list(n.args) + [k.value for k in n.keywords]):
+                    hit(n)
+            elif is_route and isinstance(n, ast.Return) and isinstance(n.value, ast.Dict):
+                if any(v is not None and tainted(v, caught) for v in n.value.values):
+                    hit(n)
+out = []
+for p in sys.stdin.read().splitlines():
+    if p: scan(p, out)
+for path, ln, text in sorted(out):
+    print(path + "\t" + str(ln) + "\t" + text)
+'
+
+lint_error_exposure_ast() {
+  python3 -I -c "$LINT_EXPOSURE_PY"
+}
+
+# ---------- boundaries ----------
+# lint_imports reads the file with comments removed, so an import named in a
+# comment is not an import. Go reads only up to the first declaration, where
+# its imports end. Python and TypeScript drop the text of long strings
+# (triple-quoted, backtick), so an import named in a docstring is not one; a
+# TypeScript static import must start its statement, so "import ... from"
+# inside a quoted string is not one either, and a require() or import() call
+# may put its module on the next line. Go: the path of each import line or import block
+# item. Python: the module of "import a.b" (each name of a list) and of
+# "from a.b import c"; a relative module keeps its dots. JavaScript and
+# TypeScript: the specifier of import ... from, a bare import, export ...
+# from, require() and import().
+lint_imports() { # <id> <file>
+  case "$1" in
+    go)
+      # Go puts every import before the first declaration, so the reader
+      # stops there: a raw string below it that holds an import line is never
+      # read. A path may be quoted with double quotes or backticks.
+      lint_strip_comments c "$2" | awk -v bq='`' '
+        !block && /^(func|var|const|type)([[:space:](]|$)/ { exit }
+        /^[[:space:]]*import[[:space:]]*\(/ { block = 1; next }
+        block && /^[[:space:]]*\)/ { block = 0; next }
+        block || /^[[:space:]]*import[[:space:]]/ {
+          if (match($0, /"[^"]+"/)) print substr($0, RSTART + 1, RLENGTH - 2)
+          else if (match($0, bq "[^" bq "]+" bq)) print substr($0, RSTART + 1, RLENGTH - 2)
+        }' ;;
+    python)
+      lint_strip_comments hash "$2" 1 | awk '
+        /^[[:space:]]*from[[:space:]]+[.A-Za-z_]/ {
+          s = $0; sub(/^[[:space:]]*from[[:space:]]+/, "", s); sub(/[[:space:]].*$/, "", s); print s; next
+        }
+        /^[[:space:]]*import[[:space:]]+[A-Za-z_]/ {
+          s = $0; sub(/^[[:space:]]*import[[:space:]]+/, "", s); sub(/[;(].*$/, "", s)
+          n = split(s, parts, ",")
+          for (i = 1; i <= n; i++) { p = parts[i]; sub(/^[[:space:]]+/, "", p); sub(/[[:space:]].*$/, "", p); if (p != "") print p }
+        }' ;;
+    typescript|javascript)
+      # a static import starts its statement (import ... from, a bare import,
+      # export ... from, or the "} from" line of a multi-line import); a
+      # require() or import() call may sit anywhere in an expression
+      lint_strip_comments c "$2" 1 | awk -v q="'" '
+        function spec(s) { sub("^[^\"" q "]*[\"" q "]", "", s); sub("[\"" q "].*$", "", s); return s }
+        /^[[:space:]]*(import|export)[[:space:]]/ || /^[[:space:]]*}[[:space:]]*from[[:space:]]*["\047]/ {
+          s = $0
+          if (match(s, /(^|[^A-Za-z0-9_$.])from[[:space:]]*["\047][^"\047]+["\047]/)) { print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) }
+          else if (match(s, /^[[:space:]]*import[[:space:]]*["\047][^"\047]+["\047]/)) { print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) }
+        }
+        # a call whose module is on the next line: join the two lines
+        carry != "" { $0 = carry " " $0; carry = "" }
+        /(^|[^A-Za-z0-9_$.])(require|import)[[:space:]]*\([[:space:]]*$/ { carry = $0; next }
+        { s = $0
+          while (match(s, /(^|[^A-Za-z0-9_$.])(require|import)[[:space:]]*\([[:space:]]*["\047][^"\047]+["\047]/)) {
+            print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH)
+          } }' ;;
+  esac
+  return 0
+}
+
+# lint_local_names <id> — the names that mark an import as local, one per
+# line. Go: the module path of each go.mod of the repository. Python: each
+# name directly under an import root (the repository root, src/, a directory
+# with a pyproject.toml, setup.py or setup.cfg). JavaScript and TypeScript: the path aliases of a
+# tsconfig or jsconfig at the root, exact or wildcard ("@/x", "~/x" and "#x"
+# are always local).
+lint_local_names() { # <id>
+  case "$1" in
+    go)
+      list_repo | grep -E '(^|/)go\.mod$' | while IFS= read -r m; do
+        awk '$1 == "module" { print $2; exit }' "./$m"
+      done ;;
+    python)
+      awk -F'\t' '$1 == "python" { print $2 }' "$INVENTORY" "$SCOPE" | LC_ALL=C sort -u > "$LINT_TMP/py-files"
+      # the import roots: the repository root, src/, and each directory that
+      # holds a pyproject.toml, setup.py or setup.cfg; a name directly under a
+      # root is local
+      { printf '.\nsrc\n'
+        list_repo | grep -E '(^|/)(pyproject\.toml|setup\.py|setup\.cfg)$' | while IFS= read -r m; do dir_of "$m"; done
+      } | LC_ALL=C sort -u > "$LINT_TMP/py-roots"
+      # a nested package's name is not a root name: shop/http/ must not make
+      # "import http.client" local
+      awk 'NR == FNR { root[$0] = 1; next }
+        { n = split($0, c, "/"); d = "."
+          for (i = 1; i <= n; i++) {
+            name = c[i]; if (i == n) sub(/\.py$/, "", name)
+            if (d in root) print name
+            d = (d == ".") ? c[i] : d "/" c[i]
+          } }' "$LINT_TMP/py-roots" "$LINT_TMP/py-files" ;;
+    typescript|javascript)
+      for f in tsconfig.json jsconfig.json tsconfig.base.json; do
+        [[ -f "$f" ]] || continue
+        # each key of "paths", exact ("@client") or wildcard ("@w/*", read as "@w")
+        tr -d '\n' < "$f" | awk '{
+          s = $0; p = index(s, "\"paths\""); if (!p) exit
+          s = substr(s, p + 7); s = substr(s, index(s, "{") + 1); d = 1; out = ""
+          for (i = 1; i <= length(s) && d > 0; i++) { c = substr(s, i, 1); if (c == "{") d++; if (c == "}") d--; if (d == 1) out = out c }
+          while (match(out, /"[^"]+"[[:space:]]*:/)) {
+            k = substr(out, RSTART + 1, RLENGTH - 1); sub(/"[[:space:]]*:$/, "", k); sub(/\/?\*$/, "", k)
+            if (k != "") print k
+            out = substr(out, RSTART + RLENGTH)
+          } }'
+      done ;;
+  esac | awk 'NF && !seen[$0]++'
+}
+
+# The modules of the Python standard library, from the python3 on PATH; the
+# list stays empty without one, and every non-local module is then unknown.
+LINT_PY_STD=""
+LINT_PY_STD_READ=0
+LINT_NODE_STD=" assert async_hooks buffer child_process cluster console constants crypto dgram diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks process punycode querystring readline repl stream string_decoder sys timers tls trace_events tty url util v8 vm wasi worker_threads zlib "
+
+# lint_py_std_load — fill LINT_PY_STD once. Call it directly, never in a
+# command substitution: a subshell would drop the list, and each import would
+# start python3 again.
+lint_py_std_load() {
+  (( LINT_PY_STD_READ )) && return 0
+  LINT_PY_STD_READ=1
+  LINT_PY_STD=$(python3 -I -c 'import sys; print(" ".join(sorted(getattr(sys, "stdlib_module_names", ()))))' 2>/dev/null || true)
+  [[ -n "$LINT_PY_STD" ]] && LINT_PY_STD=" $LINT_PY_STD "
+  return 0
+}
+
+lint_import_origin() { # <id> <spec>
+  local id="$1" s="$2" top l
+  case "$id" in
+    go)
+      while IFS= read -r l; do
+        [[ -n "$l" ]] || continue
+        [[ "$s" == "$l" || "$s" == "$l/"* ]] && { printf 'local'; return 0; }
+      done <<< "$LINT_LOCAL_NAMES"
+      top=${s%%/*}
+      if [[ "$top" == *.* ]]; then printf 'third-party'; else printf 'std'; fi ;;
+    python)
+      [[ "$s" == .* ]] && { printf 'local'; return 0; }
+      top=${s%%.*}
+      printf '%s\n' "$LINT_LOCAL_NAMES" | grep -qxF -- "$top" && { printf 'local'; return 0; }
+      if [[ -z "$LINT_PY_STD" ]]; then printf 'unknown'
+      elif [[ "$LINT_PY_STD" == *" $top "* ]]; then printf 'std'
+      else printf 'third-party'; fi ;;
+    typescript|javascript)
+      case "$s" in
+        .*|/*|@/*|~/*|\#*) printf 'local'; return 0 ;;
+        node:*) printf 'std'; return 0 ;;
+      esac
+      while IFS= read -r l; do
+        [[ -n "$l" ]] || continue
+        [[ "$s" == "$l" || "$s" == "$l/"* ]] && { printf 'local'; return 0; }
+      done <<< "$LINT_LOCAL_NAMES"
+      top=${s%%/*}
+      if [[ "$LINT_NODE_STD" == *" $top "* ]]; then printf 'std'; else printf 'third-party'; fi ;;
+    *) printf 'unknown' ;;
+  esac
+}
+
 # LINT_STRIP_AWK walks each line one character at a time. A quote opens a
 # string that a comment marker cannot end; single and double quotes close at
 # the end of the line, a backtick string (c and d) and a triple-quoted string
@@ -732,7 +1104,8 @@ BEGIN { bq = sprintf("%c", 96); sq = sprintf("%c", 39); dq = "\"" }
     if (q != "") {
       if (ch == "\\" && (q == dq || q == sq)) { out = out substr(line, i, 2); i += 2; continue }
       if (substr(line, i, length(q)) == q) { out = out q; i += length(q); q = ""; continue }
-      out = out ch; i++; continue
+      if (!(blank && (q == bq || length(q) == 3))) out = out ch
+      i++; continue
     }
     if (style == "hash" || style == "ini") {
       if (ch == "#") break
@@ -752,8 +1125,8 @@ BEGIN { bq = sprintf("%c", 96); sq = sprintf("%c", 39); dq = "\"" }
 }
 '
 
-lint_strip_comments() { # <style> <file>
-  awk -v style="$1" "$LINT_STRIP_AWK" "$2"
+lint_strip_comments() { # <style> <file> [blank]
+  awk -v style="$1" -v blank="${3:-0}" "$LINT_STRIP_AWK" "$2"
 }
 
 # _lint_config_style <config file> — how that config format writes a comment
@@ -1648,7 +2021,7 @@ brief_projects() {
 # changed-config count reads the doctor's own stderr line, so the text of that
 # line and the pattern below stay equal.
 brief_line() {
-  local d="$1" out code differ cannot changed label what named err="$LINT_TMP/brief-err"
+  local d="$1" out code differ cannot changed layers label what named err="$LINT_TMP/brief-err"
   (cd "$d" 2>/dev/null && record_has agreed) || return 0
   named=$(cd "$d" && record_linters 2>/dev/null | tr '\n' ' ')
   [[ -n "$named" ]] || return 0
@@ -1667,7 +2040,8 @@ brief_line() {
     BEGIN { n = split(ENVIRON["NAMED"], a, " "); for (i = 1; i <= n; i++) named[a[i]] = 1 }
     ($2 in named) && $3 == "-" && $4 ~ /^cannot verify/ { print $4 }')
   changed=$(grep -c '^doctor: .* changed since the setup was agreed$' "$err")
-  differ=$(( differ + changed ))
+  layers=$(grep -c '^doctor: .* the layer map was agreed without it$' "$err")
+  differ=$(( differ + changed + layers ))
   label="$d"; [[ "$d" == . ]] || label="$d/"
   if (( cannot > 0 )); then
     what="the linter cannot check this project"
@@ -1686,6 +2060,57 @@ run_brief() {
   while IFS= read -r d; do brief_line "$d"; done < <(brief_projects)
   exit 0
 }
+
+# canonical_path <path> — a path as the import map writes it: no leading
+# "./", no "//", no "/." segment, no trailing "/"; "." for the root
+canonical_path() {
+  local p="$1"
+  while [[ "$p" == ./* ]]; do p=${p#./}; done
+  while [[ "$p" == *//* ]]; do p=${p//\/\//\/}; done
+  while [[ "$p" == */./* ]]; do p=${p//\/.\//\/}; done
+  p=${p%/.}; p=${p%/}
+  printf '%s' "${p:-.}"
+}
+
+# ---------- agree --record ----------
+# run_agree_record — checks one item of a layer-map or convention key and
+# prints it as a record line; exits 2 with the reason when the item is wrong
+run_agree_record() {
+  local k="$AGREE_RECORD_KEY" t="$AGREE_RECORD_TEXT" a b
+  [[ "$AGREE_SET" == " --record" ]] || die "agree --record takes no other agree option"
+  [[ "$t" != *$'\n'* && -n "${t// /}" ]] || die "agree --record $k: the text is empty or holds a line break"
+  a=${t%% *}; b=""; [[ "$t" == *" "* ]] && b=${t#* }
+  case "$k" in
+    error_convention)
+      # "<language> <part> <value>": one repository can hold several languages
+      [[ "$a" =~ ^[a-z][a-z0-9-]*$ && "$b" == *" "* ]] \
+        || die "agree --record error_convention: \"<language> <part> <value>\", got: $t"
+      local part=${b%% *} val=${b#* }
+      case "$part" in errors|wrap|logger|policy) ;; *) die "agree --record error_convention: the part is errors, wrap, logger or policy, got: $part" ;; esac
+      [[ -n "${val// /}" ]] || die "agree --record error_convention: $part needs a value"
+      [[ "$part" != policy ]] || case "$val" in fail|retry|degrade) ;; *) die "agree --record error_convention: the policy is fail, retry or degrade, got: $val" ;; esac ;;
+    layers)
+      case "$a" in core|adapter|edge) ;; *) die "agree --record layers: the role is core, adapter or edge, got: $a" ;; esac
+      [[ -n "$b" ]] || die "agree --record layers: no such path under the root: (none)"
+      b=$(canonical_path "$b")
+      [[ "$b" != ../* && "$b" != .. && "$b" != /* && -e "./$b" ]] || die "agree --record layers: no such path under the root: $b"
+      t="$a $b" ;;
+    infrastructure)
+      [[ -z "$b" ]] || die "agree --record infrastructure: one module name, got: $t" ;;
+    boundary_debt)
+      [[ -n "$b" && "$b" != *" "* ]] || die "agree --record boundary_debt: \"<unit> <module>\", got: $t"
+      a=$(canonical_path "$a")
+      [[ "$a" != ../* && "$a" != /* && -e "./$a" ]] || die "agree --record boundary_debt: no such unit under the root: $a"
+      t="$a $b" ;;
+    boundary_rules)
+      [[ "$t" =~ ^[^[:space:]].*\ =\ (off|org)\ \|\ [^[:space:]] ]] \
+        || die "agree --record boundary_rules: \"<rule> = <off|org> | <reason>\", got: $t" ;;
+    *) die "agree --record: the key is error_convention, layers, infrastructure, boundary_debt or boundary_rules, got: $k" ;;
+  esac
+  record_line "$t"
+  exit 0
+}
+[[ "$SUBCOMMAND" != agree || -z "$AGREE_RECORD_KEY" ]] || run_agree_record
 
 # ---------- the scope ----------
 # SCOPE: one "id TAB path" line per source file the run measures. INVENTORY:
@@ -1885,6 +2310,129 @@ run_error_text() {
       finding_at "$f" "$n" "error inspected by its text: $text"
     done < <(lint_strip_comments "$(lint_comment_style "$id")" "./$f" | grep -nE -- "$re" || true)
   done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
+}
+
+# ---------- error-exposure ----------
+# run_error_exposure <id> — every measured file of that language: a code line
+# (comments removed) that the language's pattern matches and that is not a
+# log call, or, for a language read by its syntax tree, each sink the reader
+# finds
+run_error_exposure() {
+  local id="$1" mode re skip f hit n text
+  mode=$(lint_error_exposure_mode "$id")
+  if [[ -z "$mode" ]]; then
+    say "threshold: $id error exposure — no check for this language; the review's question on I1 holds it"
+    ERROR_EXPOSURE_UNMEASURED="$ERROR_EXPOSURE_UNMEASURED $id"
+    return 0
+  fi
+  if [[ "$mode" == ast ]] && ! command -v python3 >/dev/null 2>&1; then
+    say "threshold: $id error exposure — python3 is not on PATH, so the syntax tree cannot be read"
+    ERROR_EXPOSURE_UNMEASURED="$ERROR_EXPOSURE_UNMEASURED $id"
+    return 0
+  fi
+  say "threshold: $id error exposure — an error's default text in a response, a status or a view (R13 I1); log lines are left out"
+  if [[ "$mode" == ast ]]; then
+    while IFS=$'\t' read -r f n text; do
+      finding_at "$f" "$n" "error text crosses a trust boundary: $text"
+    done < <(awk -F'\t' -v id="$id" '$1 == id { print $2 }' "$SCOPE" | while IFS= read -r f; do
+               if measured "$f"; then printf '%s\n' "$f"; fi; done | lint_error_exposure_ast)
+    return 0
+  fi
+  re=$(lint_error_exposure_re "$id"); skip=$(lint_error_exposure_skip_re "$id")
+  while IFS=$'\t' read -r _ f; do
+    measured "$f" || continue
+    while IFS= read -r hit; do
+      n=${hit%%:*}
+      text=$(printf '%s' "${hit#*:}" | sed 's/^[[:space:]]*//' | cut -c1-120)
+      [[ -n "$skip" ]] && printf '%s\n' "$text" | grep -qE -- "$skip" && continue
+      finding_at "$f" "$n" "error text crosses a trust boundary: $text"
+    done < <(lint_strip_comments "$(lint_comment_style "$id")" "./$f" | grep -nE -- "$re" || true)
+  done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
+}
+
+# ---------- boundaries ----------
+# boundaries_rows <id> — "language TAB unit TAB import TAB origin" for every
+# measured file of that language, unsorted; the caller sorts
+boundaries_rows() {
+  local id="$1" f unit spec
+  LINT_LOCAL_NAMES=$(lint_local_names "$id")
+  [[ "$id" == python ]] && lint_py_std_load
+  while IFS=$'\t' read -r _ f; do
+    measured "$f" || continue
+    if [[ "$id" == go ]]; then unit=$(dir_of "$f"); else unit="$f"; fi
+    while IFS= read -r spec; do
+      [[ -n "$spec" ]] || continue
+      printf '%s\t%s\t%s\t%s\n' "$id" "$unit" "$spec" "$(lint_import_origin "$id" "$spec")"
+    done < <(lint_imports "$id" "./$f")
+  done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
+}
+
+# boundaries_mapped <id> — exit 0 when the linter table reads the language's
+# imports
+boundaries_mapped() {
+  case "$1" in go|python|typescript|javascript) return 0 ;; esac
+  return 1
+}
+
+run_boundaries() { # <id>
+  local id="$1"
+  if ! boundaries_mapped "$id"; then
+    echo "boundaries: $id — no import reader for this language" >&2
+    BOUNDARIES_UNMAPPED="$BOUNDARIES_UNMAPPED $id"
+    return 0
+  fi
+  boundaries_rows "$id" >> "$LINT_TMP/boundaries"
+  if [[ "$id" == python ]] && grep -q $'\tunknown$' "$LINT_TMP/boundaries"; then
+    echo "boundaries: python — python3 is not on PATH, so a module that is not local has the origin unknown" >&2
+  fi
+}
+
+# ---------- the layer map ----------
+# report_layers — the doctor's drift lines for the layer map of the record:
+# an import of an infrastructure module in a unit under a core path that no
+# boundary_debt item names, and a policy item with an unknown value
+report_layers() {
+  [[ -f "$OVERRIDE_FILE" ]] || return 0
+  local item v cores infra debt id
+  while IFS= read -r item; do
+    # "<language> policy <value>"
+    [[ "$item" == *" policy "* ]] || continue
+    v=${item#* policy }
+    case "$v" in
+      fail|retry|degrade) ;;
+      *) echo "doctor: $OVERRIDE_FILE: error_convention policy must be fail, retry or degrade, got: $v" >&2 ;;
+    esac
+  done < <(record_items error_convention)
+  cores=$(record_items layers | while IFS= read -r item; do
+    [[ "$item" == "core "* ]] && canonical_path "${item#core }" && printf '\n'; done)
+  infra=$(record_items infrastructure)
+  [[ -n "$cores" && -n "$infra" ]] || return 0
+  debt=$(record_items boundary_debt | while IFS= read -r item; do
+    [[ "$item" == *" "* ]] && printf '%s %s\n' "$(canonical_path "${item%% *}")" "${item#* }"; done)
+  : > "$LINT_TMP/layer-rows"
+  for id in $ids; do
+    boundaries_mapped "$id" || continue
+    # each language's own exclusions and test pattern, not the last one's
+    lang_configure "$id" || continue
+    boundaries_rows "$id" >> "$LINT_TMP/layer-rows"
+  done
+  LC_ALL=C sort -u "$LINT_TMP/layer-rows" | CORES="$cores" INFRA="$infra" DEBT="$debt" awk -F'\t' '
+    function under(u, p) { return p == "." || u == p || index(u, p "/") == 1 }
+    function is_infra(m, x) { return m == x || index(m, x "/") == 1 || index(m, x ".") == 1 }
+    BEGIN {
+      nc = split(ENVIRON["CORES"], core, "\n"); ni = split(ENVIRON["INFRA"], inf, "\n")
+      nd = split(ENVIRON["DEBT"], d, "\n"); for (i = 1; i <= nd; i++) debt[d[i]] = 1
+    }
+    {
+      incore = 0
+      for (i = 1; i <= nc; i++) if (core[i] != "" && under($2, core[i])) incore = 1
+      if (!incore || (($2 " " $3) in debt)) next
+      for (i = 1; i <= ni; i++) if (inf[i] != "" && is_infra($3, inf[i])) {
+        print "doctor: " $2 " imports " $3 ", infrastructure, in the core (R13 I2); the layer map was agreed without it"
+        break
+      }
+    }' >&2
+  return 0
 }
 
 # ---------- package-size ----------
@@ -2308,6 +2856,8 @@ if [[ -n "$OPT_CONFIG" ]]; then
 fi
 checked=0 left=0 no_config=0
 ERROR_TEXT_UNMEASURED=""
+ERROR_EXPOSURE_UNMEASURED=""
+BOUNDARIES_UNMAPPED=""
 # tally_doctor <status of run_doctor> — counts the language by what the doctor did
 tally_doctor() {
   case "$1" in
@@ -2322,6 +2872,8 @@ for id in $ids; do
     file-length)  run_file_length "$id" ;;
     package-size) run_package_size "$id" ;;
     error-text)   run_error_text "$id" ;;
+    error-exposure) run_error_exposure "$id" ;;
+    boundaries)   run_boundaries "$id" ;;
     doctor)       run_doctor "$id"; tally_doctor $? ;;
     agree)        run_doctor "$id" > /dev/null 2>&1; tally_doctor $? ;;
   esac
@@ -2341,7 +2893,18 @@ if [[ "$SUBCOMMAND" == agree ]]; then
   else run_agree_rule; fi
   exit 0
 fi
-if [[ "$SUBCOMMAND" == doctor ]]; then warn_unmatched; report_changed; fi
+if [[ "$SUBCOMMAND" == doctor ]]; then warn_unmatched; report_changed; report_layers; fi
+if [[ "$SUBCOMMAND" == boundaries ]]; then
+  [[ -f "$LINT_TMP/boundaries" ]] && LC_ALL=C sort -u "$LINT_TMP/boundaries"
+  if [[ -n "$BOUNDARIES_UNMAPPED" ]]; then
+    echo "boundaries: not mapped:$BOUNDARIES_UNMAPPED" >&2
+    exit 2
+  fi
+fi
+if [[ "$SUBCOMMAND" == error-exposure && -n "$ERROR_EXPOSURE_UNMEASURED" ]]; then
+  say "error-exposure: not measured:$ERROR_EXPOSURE_UNMEASURED"
+  exit 2
+fi
 if [[ "$SUBCOMMAND" == error-text && -n "$ERROR_TEXT_UNMEASURED" ]]; then
   say "error-text: not measured:$ERROR_TEXT_UNMEASURED"
   exit 2

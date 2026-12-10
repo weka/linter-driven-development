@@ -7,6 +7,30 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Added
 
+- **lint-setup maps the error boundaries (step 3b).** Before the counts, the setup
+  maps the layers from the code, records the house convention for errors (the error
+  library, the wrapper, the logger and the failure policy, fail by default) and scans
+  three leaks: an error's text sent to a client (R13 I1), an infrastructure error
+  inspected above an adapter (I2) and an error inspected by its text (I5). Each leak
+  class becomes a row of the setup table: the rule that catches it, filled with the
+  repository's own paths, with examples and a count. Today's leaks are listed once,
+  ranked, as work to track. A repository with no layers and no client skips the step.
+  A headless run prints the map and the table, and edits nothing.
+- **`ldd-lint.sh boundaries` and `ldd-lint.sh error-exposure`.** `boundaries` prints
+  the import map (per package or module, each import and its origin) that the setup
+  classifies. `error-exposure` is a tripwire for an error's default text written into
+  a response, a status or a view; a log line never counts, and R13's review question
+  judges the rest.
+- **The layer map in `.ldd-lint.yaml`.** New keys `error_convention`, `layers`,
+  `infrastructure` and `boundary_debt`, each line printed by `agree --record`. The
+  doctor and the status line report an infrastructure import in a core package that
+  the map was agreed without. R13 makes a second error style in new code a must
+  finding where the record names the convention.
+- **Template rules in the recommended configs.** Commented: golangci-lint
+  `depguard`, an import-linter contract beside the ruff config, and ESLint
+  `no-restricted-imports` and exposure selectors (R13 I1, I2). The new
+  `skills/lint-setup/boundaries.md` tells how to classify an import as
+  infrastructure by what the package does, for any language.
 - **R13, error invariants.** A new design rule holds six invariants: a bug crashes
   and is not returned as an error; only an explicit public message crosses a trust
   boundary; foreign errors stop at the adapter; secrets redact themselves; an error

@@ -7,9 +7,12 @@
 # purpose, the same in every rendering.
 #
 #   lint_comment_style <id>         c (// and /* */), d (also /+ +/) or hash (#)
-#   lint_strip_comments <style> <file>  the file with every comment removed and
-#                                   string literals kept, one output line per
-#                                   input line: a comment-only line prints empty.
+#   lint_strip_comments <style> <file> [blank]  the file with every comment
+#                                   removed and string literals kept, one output
+#                                   line per input line: a comment-only line
+#                                   prints empty. With blank 1, the text inside a
+#                                   string that can span lines (a backtick
+#                                   string, a triple-quoted string) is dropped.
 #                                   Styles: c, d, hash (# and triple-quoted
 #                                   strings), ini (# and a leading ;)
 #   lint_package_skip_re <id>       ERE over a relative path: source files a
@@ -19,6 +22,30 @@
 #                                   a branch on an error's message text (R13);
 #                                   "" for a language whose linter config holds
 #                                   it, or that has no pattern
+#   lint_error_exposure_mode <id>   how error-exposure reads the language: re
+#                                   (lint_error_exposure_re over each code
+#                                   line), ast (lint_error_exposure_ast, which
+#                                   needs python3), or "" for no check
+#   lint_error_exposure_re <id>     ERE over a code line with comments removed:
+#                                   an error's default text written into a
+#                                   response, a status or a rendered view (R13
+#                                   I1); lint_error_exposure_skip_re <id> the
+#                                   lines that are log calls, never a finding
+#   lint_error_exposure_ast         reads "path" lines on stdin and prints
+#                                   "path TAB line TAB excerpt" for each error
+#                                   text that flows into a response, an HTTP
+#                                   exception or a template (Python, by AST)
+#   lint_imports <id> <file>        the import specifiers of a source file, one
+#                                   per line, in file order: a Go import path,
+#                                   a Python module ("." first when relative),
+#                                   a JavaScript or TypeScript module specifier;
+#                                   nothing for a language with no reader
+#   lint_import_origin <id> <spec>  local, std, third-party or unknown: where an
+#                                   import comes from, as boundaries reports it;
+#                                   reads LINT_LOCAL_NAMES, the local module
+#                                   roots lint_local_names <id> lists, and for
+#                                   Python LINT_PY_STD, which
+#                                   lint_py_std_load fills once
 #   lint_file_length_rule <id>      "<rule> in <config file>" when a linter config
 #                                   at the repository root names a file-length
 #                                   rule outside a comment, else
@@ -132,6 +159,289 @@ lint_error_text_re() {
   return 0
 }
 
+# ---------- error exposure (R13 I1) ----------
+# A tripwire: an error's default text written where a client reads it. A log
+# line is not a trust boundary, so a line that is a log call never fires. The
+# review's question on I1 judges what a pattern cannot see.
+lint_error_exposure_mode() {
+  case "$1" in
+    go|typescript|javascript) printf 're' ;;
+    python)                   printf 'ast' ;;
+  esac
+  return 0
+}
+
+# Go: http.Error, a gRPC status, a JSON or text body of gin, echo or fiber, a
+# map or struct field named for an error, and a raw write to the response
+# writer, each built from err.Error() (or, for a format call, from an err
+# argument). TypeScript and JavaScript: an error's message or stack in a JSX
+# expression, in res.send/json/end/write (Express, Fastify's reply), in
+# Response.json or new Response, or in a Koa body.
+lint_error_exposure_re() {
+  local ev='(e|err|error|ex|exc|exception|reason)'
+  case "$1" in
+    go)
+      printf '%s' 'http\.Error\([^,]+,[^;]*\.Error\(\)|status\.(Error|New)\(codes\.[A-Za-z]+,[^;]*\.Error\(\)|status\.(Errorf|Newf)\(codes\.[A-Za-z]+,[^;]*,[[:space:]]*(err|e)[),]|\.(JSON|IndentedJSON|PureJSON|String|XML|AbortWithStatusJSON|AbortWithError|SendString)\([^;]*\.Error\(\)|"(error|err|message|msg|detail|details|reason)"[[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)|(Error|Err|Message|Msg|Detail|Details|Reason)[[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)|\.Write\(\[\]byte\([^;]*\.Error\(\)|(io\.WriteString|fmt\.Fprint[a-z]*)\((w|rw|resp|writer|c\.Writer|c\.Response\(\))[,)][^;]*(\.Error\(\)|,[[:space:]]*(err|e)[),])' ;;
+    typescript|javascript)
+      printf '%s' "(^|[^\$])\\{[[:space:]]*$ev\\??\\.(message|stack)[[:space:]]*\\}|(res|reply|response)\\.(status\\([^)]*\\)\\.|code\\([^)]*\\)\\.)?(send|json|end|write)\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(Response|NextResponse)\\.json\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|new[[:space:]]+Response\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|ctx\\.body[[:space:]]*=.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)" ;;
+  esac
+  return 0
+}
+
+lint_error_exposure_skip_re() {
+  case "$1" in
+    # a logger receiver: a logger package or variable, or a field named for
+    # one (s.logger.Error, h.log.Info); never a method name alone, which
+    # would also match fmt.Errorf("...") wrapping an error into a response
+    go)                    printf '%s' '(^|[^A-Za-z0-9_.])(log|slog|logger|logrus|zap|zerolog|klog|glog|l|lg|sugar)\.[A-Za-z]+\(|\.(log|logger|Log|Logger|lg|sugar)(\(\))?\.[A-Za-z]+\(|Fields\{' ;;
+    typescript|javascript) printf '%s' '(^|[^A-Za-z0-9_$])(console|logger|log|pino|winston)\.[A-Za-z]+\(' ;;
+  esac
+  return 0
+}
+
+# LINT_EXPOSURE_PY: names bound by "except ... as <name>" in a function are
+# its caught errors. A caught error's text is str() or repr() of it, an
+# f-string or a format that holds it, its args or message, and anywhere the
+# text of traceback.format_exc() or format_exception(). A finding is such
+# text inside a sink: an HTTP exception or response (FastAPI, Starlette,
+# Flask, Django, aiohttp), a template render, abort(), any call that takes a
+# status, status_code or http_status keyword or a named status as an argument
+# (HTTPStatus.NOT_FOUND, status.HTTP_404_NOT_FOUND: a house response helper or
+# exception; a call to a log method such as error or info is not one, so a
+# structured log line with a status field never fires), or a dict returned by a
+# route handler (a function under a decorator named for an HTTP method or a
+# route). A logging call is never a sink.
+LINT_EXPOSURE_PY='
+import ast, sys
+SINKS = {"HTTPException", "JSONResponse", "PlainTextResponse", "HTMLResponse", "Response",
+         "ORJSONResponse", "UJSONResponse", "abort", "jsonify", "make_response",
+         "render_template", "render_template_string", "TemplateResponse", "render",
+         "HttpResponse", "JsonResponse", "HttpResponseBadRequest", "HttpResponseServerError",
+         "HttpResponseNotFound", "HttpResponseForbidden", "json_response",
+         "HTTPBadRequest", "HTTPInternalServerError", "HTTPNotFound", "HTTPConflict",
+         "WebSocketException", "HTTPError"}
+ROUTE = {"get", "post", "put", "patch", "delete", "head", "options", "route", "api_route", "websocket"}
+STATUS = {"status", "status_code", "http_status"}
+LOG = {"debug", "info", "warning", "warn", "error", "exception", "critical", "fatal", "log", "msg"}
+TB = {"format_exc", "format_exception", "format_exception_only", "format_tb"}
+def name_of(f):
+    if isinstance(f, ast.Name): return f.id
+    if isinstance(f, ast.Attribute): return f.attr
+    return ""
+def tainted(node, caught):
+    for n in ast.walk(node):
+        if isinstance(n, ast.Call):
+            fn = name_of(n.func)
+            if fn in ("str", "repr", "format") and any(isinstance(a, ast.Name) and a.id in caught for a in n.args):
+                return True
+            if fn in TB: return True
+        if isinstance(n, ast.FormattedValue) and isinstance(n.value, ast.Name) and n.value.id in caught:
+            return True
+        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Mod) and isinstance(n.left, ast.Constant) \
+           and isinstance(n.left.value, str) and any(isinstance(x, ast.Name) and x.id in caught for x in ast.walk(n.right)):
+            return True
+        if isinstance(n, ast.Attribute) and n.attr in ("args", "message", "msg", "detail") \
+           and isinstance(n.value, ast.Name) and n.value.id in caught:
+            return True
+    return False
+def named_status(a):
+    if not isinstance(a, ast.Attribute): return False
+    base = name_of(a.value)
+    return base == "HTTPStatus" or (base == "status" and a.attr.startswith("HTTP_"))
+def route(fn):
+    for d in fn.decorator_list:
+        f = d.func if isinstance(d, ast.Call) else d
+        if isinstance(f, ast.Attribute) and f.attr in ROUTE: return True
+    return False
+def scan(path, out):
+    try:
+        src = open(path, encoding="utf-8", errors="replace").read()
+        tree = ast.parse(src, path)
+    except (SyntaxError, ValueError, OSError):
+        return
+    lines = src.splitlines()
+    seen = set()
+    def hit(node):
+        ln = node.lineno
+        if ln in seen: return
+        seen.add(ln)
+        text = lines[ln - 1].strip()[:120] if ln <= len(lines) else ""
+        out.append((path, ln, text))
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)): continue
+        caught = {h.name for h in ast.walk(fn) if isinstance(h, ast.ExceptHandler) and h.name}
+        is_route = route(fn)
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call) and (name_of(n.func) in SINKS or (name_of(n.func) not in LOG and (any(k.arg in STATUS for k in n.keywords) or any(named_status(a) for a in n.args)))):
+                if any(tainted(a, caught) for a in list(n.args) + [k.value for k in n.keywords]):
+                    hit(n)
+            elif is_route and isinstance(n, ast.Return) and isinstance(n.value, ast.Dict):
+                if any(v is not None and tainted(v, caught) for v in n.value.values):
+                    hit(n)
+out = []
+for p in sys.stdin.read().splitlines():
+    if p: scan(p, out)
+for path, ln, text in sorted(out):
+    print(path + "\t" + str(ln) + "\t" + text)
+'
+
+lint_error_exposure_ast() {
+  python3 -I -c "$LINT_EXPOSURE_PY"
+}
+
+# ---------- boundaries ----------
+# lint_imports reads the file with comments removed, so an import named in a
+# comment is not an import. Go reads only up to the first declaration, where
+# its imports end. Python and TypeScript drop the text of long strings
+# (triple-quoted, backtick), so an import named in a docstring is not one; a
+# TypeScript static import must start its statement, so "import ... from"
+# inside a quoted string is not one either, and a require() or import() call
+# may put its module on the next line. Go: the path of each import line or import block
+# item. Python: the module of "import a.b" (each name of a list) and of
+# "from a.b import c"; a relative module keeps its dots. JavaScript and
+# TypeScript: the specifier of import ... from, a bare import, export ...
+# from, require() and import().
+lint_imports() { # <id> <file>
+  case "$1" in
+    go)
+      # Go puts every import before the first declaration, so the reader
+      # stops there: a raw string below it that holds an import line is never
+      # read. A path may be quoted with double quotes or backticks.
+      lint_strip_comments c "$2" | awk -v bq='`' '
+        !block && /^(func|var|const|type)([[:space:](]|$)/ { exit }
+        /^[[:space:]]*import[[:space:]]*\(/ { block = 1; next }
+        block && /^[[:space:]]*\)/ { block = 0; next }
+        block || /^[[:space:]]*import[[:space:]]/ {
+          if (match($0, /"[^"]+"/)) print substr($0, RSTART + 1, RLENGTH - 2)
+          else if (match($0, bq "[^" bq "]+" bq)) print substr($0, RSTART + 1, RLENGTH - 2)
+        }' ;;
+    python)
+      lint_strip_comments hash "$2" 1 | awk '
+        /^[[:space:]]*from[[:space:]]+[.A-Za-z_]/ {
+          s = $0; sub(/^[[:space:]]*from[[:space:]]+/, "", s); sub(/[[:space:]].*$/, "", s); print s; next
+        }
+        /^[[:space:]]*import[[:space:]]+[A-Za-z_]/ {
+          s = $0; sub(/^[[:space:]]*import[[:space:]]+/, "", s); sub(/[;(].*$/, "", s)
+          n = split(s, parts, ",")
+          for (i = 1; i <= n; i++) { p = parts[i]; sub(/^[[:space:]]+/, "", p); sub(/[[:space:]].*$/, "", p); if (p != "") print p }
+        }' ;;
+    typescript|javascript)
+      # a static import starts its statement (import ... from, a bare import,
+      # export ... from, or the "} from" line of a multi-line import); a
+      # require() or import() call may sit anywhere in an expression
+      lint_strip_comments c "$2" 1 | awk -v q="'" '
+        function spec(s) { sub("^[^\"" q "]*[\"" q "]", "", s); sub("[\"" q "].*$", "", s); return s }
+        /^[[:space:]]*(import|export)[[:space:]]/ || /^[[:space:]]*}[[:space:]]*from[[:space:]]*["\047]/ {
+          s = $0
+          if (match(s, /(^|[^A-Za-z0-9_$.])from[[:space:]]*["\047][^"\047]+["\047]/)) { print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) }
+          else if (match(s, /^[[:space:]]*import[[:space:]]*["\047][^"\047]+["\047]/)) { print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) }
+        }
+        # a call whose module is on the next line: join the two lines
+        carry != "" { $0 = carry " " $0; carry = "" }
+        /(^|[^A-Za-z0-9_$.])(require|import)[[:space:]]*\([[:space:]]*$/ { carry = $0; next }
+        { s = $0
+          while (match(s, /(^|[^A-Za-z0-9_$.])(require|import)[[:space:]]*\([[:space:]]*["\047][^"\047]+["\047]/)) {
+            print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH)
+          } }' ;;
+  esac
+  return 0
+}
+
+# lint_local_names <id> — the names that mark an import as local, one per
+# line. Go: the module path of each go.mod of the repository. Python: each
+# name directly under an import root (the repository root, src/, a directory
+# with a pyproject.toml, setup.py or setup.cfg). JavaScript and TypeScript: the path aliases of a
+# tsconfig or jsconfig at the root, exact or wildcard ("@/x", "~/x" and "#x"
+# are always local).
+lint_local_names() { # <id>
+  case "$1" in
+    go)
+      list_repo | grep -E '(^|/)go\.mod$' | while IFS= read -r m; do
+        awk '$1 == "module" { print $2; exit }' "./$m"
+      done ;;
+    python)
+      awk -F'\t' '$1 == "python" { print $2 }' "$INVENTORY" "$SCOPE" | LC_ALL=C sort -u > "$LINT_TMP/py-files"
+      # the import roots: the repository root, src/, and each directory that
+      # holds a pyproject.toml, setup.py or setup.cfg; a name directly under a
+      # root is local
+      { printf '.\nsrc\n'
+        list_repo | grep -E '(^|/)(pyproject\.toml|setup\.py|setup\.cfg)$' | while IFS= read -r m; do dir_of "$m"; done
+      } | LC_ALL=C sort -u > "$LINT_TMP/py-roots"
+      # a nested package's name is not a root name: shop/http/ must not make
+      # "import http.client" local
+      awk 'NR == FNR { root[$0] = 1; next }
+        { n = split($0, c, "/"); d = "."
+          for (i = 1; i <= n; i++) {
+            name = c[i]; if (i == n) sub(/\.py$/, "", name)
+            if (d in root) print name
+            d = (d == ".") ? c[i] : d "/" c[i]
+          } }' "$LINT_TMP/py-roots" "$LINT_TMP/py-files" ;;
+    typescript|javascript)
+      for f in tsconfig.json jsconfig.json tsconfig.base.json; do
+        [[ -f "$f" ]] || continue
+        # each key of "paths", exact ("@client") or wildcard ("@w/*", read as "@w")
+        tr -d '\n' < "$f" | awk '{
+          s = $0; p = index(s, "\"paths\""); if (!p) exit
+          s = substr(s, p + 7); s = substr(s, index(s, "{") + 1); d = 1; out = ""
+          for (i = 1; i <= length(s) && d > 0; i++) { c = substr(s, i, 1); if (c == "{") d++; if (c == "}") d--; if (d == 1) out = out c }
+          while (match(out, /"[^"]+"[[:space:]]*:/)) {
+            k = substr(out, RSTART + 1, RLENGTH - 1); sub(/"[[:space:]]*:$/, "", k); sub(/\/?\*$/, "", k)
+            if (k != "") print k
+            out = substr(out, RSTART + RLENGTH)
+          } }'
+      done ;;
+  esac | awk 'NF && !seen[$0]++'
+}
+
+# The modules of the Python standard library, from the python3 on PATH; the
+# list stays empty without one, and every non-local module is then unknown.
+LINT_PY_STD=""
+LINT_PY_STD_READ=0
+LINT_NODE_STD=" assert async_hooks buffer child_process cluster console constants crypto dgram diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks process punycode querystring readline repl stream string_decoder sys timers tls trace_events tty url util v8 vm wasi worker_threads zlib "
+
+# lint_py_std_load — fill LINT_PY_STD once. Call it directly, never in a
+# command substitution: a subshell would drop the list, and each import would
+# start python3 again.
+lint_py_std_load() {
+  (( LINT_PY_STD_READ )) && return 0
+  LINT_PY_STD_READ=1
+  LINT_PY_STD=$(python3 -I -c 'import sys; print(" ".join(sorted(getattr(sys, "stdlib_module_names", ()))))' 2>/dev/null || true)
+  [[ -n "$LINT_PY_STD" ]] && LINT_PY_STD=" $LINT_PY_STD "
+  return 0
+}
+
+lint_import_origin() { # <id> <spec>
+  local id="$1" s="$2" top l
+  case "$id" in
+    go)
+      while IFS= read -r l; do
+        [[ -n "$l" ]] || continue
+        [[ "$s" == "$l" || "$s" == "$l/"* ]] && { printf 'local'; return 0; }
+      done <<< "$LINT_LOCAL_NAMES"
+      top=${s%%/*}
+      if [[ "$top" == *.* ]]; then printf 'third-party'; else printf 'std'; fi ;;
+    python)
+      [[ "$s" == .* ]] && { printf 'local'; return 0; }
+      top=${s%%.*}
+      printf '%s\n' "$LINT_LOCAL_NAMES" | grep -qxF -- "$top" && { printf 'local'; return 0; }
+      if [[ -z "$LINT_PY_STD" ]]; then printf 'unknown'
+      elif [[ "$LINT_PY_STD" == *" $top "* ]]; then printf 'std'
+      else printf 'third-party'; fi ;;
+    typescript|javascript)
+      case "$s" in
+        .*|/*|@/*|~/*|\#*) printf 'local'; return 0 ;;
+        node:*) printf 'std'; return 0 ;;
+      esac
+      while IFS= read -r l; do
+        [[ -n "$l" ]] || continue
+        [[ "$s" == "$l" || "$s" == "$l/"* ]] && { printf 'local'; return 0; }
+      done <<< "$LINT_LOCAL_NAMES"
+      top=${s%%/*}
+      if [[ "$LINT_NODE_STD" == *" $top "* ]]; then printf 'std'; else printf 'third-party'; fi ;;
+    *) printf 'unknown' ;;
+  esac
+}
+
 # LINT_STRIP_AWK walks each line one character at a time. A quote opens a
 # string that a comment marker cannot end; single and double quotes close at
 # the end of the line, a backtick string (c and d) and a triple-quoted string
@@ -151,7 +461,8 @@ BEGIN { bq = sprintf("%c", 96); sq = sprintf("%c", 39); dq = "\"" }
     if (q != "") {
       if (ch == "\\" && (q == dq || q == sq)) { out = out substr(line, i, 2); i += 2; continue }
       if (substr(line, i, length(q)) == q) { out = out q; i += length(q); q = ""; continue }
-      out = out ch; i++; continue
+      if (!(blank && (q == bq || length(q) == 3))) out = out ch
+      i++; continue
     }
     if (style == "hash" || style == "ini") {
       if (ch == "#") break
@@ -171,8 +482,8 @@ BEGIN { bq = sprintf("%c", 96); sq = sprintf("%c", 39); dq = "\"" }
 }
 '
 
-lint_strip_comments() { # <style> <file>
-  awk -v style="$1" "$LINT_STRIP_AWK" "$2"
+lint_strip_comments() { # <style> <file> [blank]
+  awk -v style="$1" -v blank="${3:-0}" "$LINT_STRIP_AWK" "$2"
 }
 
 # _lint_config_style <config file> — how that config format writes a comment
