@@ -293,8 +293,11 @@ fx_write_imports() {
   cat > "$REPO/core/order.ts" <<'TS'
 import { isAxiosError } from 'axios'
 // import { z } from 'zod'
-import { readFile } from 'node:fs/promises'
 import { money } from './money'
+
+const { readFile } = await import(
+  'node:fs/promises'
+)
 
 const help = 'run: import { z } from "zod"'
 const usage = `

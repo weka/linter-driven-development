@@ -454,7 +454,7 @@ fx_write_imports() {
 package core
 
 import (
-	"errors"
+	`errors`
 	// "github.com/lib/pq" is not imported
 	pgconn "github.com/jackc/pgx/v5/pgconn"
 

@@ -83,7 +83,7 @@ in, for an API client under `src/api/`:
         // R13 I1: an error's own text never reaches the user or a client
         { selector: ":matches(JSXExpressionContainer, JSXExpressionContainer > ChainExpression) > MemberExpression[property.name=/^(message|stack)$/][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
           message: 'Show a message written for the user, never an error\'s own text (R13).' },
-        { selector: "CallExpression[callee.property.name=/^(send|json|end|write)$/] MemberExpression[property.name=/^(message|stack)$/][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
+        { selector: ":matches(CallExpression[callee.object.name=/^(res|reply|response|Response|NextResponse)$/], CallExpression[callee.object.callee.object.name=/^(res|reply|response)$/])[callee.property.name=/^(send|json|end|write)$/] MemberExpression[property.name=/^(message|stack)$/][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
           message: 'Answer with a public message and a correlation ID, never an error\'s own text (R13).' },
       ],
     },

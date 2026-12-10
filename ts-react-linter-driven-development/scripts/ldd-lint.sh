@@ -187,7 +187,8 @@
 #                     it when the unit is the path or lies below it.
 #   infrastructure    "<module>", a module the setup classified as
 #                     infrastructure; an import is that module or below it
-#                     ("/" or "." after the name)
+#                     ("/" or "." after the name), whatever its origin: a
+#                     repository-owned SDK can be infrastructure too
 #   boundary_debt     "<unit> <module>", an import of infrastructure in the
 #                     core that the team tracks as work. When the record has a
 #                     core path and an infrastructure item, the doctor prints
@@ -934,10 +935,13 @@ lint_error_exposure_ast() {
 }
 
 # ---------- boundaries ----------
-# lint_imports reads the file with comments removed and the text of long
-# strings (backtick, triple-quoted) dropped, so an import named in a comment
-# or a docstring is not an import; a TypeScript static import must start its
-# statement, so "import ... from" inside a quoted string is not one either. Go: the path of each import line or import block
+# lint_imports reads the file with comments removed, so an import named in a
+# comment is not an import. Go reads only up to the first declaration, where
+# its imports end. Python and TypeScript drop the text of long strings
+# (triple-quoted, backtick), so an import named in a docstring is not one; a
+# TypeScript static import must start its statement, so "import ... from"
+# inside a quoted string is not one either, and a require() or import() call
+# may put its module on the next line. Go: the path of each import line or import block
 # item. Python: the module of "import a.b" (each name of a list) and of
 # "from a.b import c"; a relative module keeps its dots. JavaScript and
 # TypeScript: the specifier of import ... from, a bare import, export ...
@@ -945,11 +949,16 @@ lint_error_exposure_ast() {
 lint_imports() { # <id> <file>
   case "$1" in
     go)
-      lint_strip_comments c "$2" 1 | awk '
+      # Go puts every import before the first declaration, so the reader
+      # stops there: a raw string below it that holds an import line is never
+      # read. A path may be quoted with double quotes or backticks.
+      lint_strip_comments c "$2" | awk -v bq='`' '
+        !block && /^(func|var|const|type)([[:space:](]|$)/ { exit }
         /^[[:space:]]*import[[:space:]]*\(/ { block = 1; next }
         block && /^[[:space:]]*\)/ { block = 0; next }
         block || /^[[:space:]]*import[[:space:]]/ {
           if (match($0, /"[^"]+"/)) print substr($0, RSTART + 1, RLENGTH - 2)
+          else if (match($0, bq "[^" bq "]+" bq)) print substr($0, RSTART + 1, RLENGTH - 2)
         }' ;;
     python)
       lint_strip_comments hash "$2" 1 | awk '
@@ -972,6 +981,9 @@ lint_imports() { # <id> <file>
           if (match(s, /(^|[^A-Za-z0-9_$.])from[[:space:]]*["\047][^"\047]+["\047]/)) { print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) }
           else if (match(s, /^[[:space:]]*import[[:space:]]*["\047][^"\047]+["\047]/)) { print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) }
         }
+        # a call whose module is on the next line: join the two lines
+        carry != "" { $0 = carry " " $0; carry = "" }
+        /(^|[^A-Za-z0-9_$.])(require|import)[[:space:]]*\([[:space:]]*$/ { carry = $0; next }
         { s = $0
           while (match(s, /(^|[^A-Za-z0-9_$.])(require|import)[[:space:]]*\([[:space:]]*["\047][^"\047]+["\047]/)) {
             print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH)
@@ -2413,7 +2425,6 @@ report_layers() {
       nc = split(ENVIRON["CORES"], core, "\n"); ni = split(ENVIRON["INFRA"], inf, "\n")
       nd = split(ENVIRON["DEBT"], d, "\n"); for (i = 1; i <= nd; i++) debt[d[i]] = 1
     }
-    $4 == "local" { next }
     {
       incore = 0
       for (i = 1; i <= nc; i++) if (core[i] != "" && under($2, core[i])) incore = 1

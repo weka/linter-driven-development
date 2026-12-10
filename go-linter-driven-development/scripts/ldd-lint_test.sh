@@ -305,7 +305,7 @@ fx_write_imports() {
 package core
 
 import (
-	"errors"
+	`errors`
 	// "github.com/lib/pq" is not imported
 	pgconn "github.com/jackc/pgx/v5/pgconn"
 
@@ -616,10 +616,13 @@ lint_error_exposure_ast() {
 }
 
 # ---------- boundaries ----------
-# lint_imports reads the file with comments removed and the text of long
-# strings (backtick, triple-quoted) dropped, so an import named in a comment
-# or a docstring is not an import; a TypeScript static import must start its
-# statement, so "import ... from" inside a quoted string is not one either. Go: the path of each import line or import block
+# lint_imports reads the file with comments removed, so an import named in a
+# comment is not an import. Go reads only up to the first declaration, where
+# its imports end. Python and TypeScript drop the text of long strings
+# (triple-quoted, backtick), so an import named in a docstring is not one; a
+# TypeScript static import must start its statement, so "import ... from"
+# inside a quoted string is not one either, and a require() or import() call
+# may put its module on the next line. Go: the path of each import line or import block
 # item. Python: the module of "import a.b" (each name of a list) and of
 # "from a.b import c"; a relative module keeps its dots. JavaScript and
 # TypeScript: the specifier of import ... from, a bare import, export ...
@@ -627,11 +630,16 @@ lint_error_exposure_ast() {
 lint_imports() { # <id> <file>
   case "$1" in
     go)
-      lint_strip_comments c "$2" 1 | awk '
+      # Go puts every import before the first declaration, so the reader
+      # stops there: a raw string below it that holds an import line is never
+      # read. A path may be quoted with double quotes or backticks.
+      lint_strip_comments c "$2" | awk -v bq='`' '
+        !block && /^(func|var|const|type)([[:space:](]|$)/ { exit }
         /^[[:space:]]*import[[:space:]]*\(/ { block = 1; next }
         block && /^[[:space:]]*\)/ { block = 0; next }
         block || /^[[:space:]]*import[[:space:]]/ {
           if (match($0, /"[^"]+"/)) print substr($0, RSTART + 1, RLENGTH - 2)
+          else if (match($0, bq "[^" bq "]+" bq)) print substr($0, RSTART + 1, RLENGTH - 2)
         }' ;;
     python)
       lint_strip_comments hash "$2" 1 | awk '
@@ -654,6 +662,9 @@ lint_imports() { # <id> <file>
           if (match(s, /(^|[^A-Za-z0-9_$.])from[[:space:]]*["\047][^"\047]+["\047]/)) { print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) }
           else if (match(s, /^[[:space:]]*import[[:space:]]*["\047][^"\047]+["\047]/)) { print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) }
         }
+        # a call whose module is on the next line: join the two lines
+        carry != "" { $0 = carry " " $0; carry = "" }
+        /(^|[^A-Za-z0-9_$.])(require|import)[[:space:]]*\([[:space:]]*$/ { carry = $0; next }
         { s = $0
           while (match(s, /(^|[^A-Za-z0-9_$.])(require|import)[[:space:]]*\([[:space:]]*["\047][^"\047]+["\047]/)) {
             print spec(substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH)
@@ -2648,6 +2659,17 @@ boundary_debt:
   - \"$FX_IMPORT_UNIT $FX_IMPORT_INFRA\""
 run_doctor
 expect_exit 0 && expect_not "the layer map was agreed without it" && ok
+finish
+
+begin "doctor: a local module that the record lists as infrastructure is named in the core"
+fx_write_imports; fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core core\"
+infrastructure:
+  - \"$FX_IMPORT_LOCAL\""
+run_doctor
+expect_exit 0 && expect_has "doctor: $FX_IMPORT_UNIT imports $FX_IMPORT_LOCAL, infrastructure, in the core" && ok
 finish
 
 begin "doctor: a failure policy other than fail, retry or degrade is named"

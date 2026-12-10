@@ -943,6 +943,17 @@ run_doctor
 expect_exit 0 && expect_not "the layer map was agreed without it" && ok
 finish
 
+begin "doctor: a local module that the record lists as infrastructure is named in the core"
+fx_write_imports; fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core core\"
+infrastructure:
+  - \"$FX_IMPORT_LOCAL\""
+run_doctor
+expect_exit 0 && expect_has "doctor: $FX_IMPORT_UNIT imports $FX_IMPORT_LOCAL, infrastructure, in the core" && ok
+finish
+
 begin "doctor: a failure policy other than fail, retry or degrade is named"
 write_src "src/a$FX_EXT" 1; fake_doctor adopt
 write_record "agreed: []

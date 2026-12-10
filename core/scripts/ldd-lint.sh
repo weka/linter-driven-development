@@ -187,7 +187,8 @@
 #                     it when the unit is the path or lies below it.
 #   infrastructure    "<module>", a module the setup classified as
 #                     infrastructure; an import is that module or below it
-#                     ("/" or "." after the name)
+#                     ("/" or "." after the name), whatever its origin: a
+#                     repository-owned SDK can be infrastructure too
 #   boundary_debt     "<unit> <module>", an import of infrastructure in the
 #                     core that the team tracks as work. When the record has a
 #                     core path and an infrastructure item, the doctor prints
@@ -1008,7 +1009,6 @@ report_layers() {
       nc = split(ENVIRON["CORES"], core, "\n"); ni = split(ENVIRON["INFRA"], inf, "\n")
       nd = split(ENVIRON["DEBT"], d, "\n"); for (i = 1; i <= nd; i++) debt[d[i]] = 1
     }
-    $4 == "local" { next }
     {
       incore = 0
       for (i = 1; i <= nc; i++) if (core[i] != "" && under($2, core[i])) incore = 1

@@ -20,6 +20,7 @@ allowed-tools:
   - Bash(golangci-lint config *)
   - Bash(ruff check *)
   - Bash(npx --no-install eslint *)
+  - Bash(lint-imports --no-cache *)
 ---
 
 <objective>
