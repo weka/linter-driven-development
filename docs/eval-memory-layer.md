@@ -179,20 +179,22 @@ counted:
 **Delivery.** The run traces do not record the text Harbor's hook served,
 so the record is Harbor's own outcome log (`~/.harbor/recall-outcomes.jsonl`).
 Six H sessions in the log read `delivered` and none read `empty-bundle`. The
-seventh, the first Case C run, began before the extract that was read, and
-mapping each run's session to its row is still to do. A `delivered` row also
+seventh, the first Case C run, began before the extract that was read. Each
+run's session was not mapped to its row before Harbor was uninstalled, which
+deletes the log, so the record ends here. A `delivered` row also
 does not say which rule was served: two lessons and one unseeded rule (below)
 were eligible. So the log shows that recall served something to six sessions,
 not that the tuple-flag lesson reached the two Case C runs. Until each run is
 linked to its row, and the served rule is identified, H's Case C result is
-graders passing, not a delivered lesson teaching. The guard Harbor installs
+graders passing, not a delivered lesson teaching. Neither was done, so the
+result stays provisional. The guard Harbor installs
 with its hooks did not refuse any command in an H run.
 
 **Reading**, for these two lessons, this plugin commit, this model and this
 Harbor configuration:
 
 - **Case C, the tuple-flag lesson:** S teaches. H's graders pass in both runs,
-  but its teaching is provisional until delivery is linked (above). If the
+  but its teaching stays provisional: delivery was never linked (above). If the
   lesson is shown to have reached both runs, this is the "teaches / teaches"
   row: for this lesson, a memory layer can stand in for the plugin fix until
   the fix ships.
