@@ -1,6 +1,6 @@
 ---
 type: guide
-description: can a memory layer teach the plugin what a rule fix teaches it — the pre-registered Harbor experiment on go-mini, its four arms (all run live on one host), the cases, the pass criteria written before any run, how each outcome is read, and the results (the lesson as a file taught Case C, Harbor's recall passed it provisionally, and neither taught mutation-leaf-review; no harm) and the conclusions (a pattern lesson travels as a file, a change of method needs the rule fix, Harbor not adopted)
+description: can a memory layer teach the plugin what a rule fix teaches it — the pre-registered Harbor experiment on go-mini, its four arms (all run live on one host), the cases, the pass criteria written before any run, how each outcome is read, and the results (the lesson as a file taught Case C, Harbor's recall passed it provisionally, and neither taught mutation-leaf-review; no harm) and the conclusions (here a pattern lesson travelled as a file and a change of method needed the rule fix, a working rule from one lesson of each kind; Harbor not adopted)
 status: draft
 ---
 # A Memory Layer Instead of a Plugin Fix
@@ -223,13 +223,15 @@ Harbor configuration:
 
 ## Conclusions
 
-1. **A lesson in context can carry a pattern, not a change of method.** The
-   tuple-flag lesson names a pattern the review should also match, and as an
-   always-loaded file it taught Case C in both runs. The R7 Q7 lesson asks the
-   review to do a judgment step by hand, and neither the file nor Harbor's
-   recall made it pass in two of three runs. Only the change to the detect
-   lead (#76) did, in all three. A lesson that changes how the review works
-   belongs in the rule text.
+1. **In this experiment, the pattern lesson travelled as text and the method
+   lesson did not.** The tuple-flag lesson names a pattern the review should
+   also match, and as an always-loaded file it taught Case C in both runs. The
+   R7 Q7 lesson asks the review to do a judgment step by hand, and neither the
+   file nor Harbor's recall made it pass in two of three runs. Only the change
+   to the detect lead (#76) did, in all three. With one lesson of each kind,
+   run two and three times, this is a working rule to test against the next
+   miss, not a finding about lessons in general: a lesson that changes how the
+   review works probably belongs in the rule text.
 2. **Harbor added nothing a plain file did not.** Where a lesson worked, the
    always-loaded file worked too, with no server, hooks or retrieval. H's
    per-target edge over S on mutation-leaf-review is three runs, within
