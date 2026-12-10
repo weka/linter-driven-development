@@ -14,7 +14,8 @@ Infrastructure, by kind:
   `peewee`, `tortoise`, `pymongo`, `motor`, `cassandra`.
 - **Caches and key-value stores:** `redis`, `aioredis`, `pymemcache`, `etcd3`.
 - **HTTP and RPC clients:** `requests`, `httpx`, `aiohttp` (as a client), `urllib3`,
-  `urllib.request`, `http.client`, `grpc`.
+  `grpc`, and in the standard library `urllib.request`, `urllib.error` (the errors of
+  `urllib.request`) and `http.client`. `urllib.parse` is not I/O.
 - **HTTP servers and frameworks:** `fastapi`, `starlette`, `flask`, `django.http`,
   `aiohttp.web`, `tornado`, `falcon`, `sanic`. Their modules belong to the edge.
 - **Cloud SDKs:** `boto3`, `botocore` (its `ClientError`), `aioboto3`,
@@ -60,7 +61,9 @@ not an edge.
   caught error's text (`str(e)`, `repr(e)`, an f-string or a `%` format that holds
   `e`, `e.args`, `traceback.format_exc()`) that flows into `HTTPException`,
   `JSONResponse` and the other response classes, `abort`, `jsonify`, a template
-  render, or a dict a route handler returns. A logging call is never a sink.
+  render, a call with a status keyword or a named status argument (a house helper
+  such as `write_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(e)})`), or a dict
+  a route handler returns. A logging call is never a sink.
 - **I2:** a module above the adapter that catches a driver or SDK error:
   `except IntegrityError`, `except psycopg.errors.UniqueViolation`,
   `except botocore.exceptions.ClientError`, `except requests.HTTPError`,
@@ -68,12 +71,19 @@ not an edge.
   R13's question on I2 greps for the common ones.
 - **I5:** `ldd-lint.sh error-text`.
 
-### The boundary rule (I2): an import-linter contract
+### The boundary rules (I2): import-linter and ruff TID251
 
-Prefer import-linter (`lint-imports`) over ruff's `TID251`: TID251 bans a module for
-the whole configuration, so scoping it to the core needs a nested `ruff.toml` in each
-core directory, while one `forbidden` contract scopes itself. Filled in, in
-`pyproject.toml` (or `.importlinter`):
+Two tools hold I2, in one row of step 5. Each infrastructure module goes to one of
+them:
+
+- An import-linter `forbidden` contract bans the top-level packages: `sqlalchemy`,
+  `psycopg`, `botocore`, `requests`. One contract scopes itself to the core modules.
+- ruff `TID251` (`banned-api`) bans the standard-library modules: `urllib.request`,
+  `urllib.error`, `http.client`. import-linter cannot name them: it accepts only the
+  top-level name of a package outside the project ("subpackages of external packages
+  are not valid"), and a ban on `urllib` also bans `urllib.parse`.
+
+The contract, filled in, in `pyproject.toml` (or `.importlinter`):
 
 ```toml
 [tool.importlinter]
@@ -88,16 +98,44 @@ forbidden_modules = ["sqlalchemy", "psycopg", "botocore", "requests"]
 allow_indirect_imports = true
 ```
 
-`include_external_packages = true` is what lets a contract name a third-party
-package. `allow_indirect_imports = true` keeps the contract to direct imports: I2 is
-about the core inspecting a foreign error, not about every path in the import graph.
-A repository with layers named by directory can add a `layers` contract (edge above
-adapter above core) beside it; propose it only when the layers of step 3b are clean
-packages. The plan installs `import-linter` as a dev dependency only when the user
-agrees to that line. Count it in step 4 with `lint-imports --no-cache` when it is
-installed (without `--no-cache` it writes a cache directory into the repository);
-else count the core rows of `boundaries` whose import the contract forbids, and say
-that the count comes from the import map.
+- `include_external_packages = true` lets the contract name a third-party package.
+- `allow_indirect_imports = true` keeps the contract to direct imports. I2 is about
+  the core that inspects a foreign error, not about every path in the import graph.
+- A repository with layers named by directory can add a `layers` contract (edge
+  above adapter above core) beside it. Propose it only when the layers of step 3b are
+  clean packages.
+- The plan installs `import-linter` as a dev dependency only when the user agrees to
+  that line.
+
+TID251 bans a module for a whole configuration, so it goes in a nested `ruff.toml` in
+each core directory. A nested file replaces the root configuration for its directory,
+so it must extend the root. Filled in, as `shop/domain/ruff.toml`:
+
+```toml
+extend = "../../pyproject.toml"
+
+[lint]
+extend-select = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"urllib.error".msg = "R13 I2: the adapter classifies transport failures; the core sees domain errors"
+"urllib.request".msg = "R13 I2: the core does no I/O"
+"http.client".msg = "R13 I2: the core does no I/O"
+```
+
+TID251 flags `import urllib.error`, `from urllib import error`, and each use such as
+`isinstance(e, urllib.error.URLError)`. It does not flag `urllib.parse`.
+
+Count both in step 4, with no file in the repository:
+
+- the contract: `lint-imports --no-cache` with a temporary configuration, when
+  import-linter is installed (without `--no-cache` it writes a cache directory into
+  the repository). Else count the core rows of `boundaries` whose import the contract
+  forbids, and say that the count comes from the import map.
+- TID251: `ruff check <core dirs> --no-cache --select TID251 --config
+  'lint.flake8-tidy-imports.banned-api."urllib.error".msg = "R13 I2"'`, one
+  `--config` per module. `--no-cache` also keeps a cached result of an earlier run
+  out of the count.
 
 ### The exposure rule (I1)
 

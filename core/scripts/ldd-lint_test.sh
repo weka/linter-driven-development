@@ -618,6 +618,33 @@ else
 fi
 finish
 
+if [[ "$ROW" == python ]] && command -v python3 >/dev/null 2>&1; then
+begin "error-exposure reads a house response helper by its named status"
+mkdir -p "$REPO/api"
+cat > "$REPO/api/lookup.py" <<'PY'
+from http import HTTPStatus
+
+from rest_framework import status
+
+
+def lookup(svc, write_json, note):
+    try:
+        return svc.get()
+    except KeyError as err:
+        return write_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(err)})
+    except ValueError as err:
+        return write_json(status.HTTP_400_BAD_REQUEST, {"error": repr(err)})
+    except OSError as err:
+        note("lookup", str(err))
+        return write_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "store unavailable"})
+PY
+run_lint error-exposure --tsv
+expect_exit 0 \
+  && { [[ "$OUT" == "api/lookup.py${TAB}10${TAB}"*$'\n'"api/lookup.py${TAB}12${TAB}"* && "$OUT" != *$'\n'*$'\n'* ]] \
+    || bad "want the two named-status responses only, got: $OUT"; } && ok
+finish
+fi
+
 begin "agree --record prints a checked item of a layer-map key"
 fx_write_imports
 run_lint agree --record layers "core core/"

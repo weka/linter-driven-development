@@ -205,8 +205,9 @@ lint_error_exposure_skip_re() {
 # text of traceback.format_exc() or format_exception(). A finding is such
 # text inside a sink: an HTTP exception or response (FastAPI, Starlette,
 # Flask, Django, aiohttp), a template render, abort(), any call that takes a
-# status, status_code or http_status keyword (a house exception that becomes
-# the response; a call to a log method such as error or info is not one, so a
+# status, status_code or http_status keyword or a named status as an argument
+# (HTTPStatus.NOT_FOUND, status.HTTP_404_NOT_FOUND: a house response helper or
+# exception; a call to a log method such as error or info is not one, so a
 # structured log line with a status field never fires), or a dict returned by a
 # route handler (a function under a decorator named for an HTTP method or a
 # route). A logging call is never a sink.
@@ -243,6 +244,10 @@ def tainted(node, caught):
            and isinstance(n.value, ast.Name) and n.value.id in caught:
             return True
     return False
+def named_status(a):
+    if not isinstance(a, ast.Attribute): return False
+    base = name_of(a.value)
+    return base == "HTTPStatus" or (base == "status" and a.attr.startswith("HTTP_"))
 def route(fn):
     for d in fn.decorator_list:
         f = d.func if isinstance(d, ast.Call) else d
@@ -267,7 +272,7 @@ def scan(path, out):
         caught = {h.name for h in ast.walk(fn) if isinstance(h, ast.ExceptHandler) and h.name}
         is_route = route(fn)
         for n in ast.walk(fn):
-            if isinstance(n, ast.Call) and (name_of(n.func) in SINKS or (name_of(n.func) not in LOG and any(k.arg in STATUS for k in n.keywords))):
+            if isinstance(n, ast.Call) and (name_of(n.func) in SINKS or (name_of(n.func) not in LOG and (any(k.arg in STATUS for k in n.keywords) or any(named_status(a) for a in n.args)))):
                 if any(tainted(a, caught) for a in list(n.args) + [k.value for k in n.keywords]):
                     hit(n)
             elif is_route and isinstance(n, ast.Return) and isinstance(n.value, ast.Dict):

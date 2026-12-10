@@ -225,7 +225,9 @@ it reads and runs the script. The per-language lists are in
      A finding outside the edges of item 3 is a lead, not a finding: read it. A log
      line is not a trust boundary; the script never reports one.
    - **I2, infrastructure errors inspected above an adapter:** the core and edge rows
-     of item 1 whose import is infrastructure. Read each one: an import that is used
+     of item 1 whose import is infrastructure, or whose import holds a transport
+     error type: a type that `boundaries.md` lists as one, or the error class of the
+     repository's own API client. Read each one: an import that is used
      to match an error (an identity test, a type test, a catch clause of its error
      type) is a violation; another use of the package is a layering finding for the
      review, not for this table.
@@ -237,8 +239,9 @@ it reads and runs the script. The per-language lists are in
    that catches the class, the paths the template is filled with, two or three
    `file:line` examples, and the finding count. The templates are in the recommended
    configs, commented out, and `boundaries.md` shows each filled in:
-   - I2: the boundary rule of the language, scoped to the core of item 1, with the
-     infrastructure imports of item 1 as its deny list;
+   - I2: the boundary rules of the language, scoped to the core of item 1, with the
+     infrastructure imports and the transport error types of item 4 as their deny
+     list;
    - I1: the exposure rule of the language, scoped to the edges of item 3, where the
      language's linter has one; else `ldd-lint.sh error-exposure` stays the check;
    - I5: the rule that the recommended config already enables, or the

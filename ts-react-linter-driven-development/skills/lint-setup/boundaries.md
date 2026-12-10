@@ -67,7 +67,7 @@ CLI that prints to its operator is not an edge.
 - **I2:** a component or hook that imports the client library to inspect its error:
   `isAxiosError(err)`, `axios.isAxiosError`, `err instanceof AxiosError`,
   `err.response?.status` read in a view, `err instanceof ZodError` outside the API
-  client.
+  client, and `err instanceof ApiError` with the error class of a house API client.
 - **I5:** the `no-restricted-syntax` selectors of the recommended config.
 
 ### The template entry (I2 and I1)
@@ -106,6 +106,16 @@ in, for an API client under `src/api/`:
   `allowTypeImports: true` lets a type-only import through when the team wants one.
   Put the repository's own client library in its place when it has one (a generated
   SDK, `ky`).
+- **A house API client** (a module of the repository that calls `fetch` and throws
+  its own error class, such as `ApiError`) is not restricted as an import: every
+  hook and page imports it to make calls. A ban on the error class as an import
+  also fires where code only builds the error (`throw new ApiError(...)`), which is
+  not I2. Restrict the type test instead, with one more selector in the same entry:
+  `{ selector: "BinaryExpression[operator='instanceof'][right.name='ApiError']",
+  message: 'Only src/api/ reads a transport failure; it returns a domain error (R13).' }`.
+  Add a selector of the same shape for each type guard the client exports
+  (`CallExpression[callee.name='isApiError']`). The I2 count of the row is the count
+  of these selectors.
 - zod's error types are a selector, not `importNames: ['ZodError']`: an
   `importNames` entry also reports every `import * as z from 'zod'`, the common way to
   write schemas, which is not a finding.

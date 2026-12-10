@@ -88,6 +88,21 @@ linters:
     #       deny:
     #         - pkg: "<infrastructure module>"
     #           desc: "R13 I2: the adapter classifies this failure; the core sees domain errors"
+    #
+    # forbidigo: R13 I2, the core matches no transport error type (*url.Error:
+    # a depguard deny on net/url also bans url.Parse). The same kind of template:
+    # lint-setup adds forbidigo to enable and the exclusion below, which keeps
+    # the R13 findings to the core packages.
+    # forbidigo:
+    #   analyze-types: true
+    #   forbid:
+    #     - pattern: ^url\.Error$
+    #       pkg: ^net/url$
+    #       msg: "R13 I2: the adapter classifies transport failures; the core sees domain errors"
+    # (under exclusions.rules)
+    #   - path-except: "(^|/)<core package>/"
+    #     linters: [forbidigo]
+    #     text: "R13 I2"
     govet:
       enable:
         - copylocks

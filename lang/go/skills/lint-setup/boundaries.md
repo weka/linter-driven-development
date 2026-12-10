@@ -27,6 +27,17 @@ the repository, and `third-party` otherwise. Infrastructure, by kind:
   `github.com/nats-io/nats.go`, `github.com/rabbitmq/amqp091-go`,
   `github.com/streadway/amqp`.
 
+**Transport error types in a package that is not infrastructure.** The package is
+safe in the core, but its error type is the failure of an I/O call. A core package
+that matches one of these types inspects an infrastructure error (I2), so read its
+rows in step 3b too:
+
+- `net/url`: `*url.Error`, the error of every `net/http` client call. `url.Parse`
+  and `*url.URL` are not I/O.
+- `net`: `*net.OpError` and `*net.DNSError`.
+- `io/fs` and `os`: `*fs.PathError`, `fs.ErrNotExist` and `fs.ErrPermission`, when
+  the file system is the store of an adapter.
+
 Not infrastructure: `context`, `errors`, `fmt`, `time`, the error libraries below,
 the logger, and domain libraries (decimal, uuid, validation). `context.Canceled` and
 `context.DeadlineExceeded` are the standard signals R13 lets pass through.
@@ -67,18 +78,28 @@ operator is not an edge.
 - **I2:** a core or edge package that imports a driver or SDK error type to match
   it: `errors.As(err, &pgErr)` with `*pgconn.PgError`, `errors.Is(err, sql.ErrNoRows)`,
   `errors.Is(err, redis.Nil)`, `status.Code(err)` outside the gRPC adapter, an
-  `*smithy.GenericAPIError` or `*types.NoSuchKey` check above the S3 adapter.
+  `*smithy.GenericAPIError` or `*types.NoSuchKey` check above the S3 adapter, and
+  `errors.As(err, &urlErr)` with `*url.Error` to read `Timeout()` above the HTTP
+  client.
 - **I5:** `ldd-lint.sh error-text`, and `errorlint` in the recommended config.
 
-### The boundary rule (I2): depguard
+### The boundary rules (I2): depguard and forbidigo
 
-Scoped to the core packages of step 3b, denying the infrastructure imports found
-there and the ones of the list above that the repository uses. Filled in:
+Two linters hold I2, in one row of step 5:
+
+- `depguard` bans a whole I/O package (a driver, an HTTP client or server, a cloud
+  SDK) in the core packages of step 3b. Its deny list is the infrastructure imports
+  found there and the ones of the list above that the repository uses.
+- `forbidigo` bans only the transport error types of the list above. A depguard
+  deny on `net/url` also bans `url.Parse`, so depguard cannot hold these types.
+
+Filled in:
 
 ```yaml
 linters:
   enable:
     - depguard          # R13 I2: the core imports no infrastructure
+    - forbidigo         # R13 I2: the core matches no transport error type
   settings:
     depguard:
       rules:
@@ -93,10 +114,31 @@ linters:
               desc: "R13 I2: the adapter classifies database failures; the core sees domain errors"
             - pkg: "github.com/jackc/pgx"
               desc: "R13 I2: the adapter classifies database failures; the core sees domain errors"
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^url\.Error$
+          pkg: ^net/url$
+          msg: "R13 I2: the adapter classifies transport failures; the core sees domain errors"
+  exclusions:
+    rules:
+      # forbidigo has no files key: this rule keeps its R13 findings to the core.
+      - path-except: "(^|/)internal/(domain|order)/"
+        linters: [forbidigo]
+        text: "R13 I2"
 ```
 
-`deny.pkg` matches a prefix, so `github.com/jackc/pgx` covers `pgconn`. Count it in
-step 4 by adding the filled rule to the copy of run A.
+- `deny.pkg` matches a prefix, so `github.com/jackc/pgx` covers `pgconn`.
+- `analyze-types: true` and `pkg` make forbidigo match the type, also under an
+  import alias. `url.Parse` and `*url.URL` do not match.
+- The exclusion names the text `R13 I2`, so the other `forbid` patterns of the
+  project still apply in every path.
+- When the project already sets forbidigo, add the patterns to its `forbid` list. If
+  the project does not set `analyze-types`, add it, and check in run A that the
+  project's own patterns give the same count as in run B.
+
+Count both in step 4: add the filled rules to the copy of run A. The I2 count of the
+row is the sum of the two linters.
 
 ### The exposure rule (I1)
 

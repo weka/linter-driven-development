@@ -49,19 +49,29 @@ client, have none.
   exit 2 names each other language. There, read each edge for a response, a status
   or a rendered text built from an error's default text (its message, its string
   form, its serialized form), and leave out the log lines.
-- **I2:** a check on a driver's or SDK's error type in a unit that is not an adapter.
+- **I2:** a check on a driver's or SDK's error type in a unit that is not an adapter,
+  also when the type lives in a package that is not I/O itself (Go's `*url.Error`,
+  the error of every HTTP client call) or in the repository's own API client.
 - **I5:** `ldd-lint.sh error-text` checks Go and Python; ESLint's selectors hold
   TypeScript.
 
 ### The template rules
 
-For Go, Python and TypeScript, the boundary rule is golangci-lint `depguard`
-scoped to the core packages, an import-linter `forbidden` contract scoped to the core
-modules (preferred over ruff `TID251`, which needs a nested `ruff.toml` per
-directory), and, for every file but the API client directory,
-`@typescript-eslint/no-restricted-imports` for the HTTP client with
-`no-restricted-syntax` selectors for the validator's error types and for an error's
-text in a view or a response. The
+For Go, Python and TypeScript, the boundary rules are:
+
+- Go: golangci-lint `depguard` scoped to the core packages for whole I/O packages,
+  and `forbidigo` with `analyze-types` for the transport error types (`url.Error`);
+- Python: an import-linter `forbidden` contract scoped to the core modules for the
+  top-level packages, and ruff `TID251` in a nested `ruff.toml` per core directory
+  for the standard-library modules (`urllib.request`, `urllib.error`,
+  `http.client`), which import-linter cannot name;
+- TypeScript: for every file but the API client directory,
+  `@typescript-eslint/no-restricted-imports` for the HTTP client library, with
+  `no-restricted-syntax` selectors for the validator's error types, for an
+  `instanceof` test of a house client's error class, and for an error's text in a
+  view or a response.
+
+The
 commented templates in the recommended configs under
 `<this skill dir>/../../setup/` show each with placeholders: fill them with the
 paths of step 3b. For another language, propose the import-ban rule of its own
