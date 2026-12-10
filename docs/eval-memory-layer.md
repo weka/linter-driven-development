@@ -135,7 +135,7 @@ the delivery records before the scores.
 ## Results, 10 December 2026
 
 All four arms ran live on one Mac on 9 and 10 December 2026, with model
-claude-sonnet-5 and the evals repository at ebb6176 on branch `harbor-arms`:
+claude-sonnet-5 and the evals repository at ebb6176 (tag `harbor-exp-2026-12`, branch `harbor-arms`):
 the arm scaffold, committed before the first run, on top of main at 06c8731. Harbor was harborloop 0.8.5, run with
 `harbor local`. The arms ran in the order A, F, S, then H, with Harbor
 installed after S.
