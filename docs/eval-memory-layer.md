@@ -1,6 +1,6 @@
 ---
 type: guide
-description: can a memory layer teach the plugin what a rule fix teaches it — the pre-registered Harbor experiment on go-mini, its four arms (all run live on one host), the cases, the pass criteria written before any run, how each outcome is read, and the results (the recalled lesson taught Case C but not mutation-leaf-review, with no harm)
+description: can a memory layer teach the plugin what a rule fix teaches it — the pre-registered Harbor experiment on go-mini, its four arms (all run live on one host), the cases, the pass criteria written before any run, how each outcome is read, and the results (the lesson as a file taught Case C, Harbor's recall passed it provisionally, and neither taught mutation-leaf-review; no harm)
 status: draft
 ---
 # A Memory Layer Instead of a Plugin Fix
@@ -162,8 +162,8 @@ Against the criteria:
 
 | | A | F | S | H |
 |---|---|---|---|---|
-| Teaches Case C (both runs) | no, 0 of 2 | yes, 2 of 2 | yes, 2 of 2 | yes, 2 of 2 |
-| Teaches mutation-leaf-review (at least 2 of 3) | no, 0 of 3 | yes, 3 of 3 | no, 1 of 3 | no, 1 of 3 |
+| Teaches Case C (both runs) | no, 0 of 2 | yes, 2 of 2 | yes, 2 of 2 | graders pass 2 of 2; teaching provisional until delivery is linked |
+| Teaches mutation-leaf-review (at least 2 of 3) | no, 0 of 3 | yes, 3 of 3 | no, 1 of 3 | no, 1 of 3 (fails whatever delivery shows) |
 | Does no harm | yes | yes | yes | yes |
 
 How often each mutation-leaf-review target passed, which is reported but not
@@ -180,14 +180,22 @@ counted:
 so the record is Harbor's own outcome log (`~/.harbor/recall-outcomes.jsonl`).
 Six H sessions in the log read `delivered` and none read `empty-bundle`. The
 seventh, the first Case C run, began before the extract that was read, and
-mapping each run's session to its row is still to do. The guard Harbor installs
+mapping each run's session to its row is still to do. A `delivered` row also
+does not say which rule was served: two lessons and one unseeded rule (below)
+were eligible. So the log shows that recall served something to six sessions,
+not that the tuple-flag lesson reached the two Case C runs. Until each run is
+linked to its row, and the served rule is identified, H's Case C result is
+graders passing, not a delivered lesson teaching. The guard Harbor installs
 with its hooks did not refuse any command in an H run.
 
 **Reading**, for these two lessons, this plugin commit, this model and this
 Harbor configuration:
 
-- **Case C, the tuple-flag lesson:** H teaches and S teaches. For this lesson,
-  a memory layer can stand in for the plugin fix until the fix ships.
+- **Case C, the tuple-flag lesson:** S teaches. H's graders pass in both runs,
+  but its teaching is provisional until delivery is linked (above). If the
+  lesson is shown to have reached both runs, this is the "teaches / teaches"
+  row: for this lesson, a memory layer can stand in for the plugin fix until
+  the fix ships.
 - **mutation-leaf-review, the R7 Q7 lesson:** H fails and S fails. As prose in
   context, the lesson did not reliably steer a review whose hunters the
   detection scripts spawn; the fix belonged in the rule text, where F passed
