@@ -265,7 +265,8 @@ it reads and runs the script. The per-language lists are in
 
    Get the finding count of each row from a run of its rule. Put the temporary
    config and the output of the run outside the repository, as step 4 says. When the linter rejects the rule, the row is not
-   ready: correct the rule and run it again.
+   ready: correct the rule and run it again. Take the `file:line` examples from the
+   same run, and write them in the row. A count without examples is not ready.
 
    Two settings come from item 2, not from a leak: the house wrapper goes where the
    linter learns it (`boundaries.md` names the key per linter), and so does the
@@ -354,6 +355,9 @@ the house convention for errors.
    Say each row in plain words: what the rule limits, the project's value, the
    recommended value, and the finding count at each. For example: "Function
    complexity — your limit: 10; recommended: 8; 214 functions fail at 8; 31 at 10."
+   A row of step 3b also gives its examples. For example: "Database errors in the
+   core — your config: no rule; recommended: ban the database driver in `billing/`;
+   2 findings: `billing/invoice.go:42`, `billing/refund.go:17`."
    When a value is `see <file>: <key>`, read the value at that place. A key that is
    not there means the linter's default.
 2. **Give a default choice per row.** The choices are:
