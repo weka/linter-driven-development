@@ -263,6 +263,10 @@ it reads and runs the script. The per-language lists are in
    - I5: the rule that the recommended config already enables, or the
      `error-text` gap check.
 
+   Get the finding count of each row from a run of its rule, with a temporary
+   config as step 4 says. When the linter rejects the rule, the row is not
+   ready: correct the rule and run it again.
+
    Two settings come from item 2, not from a leak: the house wrapper goes where the
    linter learns it (`boundaries.md` names the key per linter), and so does the
    detected logger. Each is one more row of step 5's table.

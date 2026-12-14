@@ -15,7 +15,9 @@ Infrastructure, by kind:
 - **Caches and key-value stores:** `redis`, `aioredis`, `pymemcache`, `etcd3`.
 - **HTTP and RPC clients:** `requests`, `httpx`, `aiohttp` (as a client), `urllib3`,
   `grpc`, and in the standard library `urllib.request`, `urllib.error` (the errors of
-  `urllib.request`) and `http.client`. `urllib.parse` is not I/O.
+  `urllib.request`) and `http.client`. `urllib.parse` is not I/O. Ban these three
+  standard-library modules with ruff `TID251`. Never put them in an import-linter
+  contract: import-linter rejects them.
 - **HTTP servers and frameworks:** `fastapi`, `starlette`, `flask`, `django.http`,
   `aiohttp.web`, `tornado`, `falcon`, `sanic`. Their modules belong to the edge.
 - **Cloud SDKs:** `boto3`, `botocore` (its `ClientError`), `aioboto3`,
@@ -82,6 +84,10 @@ them:
   `urllib.error`, `http.client`. import-linter cannot name them: it accepts only the
   top-level name of a package outside the project ("subpackages of external packages
   are not valid"), and a ban on `urllib` also bans `urllib.parse`.
+
+Each name in `forbidden_modules` is a top-level name with no dot. A dotted name
+outside the project stops `lint-imports` with an error, and the contract then
+checks nothing.
 
 The contract, filled in, in `pyproject.toml` (or `.importlinter`):
 
