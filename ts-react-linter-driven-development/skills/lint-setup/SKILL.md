@@ -263,8 +263,8 @@ it reads and runs the script. The per-language lists are in
    - I5: the rule that the recommended config already enables, or the
      `error-text` gap check.
 
-   Get the finding count of each row from a run of its rule, with a temporary
-   config as step 4 says. When the linter rejects the rule, the row is not
+   Get the finding count of each row from a run of its rule. Put the temporary
+   config and the output of the run outside the repository, as step 4 says. When the linter rejects the rule, the row is not
    ready: correct the rule and run it again.
 
    Two settings come from item 2, not from a leak: the house wrapper goes where the
@@ -314,8 +314,9 @@ the house convention for errors.
    - run B: the project's own config.
 
    Both runs check the whole project, with no "new issues only" filter.
-3. **Put temporary configs outside the repository**, in a temporary directory. The
-   paths and the exclusions in a temporary config must still resolve to the same
+3. **Put temporary configs and the output of each run outside the repository**, in
+   a temporary directory. Never write a file into the repository to keep the
+   output of a command. The paths and the exclusions in a temporary config must still resolve to the same
    files as in the original config.
 4. Count the findings per rule in each run. When a run cannot count a rule (for
    example, a linter plugin is not installed), say "cannot count" and why.
