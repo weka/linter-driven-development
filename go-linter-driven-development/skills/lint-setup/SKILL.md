@@ -196,6 +196,12 @@ it reads and runs the script. The per-language lists are in
    row is: language, unit (a package directory or a file), import, origin (`local`,
    `std`, `third-party` or `unknown`). Exit 2 after rows names a language it has no
    import reader for: map that language by reading its imports.
+   - **A large repository is no reason to skip this step.** With many rows, work on
+     the distinct imports, not on the rows: classify each import once, then keep
+     only the units that import infrastructure or a transport error type. Only
+     those units can hold an I2 violation. Assign a layer to each of them, and name
+     the core by the directories that hold them. Mark a layer you are not sure of as
+     unconfirmed; do not drop the row.
    - Classify each `std`, `third-party` and `unknown` import: **infrastructure**
      (a database driver or ORM, an HTTP client or server, a cloud SDK, a broker or
      queue client, a cache client), or not. Use the list in `boundaries.md`; judge
@@ -239,7 +245,9 @@ it reads and runs the script. The per-language lists are in
    - **I1, error text across a trust boundary:**
      `bash <this skill dir>/../../scripts/ldd-lint.sh error-exposure --root <dir> --tsv`.
      A finding outside the edges of item 3 is a lead, not a finding: read it. A log
-     line is not a trust boundary; the script never reports one.
+     line is not a trust boundary; the script never reports one. The script reads
+     one line at a time, so a clean result is not proof: read the error handling of
+     two or three edges before you report no I1 finding.
    - **I2, infrastructure errors inspected above an adapter:** the core and edge rows
      of item 1 whose import is infrastructure, or whose import holds a transport
      error type: a type that `boundaries.md` lists as one, or the error class of the

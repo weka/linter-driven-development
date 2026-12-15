@@ -61,8 +61,10 @@ CLI that prints to its operator is not an edge.
 
 - **I1:** `ldd-lint.sh error-exposure` reports an error's `message` or `stack` in a
   JSX expression, in `res.send`, `res.json`, `res.status(…).json`, `reply.send`,
-  `Response.json`, `NextResponse.json` or `new Response`, and in a Koa `ctx.body`. A
-  `console` or logger call is left out. The `JSON.stringify(err)` selector of the
+  `Response.json`, `NextResponse.json` or `new Response`, and in a Koa `ctx.body`. It
+  also reports an error's `message` as the value of a conditional or a fallback
+  (`err instanceof Error ? err.message : '…'`), which a view keeps in state and then
+  shows. A `console` or logger call and a `throw` are left out. The `JSON.stringify(err)` selector of the
   recommended config already holds one more form.
 - **I2:** a component or hook that imports the client library to inspect its error:
   `isAxiosError(err)`, `axios.isAxiosError`, `err instanceof AxiosError`,

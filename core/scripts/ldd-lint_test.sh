@@ -704,6 +704,25 @@ else
 fi
 finish
 
+if [[ "$ROW" == typescript || "$ROW" == javascript ]]; then
+begin "error-exposure reports an error's message kept for a view, and not a throw or a log line"
+mkdir -p "$REPO/views"
+cat > "$REPO/views/save.ts" <<'TS'
+export function onFail(err: unknown, set: (m: string) => void): void {
+  set(err instanceof Error ? err.message : 'save failed')
+  const shown = reason ?? err.message
+  throw new Error(`save: ${err instanceof Error ? err.message : err}`)
+  console.error(err instanceof Error ? err.message : err)
+  const known = err?.message
+}
+TS
+run_lint error-exposure --tsv
+expect_exit 0 \
+  && { [[ "$(cut -f1,2 <<<"$OUT")" == "views/save.ts${TAB}2"$'\n'"views/save.ts${TAB}3" ]] \
+    || bad "want the hits on lines 2 and 3 only, got: $OUT"; } && ok
+finish
+fi
+
 begin "--tsv writes path, line 0 and message as rows, and the threshold to stderr"
 write_src "src/over$FX_EXT" $((MAX_LINES + 1))
 run_lint file-length --tsv

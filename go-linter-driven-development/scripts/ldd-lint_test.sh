@@ -510,14 +510,16 @@ lint_error_exposure_mode() {
 # writer, each built from err.Error() (or, for a format call, from an err
 # argument). TypeScript and JavaScript: an error's message or stack in a JSX
 # expression, in res.send/json/end/write (Express, Fastify's reply), in
-# Response.json or new Response, or in a Koa body.
+# Response.json or new Response, or in a Koa body; and an error's message as
+# the value of a conditional or a fallback (err instanceof Error ? err.message
+# : '...'), which a view keeps in state and then shows.
 lint_error_exposure_re() {
   local ev='(e|err|error|ex|exc|exception|reason)'
   case "$1" in
     go)
       printf '%s' 'http\.Error\([^,]+,[^;]*\.Error\(\)|status\.(Error|New)\(codes\.[A-Za-z]+,[^;]*\.Error\(\)|status\.(Errorf|Newf)\(codes\.[A-Za-z]+,[^;]*,[[:space:]]*(err|e)[),]|\.(JSON|IndentedJSON|PureJSON|String|XML|AbortWithStatusJSON|AbortWithError|SendString)\([^;]*\.Error\(\)|"(error|err|message|msg|detail|details|reason)"[[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)|(Error|Err|Message|Msg|Detail|Details|Reason)[[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)|\.Write\(\[\]byte\([^;]*\.Error\(\)|(io\.WriteString|fmt\.Fprint[a-z]*)\((w|rw|resp|writer|c\.Writer|c\.Response\(\))[,)][^;]*(\.Error\(\)|,[[:space:]]*(err|e)[),])' ;;
     typescript|javascript)
-      printf '%s' "(^|[^\$])\\{[[:space:]]*$ev\\??\\.(message|stack)[[:space:]]*\\}|(res|reply|response)\\.(status\\([^)]*\\)\\.|code\\([^)]*\\)\\.)?(send|json|end|write)\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(Response|NextResponse)\\.json\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|new[[:space:]]+Response\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|ctx\\.body[[:space:]]*=.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)" ;;
+      printf '%s' "(^|[^\$])\\{[[:space:]]*$ev\\??\\.(message|stack)[[:space:]]*\\}|(res|reply|response)\\.(status\\([^)]*\\)\\.|code\\([^)]*\\)\\.)?(send|json|end|write)\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(Response|NextResponse)\\.json\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|new[[:space:]]+Response\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|ctx\\.body[[:space:]]*=.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(\\?\\??|\\|\\|)[[:space:]]*$ev\\??\\.message([^A-Za-z0-9_\$]|\$)" ;;
   esac
   return 0
 }
@@ -528,7 +530,8 @@ lint_error_exposure_skip_re() {
     # one (s.logger.Error, h.log.Info); never a method name alone, which
     # would also match fmt.Errorf("...") wrapping an error into a response
     go)                    printf '%s' '(^|[^A-Za-z0-9_.])(log|slog|logger|logrus|zap|zerolog|klog|glog|l|lg|sugar)\.[A-Za-z]+\(|\.(log|logger|Log|Logger|lg|sugar)(\(\))?\.[A-Za-z]+\(|Fields\{' ;;
-    typescript|javascript) printf '%s' '(^|[^A-Za-z0-9_$])(console|logger|log|pino|winston)\.[A-Za-z]+\(' ;;
+    # a logger call, or a throw, which wraps the text into a new error
+    typescript|javascript) printf '%s' '(^|[^A-Za-z0-9_$])(console|logger|log|pino|winston)\.[A-Za-z]+\(|(^|[^A-Za-z0-9_$])throw[[:space:]]' ;;
   esac
   return 0
 }
@@ -2429,6 +2432,25 @@ else
       || bad "want only the source file's hit, got: $OUT"; } && ok
 fi
 finish
+
+if [[ "$ROW" == typescript || "$ROW" == javascript ]]; then
+begin "error-exposure reports an error's message kept for a view, and not a throw or a log line"
+mkdir -p "$REPO/views"
+cat > "$REPO/views/save.ts" <<'TS'
+export function onFail(err: unknown, set: (m: string) => void): void {
+  set(err instanceof Error ? err.message : 'save failed')
+  const shown = reason ?? err.message
+  throw new Error(`save: ${err instanceof Error ? err.message : err}`)
+  console.error(err instanceof Error ? err.message : err)
+  const known = err?.message
+}
+TS
+run_lint error-exposure --tsv
+expect_exit 0 \
+  && { [[ "$(cut -f1,2 <<<"$OUT")" == "views/save.ts${TAB}2"$'\n'"views/save.ts${TAB}3" ]] \
+    || bad "want the hits on lines 2 and 3 only, got: $OUT"; } && ok
+finish
+fi
 
 begin "--tsv writes path, line 0 and message as rows, and the threshold to stderr"
 write_src "src/over$FX_EXT" $((MAX_LINES + 1))
