@@ -1078,11 +1078,13 @@ lint_py_std_load() {
   # line 1: the top-level modules; line 2: the submodules of each standard
   # package, found on disk with no import
   out=$(python3 -I -c '
-import sys, pkgutil, importlib.util, sysconfig
+import sys, os, pkgutil, importlib.util, sysconfig
 # Python 3.9 and older have no stdlib_module_names: list the stdlib directory
+# and lib-dynload, which holds the native modules (_ssl, _sqlite3)
+lib = sysconfig.get_paths()["stdlib"]
 top = sorted(getattr(sys, "stdlib_module_names", None) or (
     set(sys.builtin_module_names)
-    | {m.name for m in pkgutil.iter_modules([sysconfig.get_paths()["stdlib"]])}))
+    | {m.name for m in pkgutil.iter_modules([lib, os.path.join(lib, "lib-dynload")])}))
 sub = []
 for n in top:
     try:

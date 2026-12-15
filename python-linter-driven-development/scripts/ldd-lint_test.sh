@@ -762,11 +762,13 @@ lint_py_std_load() {
   # line 1: the top-level modules; line 2: the submodules of each standard
   # package, found on disk with no import
   out=$(python3 -I -c '
-import sys, pkgutil, importlib.util, sysconfig
+import sys, os, pkgutil, importlib.util, sysconfig
 # Python 3.9 and older have no stdlib_module_names: list the stdlib directory
+# and lib-dynload, which holds the native modules (_ssl, _sqlite3)
+lib = sysconfig.get_paths()["stdlib"]
 top = sorted(getattr(sys, "stdlib_module_names", None) or (
     set(sys.builtin_module_names)
-    | {m.name for m in pkgutil.iter_modules([sysconfig.get_paths()["stdlib"]])}))
+    | {m.name for m in pkgutil.iter_modules([lib, os.path.join(lib, "lib-dynload")])}))
 sub = []
 for n in top:
     try:
@@ -2398,6 +2400,26 @@ expect_exit 0 \
   && expect_has "python${TAB}core/fetch.py${TAB}sqlalchemy.exc${TAB}third-party" \
   && expect_not "HTTPStatus" && expect_not "os.getcwd" && expect_not "google.cloud.storage" \
   && expect_not "Client" && expect_not "IntegrityError" && ok
+finish
+
+begin "boundaries finds the standard library, native modules included, on a Python with no stdlib_module_names"
+mkdir -p "$REPO/core" "$REPO/.shim"
+real=$(command -v python3)
+cat > "$REPO/.shim/python3" <<SH
+#!/bin/sh
+# python3 as Python 3.9 sees it: no sys.stdlib_module_names
+if [ "\$1" = -I ] && [ "\$2" = -c ]; then
+  exec "$real" -I -c 'import sys; sys.__dict__.pop("stdlib_module_names", None); exec(sys.argv[1])' "\$3"
+fi
+exec "$real" "\$@"
+SH
+chmod +x "$REPO/.shim/python3"
+printf 'import json\nimport _sqlite3\nfrom urllib import error\n' > "$REPO/core/native.py"
+PATH="$REPO/.shim:$PATH" run_lint boundaries
+expect_exit 0 \
+  && expect_has "python${TAB}core/native.py${TAB}json${TAB}std" \
+  && expect_has "python${TAB}core/native.py${TAB}_sqlite3${TAB}std" \
+  && expect_has "python${TAB}core/native.py${TAB}urllib.error${TAB}std" && ok
 finish
 
 begin "doctor: a standard submodule imported by \"from a import b\" is named in the core, and a debt item on its package covers it"

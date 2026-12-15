@@ -627,6 +627,26 @@ expect_exit 0 \
   && expect_not "Client" && expect_not "IntegrityError" && ok
 finish
 
+begin "boundaries finds the standard library, native modules included, on a Python with no stdlib_module_names"
+mkdir -p "$REPO/core" "$REPO/.shim"
+real=$(command -v python3)
+cat > "$REPO/.shim/python3" <<SH
+#!/bin/sh
+# python3 as Python 3.9 sees it: no sys.stdlib_module_names
+if [ "\$1" = -I ] && [ "\$2" = -c ]; then
+  exec "$real" -I -c 'import sys; sys.__dict__.pop("stdlib_module_names", None); exec(sys.argv[1])' "\$3"
+fi
+exec "$real" "\$@"
+SH
+chmod +x "$REPO/.shim/python3"
+printf 'import json\nimport _sqlite3\nfrom urllib import error\n' > "$REPO/core/native.py"
+PATH="$REPO/.shim:$PATH" run_lint boundaries
+expect_exit 0 \
+  && expect_has "python${TAB}core/native.py${TAB}json${TAB}std" \
+  && expect_has "python${TAB}core/native.py${TAB}_sqlite3${TAB}std" \
+  && expect_has "python${TAB}core/native.py${TAB}urllib.error${TAB}std" && ok
+finish
+
 begin "doctor: a standard submodule imported by \"from a import b\" is named in the core, and a debt item on its package covers it"
 mkdir -p "$REPO/core"
 printf 'from urllib import error\n' > "$REPO/core/fetch.py"
