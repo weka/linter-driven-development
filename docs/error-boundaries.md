@@ -354,6 +354,10 @@ From then on:
 - **The ban sees imports, not wrapping.** The I2 rule checks that the core does
   not read a foreign error. It does not check that the adapter translates the
   error. The review checks that.
+- **No I2 rule for vertical slices.** In a vertical slice, one package holds the
+  domain code and its store code, each in its own file. The map sorts whole
+  packages, so no package is pure core. Setup gives the I2 row and recommends
+  `off`.
 - **The map is a proposal.** Setup sorts packages by their names, their imports and
   their callers. The team must read the map and correct it before it agrees.
 
