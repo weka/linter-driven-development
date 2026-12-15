@@ -770,13 +770,20 @@ top = sorted(getattr(sys, "stdlib_module_names", None) or (
     set(sys.builtin_module_names)
     | {m.name for m in pkgutil.iter_modules([lib, os.path.join(lib, "lib-dynload")])}))
 sub = []
+# walk(paths, prefix) — every module below a package, nested ones included,
+# read from its directories with no import
+def walk(paths, prefix):
+    for m in pkgutil.iter_modules(paths):
+        sub.append(prefix + m.name)
+        if m.ispkg and hasattr(m.module_finder, "path"):
+            walk([os.path.join(m.module_finder.path, m.name)], prefix + m.name + ".")
 for n in top:
     try:
         spec = importlib.util.find_spec(n)
     except Exception:
         continue
     if spec and spec.submodule_search_locations:
-        sub += [n + "." + m.name for m in pkgutil.iter_modules(spec.submodule_search_locations)]
+        walk(spec.submodule_search_locations, n + ".")
 print(" ".join(top))
 print(" ".join(sub))' 2>/dev/null || true)
   LINT_PY_STD=$(sed -n 1p <<< "$out"); LINT_PY_STD_SUB=$(sed -n 2p <<< "$out")
@@ -2388,6 +2395,8 @@ from urllib import (
 )
 from google.cloud import storage, Client
 from sqlalchemy.exc import IntegrityError
+from concurrent.futures import process
+from xml.etree import ElementTree
 PY
 run_lint boundaries
 expect_exit 0 \
@@ -2395,7 +2404,10 @@ expect_exit 0 \
   && expect_has "python${TAB}core/fetch.py${TAB}http.client${TAB}std" \
   && expect_has "python${TAB}core/fetch.py${TAB}urllib.parse${TAB}std" \
   && expect_has "python${TAB}core/fetch.py${TAB}urllib.request${TAB}std" \
-  && expect_has "python${TAB}core/fetch.py${TAB}urllib${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}http${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}concurrent.futures.process${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}xml.etree.ElementTree${TAB}std" \
+  && expect_not "core/fetch.py${TAB}urllib${TAB}" && expect_not "${TAB}xml.etree${TAB}" \
   && expect_has "python${TAB}core/fetch.py${TAB}google.cloud${TAB}third-party" \
   && expect_has "python${TAB}core/fetch.py${TAB}sqlalchemy.exc${TAB}third-party" \
   && expect_not "HTTPStatus" && expect_not "os.getcwd" && expect_not "google.cloud.storage" \
@@ -2422,7 +2434,7 @@ expect_exit 0 \
   && expect_has "python${TAB}core/native.py${TAB}urllib.error${TAB}std" && ok
 finish
 
-begin "doctor: a standard submodule imported by \"from a import b\" is named in the core, and a debt item on its package covers it"
+begin "doctor: a standard submodule imported by \"from a import b\" is named in the core, and a debt item on it or on its package covers it"
 mkdir -p "$REPO/core"
 printf 'from urllib import error\n' > "$REPO/core/fetch.py"
 fake_doctor adopt
@@ -2441,7 +2453,18 @@ infrastructure:
 boundary_debt:
   - \"core/fetch.py urllib\""
 run_doctor
-(( r1 )) && expect_exit 0 && expect_not "the layer map was agreed without it" && ok
+r2=0; expect_exit 0 && expect_not "the layer map was agreed without it" && r2=1
+# "from urllib import error" is the import of urllib.error only, as
+# "import urllib.error" is: its debt item leaves no warning on urllib
+write_record "agreed: []
+layers:
+  - \"core core\"
+infrastructure:
+  - \"urllib\"
+boundary_debt:
+  - \"core/fetch.py urllib.error\""
+run_doctor
+(( r1 && r2 )) && expect_exit 0 && expect_not "the layer map was agreed without it" && ok
 finish
 fi
 

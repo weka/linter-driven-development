@@ -1086,13 +1086,20 @@ top = sorted(getattr(sys, "stdlib_module_names", None) or (
     set(sys.builtin_module_names)
     | {m.name for m in pkgutil.iter_modules([lib, os.path.join(lib, "lib-dynload")])}))
 sub = []
+# walk(paths, prefix) — every module below a package, nested ones included,
+# read from its directories with no import
+def walk(paths, prefix):
+    for m in pkgutil.iter_modules(paths):
+        sub.append(prefix + m.name)
+        if m.ispkg and hasattr(m.module_finder, "path"):
+            walk([os.path.join(m.module_finder.path, m.name)], prefix + m.name + ".")
 for n in top:
     try:
         spec = importlib.util.find_spec(n)
     except Exception:
         continue
     if spec and spec.submodule_search_locations:
-        sub += [n + "." + m.name for m in pkgutil.iter_modules(spec.submodule_search_locations)]
+        walk(spec.submodule_search_locations, n + ".")
 print(" ".join(top))
 print(" ".join(sub))' 2>/dev/null || true)
   LINT_PY_STD=$(sed -n 1p <<< "$out"); LINT_PY_STD_SUB=$(sed -n 2p <<< "$out")
@@ -2410,21 +2417,35 @@ run_error_exposure() {
 # boundaries_rows <id> — "language TAB unit TAB import TAB origin" for every
 # measured file of that language, unsorted; the caller sorts
 boundaries_rows() {
-  local id="$1" f unit spec
+  local id="$1" f unit spec parent plus other
   LINT_LOCAL_NAMES=$(lint_local_names "$id")
   [[ "$id" == python ]] && lint_py_std_load
   while IFS=$'\t' read -r _ f; do
     measured "$f" || continue
     if [[ "$id" == go ]]; then unit=$(dir_of "$f"); else unit="$f"; fi
+    # a "+a.b" line follows the line of its module a. When each name of
+    # "from a import b, c" is a submodule, a itself is not a row of its own:
+    # "import a.b" gives no row a either
+    parent="" plus=0 other=0
     while IFS= read -r spec; do
       [[ -n "$spec" ]] || continue
       if [[ "$spec" == +* ]]; then
-        spec=${spec#+}
-        lint_py_submodule "$spec" "$(lint_import_origin "$id" "$spec")" || continue
+        spec=${spec#+}; plus=1
+        if lint_py_submodule "$spec" "$(lint_import_origin "$id" "$spec")"; then
+          boundaries_row "$id" "$unit" "$spec"
+        else other=1; fi
+        continue
       fi
-      printf '%s\t%s\t%s\t%s\n' "$id" "$unit" "$spec" "$(lint_import_origin "$id" "$spec")"
+      [[ -n "$parent" ]] && (( !plus || other )) && boundaries_row "$id" "$unit" "$parent"
+      parent="$spec" plus=0 other=0
     done < <(lint_imports "$id" "./$f")
+    [[ -n "$parent" ]] && (( !plus || other )) && boundaries_row "$id" "$unit" "$parent"
   done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
+  return 0
+}
+
+boundaries_row() { # <id> <unit> <import>
+  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$(lint_import_origin "$1" "$3")"
 }
 
 # boundaries_mapped <id> — exit 0 when the linter table reads the language's

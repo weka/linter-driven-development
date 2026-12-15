@@ -440,13 +440,20 @@ top = sorted(getattr(sys, "stdlib_module_names", None) or (
     set(sys.builtin_module_names)
     | {m.name for m in pkgutil.iter_modules([lib, os.path.join(lib, "lib-dynload")])}))
 sub = []
+# walk(paths, prefix) — every module below a package, nested ones included,
+# read from its directories with no import
+def walk(paths, prefix):
+    for m in pkgutil.iter_modules(paths):
+        sub.append(prefix + m.name)
+        if m.ispkg and hasattr(m.module_finder, "path"):
+            walk([os.path.join(m.module_finder.path, m.name)], prefix + m.name + ".")
 for n in top:
     try:
         spec = importlib.util.find_spec(n)
     except Exception:
         continue
     if spec and spec.submodule_search_locations:
-        sub += [n + "." + m.name for m in pkgutil.iter_modules(spec.submodule_search_locations)]
+        walk(spec.submodule_search_locations, n + ".")
 print(" ".join(top))
 print(" ".join(sub))' 2>/dev/null || true)
   LINT_PY_STD=$(sed -n 1p <<< "$out"); LINT_PY_STD_SUB=$(sed -n 2p <<< "$out")
