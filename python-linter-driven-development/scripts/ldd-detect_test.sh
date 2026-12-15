@@ -212,6 +212,17 @@ questions_in_rules() {
 #                      text into the response; FX_EXPOSURE_TEXT that line,
 #                      trimmed
 #   fx_write_exposure [path]         write that file, at <path> when given
+#   FX_SLICE_CORE, FX_SLICE_STORE and FX_SLICE_EDGE  the domain, store and
+#                      handler files of one vertical-slice package, which
+#                      fx_write_slice writes from FX_SLICE_CORE_TEXT (or
+#                      FX_SLICE_CORE_DRIVER_TEXT, which also imports the
+#                      driver), FX_SLICE_STORE_TEXT and FX_SLICE_EDGE_TEXT;
+#                      FX_SLICE_PKG the unit boundaries names for the package
+#                      ("" when a unit is a file); FX_SLICE_INFRA the driver,
+#                      FX_SLICE_EDGE_INFRA the server, FX_SLICE_CORE_STD the
+#                      domain file's own import; FX_SLICE_*_GLOB a glob of the
+#                      store, handler and domain files, and one that matches
+#                      no file. All "" when the row has no slice case
 #   FX_EXPOSURE_COMPACT a source file whose lines 2 to 5 write an error's text
 #                      right after the ( or = of a response, and whose lines
 #                      6 and 7 name a longer identifier; "" when the row has
@@ -285,6 +296,21 @@ use_row() {
   FX_EXPOSURE_FILE='api/routes.py'
   FX_EXPOSURE_AT=12
   FX_EXPOSURE_TEXT='raise HTTPException(status_code=400, detail=str(e))'
+  FX_SLICE_PKG=''
+  FX_SLICE_CORE='shop/orders/service.py'
+  FX_SLICE_STORE='shop/orders/store.py'
+  FX_SLICE_EDGE='shop/orders/views.py'
+  FX_SLICE_INFRA='sqlite3'
+  FX_SLICE_EDGE_INFRA='http.server'
+  FX_SLICE_CORE_STD='errno'
+  FX_SLICE_CORE_TEXT='import errno\n'
+  FX_SLICE_CORE_DRIVER_TEXT='import errno\nimport sqlite3\n'
+  FX_SLICE_STORE_TEXT='import sqlite3\n'
+  FX_SLICE_EDGE_TEXT='import http.server\n'
+  FX_SLICE_STORE_GLOB='shop/**/store*.py'
+  FX_SLICE_EDGE_GLOB='shop/**/views*.py'
+  FX_SLICE_CORE_GLOB='shop/**/service*.py'
+  FX_SLICE_MISS_GLOB='shop/**/repo*.py'
   FX_EXPOSURE_COMPACT=''
   FX_LINE_COMMENT='# note'
   FX_BLOCK_OPEN=''

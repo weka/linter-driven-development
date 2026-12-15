@@ -156,6 +156,17 @@ fill_dir() {
 #                      text into the response; FX_EXPOSURE_TEXT that line,
 #                      trimmed
 #   fx_write_exposure [path]         write that file, at <path> when given
+#   FX_SLICE_CORE, FX_SLICE_STORE and FX_SLICE_EDGE  the domain, store and
+#                      handler files of one vertical-slice package, which
+#                      fx_write_slice writes from FX_SLICE_CORE_TEXT (or
+#                      FX_SLICE_CORE_DRIVER_TEXT, which also imports the
+#                      driver), FX_SLICE_STORE_TEXT and FX_SLICE_EDGE_TEXT;
+#                      FX_SLICE_PKG the unit boundaries names for the package
+#                      ("" when a unit is a file); FX_SLICE_INFRA the driver,
+#                      FX_SLICE_EDGE_INFRA the server, FX_SLICE_CORE_STD the
+#                      domain file's own import; FX_SLICE_*_GLOB a glob of the
+#                      store, handler and domain files, and one that matches
+#                      no file. All "" when the row has no slice case
 #   FX_EXPOSURE_COMPACT a source file whose lines 2 to 5 write an error's text
 #                      right after the ( or = of a response, and whose lines
 #                      6 and 7 name a longer identifier; "" when the row has
@@ -230,6 +241,21 @@ use_row() {
   FX_EXPOSURE_FILE='api/handler.go'
   FX_EXPOSURE_AT=6
   FX_EXPOSURE_TEXT='http.Error(w, fmt.Errorf("save: %w", err).Error(), http.StatusInternalServerError)'
+  FX_SLICE_PKG='internal/worker'
+  FX_SLICE_CORE='internal/worker/service.go'
+  FX_SLICE_STORE='internal/worker/store.go'
+  FX_SLICE_EDGE='internal/worker/handler.go'
+  FX_SLICE_INFRA='database/sql'
+  FX_SLICE_EDGE_INFRA='net/http'
+  FX_SLICE_CORE_STD='errors'
+  FX_SLICE_CORE_TEXT='package worker\n\nimport "errors"\n\nvar ErrGone = errors.New("gone")\n'
+  FX_SLICE_CORE_DRIVER_TEXT='package worker\n\nimport (\n\t"database/sql"\n\t"errors"\n)\n\nvar ErrGone, _ = errors.New("gone"), sql.ErrNoRows\n'
+  FX_SLICE_STORE_TEXT='package worker\n\nimport "database/sql"\n\ntype Store struct{ db *sql.DB }\n'
+  FX_SLICE_EDGE_TEXT='package worker\n\nimport "net/http"\n\nfunc Serve(w http.ResponseWriter) {}\n'
+  FX_SLICE_STORE_GLOB='internal/**/store*.go'
+  FX_SLICE_EDGE_GLOB='internal/**/handler*.go'
+  FX_SLICE_CORE_GLOB='internal/**/service*.go'
+  FX_SLICE_MISS_GLOB='internal/**/repo*.go'
   FX_EXPOSURE_COMPACT=''
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
@@ -2392,7 +2418,7 @@ expect_exit 0 && expect_has "$FX_IMPORT_INFRA" && expect_not "probe" && ok
 finish
 
 if [[ "$ROW" == python ]] && command -v python3 >/dev/null 2>&1; then
-begin "boundaries names the standard submodule of \"from a import b\", and not a class, a function or a third-party name"
+begin "boundaries names the submodule of \"from a import b\", and not a class or a function"
 mkdir -p "$REPO/core"
 cat > "$REPO/core/fetch.py" <<'PY'
 from urllib import error
@@ -2487,6 +2513,90 @@ expect_exit 0 \
     || bad "want the hits on lines 2 to 5 only, got: $OUT"; } && ok
 finish
 fi
+
+# fx_write_slice [with-driver] — a vertical-slice package: a domain file, a
+# store file and a handler file; the domain file also imports the driver with
+# an argument
+fx_write_slice() {
+  local f
+  for f in "$FX_SLICE_CORE" "$FX_SLICE_STORE" "$FX_SLICE_EDGE"; do mkdir -p "$REPO/${f%/*}"; done
+  if [[ -n "${1:-}" ]]; then printf '%b' "$FX_SLICE_CORE_DRIVER_TEXT" > "$REPO/$FX_SLICE_CORE"
+  else printf '%b' "$FX_SLICE_CORE_TEXT" > "$REPO/$FX_SLICE_CORE"; fi
+  printf '%b' "$FX_SLICE_STORE_TEXT" > "$REPO/$FX_SLICE_STORE"
+  printf '%b' "$FX_SLICE_EDGE_TEXT" > "$REPO/$FX_SLICE_EDGE"
+}
+
+if [[ -n "$FX_SLICE_CORE" ]]; then
+begin "boundaries --by-file names each file of a package as its unit"
+fx_write_slice
+run_lint boundaries
+r1=0; expect_exit 0 && r1=1
+[[ -z "$FX_SLICE_PKG" ]] || { expect_has "$ROW${TAB}$FX_SLICE_PKG${TAB}$FX_SLICE_INFRA${TAB}std" && expect_not "$FX_SLICE_STORE" || r1=0; }
+run_lint boundaries --by-file
+(( r1 )) && expect_exit 0 \
+  && expect_has "$ROW${TAB}$FX_SLICE_STORE${TAB}$FX_SLICE_INFRA${TAB}std" \
+  && expect_has "$ROW${TAB}$FX_SLICE_CORE${TAB}$FX_SLICE_CORE_STD${TAB}std" \
+  && expect_has "$ROW${TAB}$FX_SLICE_EDGE${TAB}$FX_SLICE_EDGE_INFRA${TAB}std" \
+  && { [[ -z "$FX_SLICE_PKG" ]] || expect_not "$ROW${TAB}$FX_SLICE_PKG${TAB}"; } && ok
+finish
+
+begin "doctor: in a slice package, an adapter glob takes the store files out of the core, and a domain file that imports the driver is named"
+fx_write_slice with-driver; fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core ${FX_SLICE_CORE%%/*}\"
+  - \"adapter $FX_SLICE_STORE_GLOB\"
+  - \"edge $FX_SLICE_EDGE_GLOB\"
+infrastructure:
+  - \"$FX_SLICE_INFRA\"
+  - \"$FX_SLICE_EDGE_INFRA\""
+run_doctor
+r1=0; expect_exit 0 \
+  && expect_has "doctor: $FX_SLICE_CORE imports $FX_SLICE_INFRA, infrastructure, in the core" \
+  && expect_not "doctor: $FX_SLICE_STORE imports" && expect_not "doctor: $FX_SLICE_EDGE imports" \
+  && { [[ -z "$FX_SLICE_PKG" ]] || expect_not "doctor: $FX_SLICE_PKG imports"; } && r1=1
+fx_write_slice
+run_doctor
+(( r1 )) && expect_exit 0 && expect_not "the layer map was agreed without it" && ok
+finish
+
+begin "doctor: an infrastructure item that ends in \$ names that module only, not the modules below it"
+fx_write_slice with-driver; fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core ${FX_SLICE_CORE%%/*}\"
+infrastructure:
+  - \"${FX_SLICE_INFRA%%[./]*}\$\""
+run_doctor
+r1=0; expect_exit 0 && r1=1
+# a parent module with "$" does not cover the driver below it
+[[ "$FX_SLICE_INFRA" != *[./]* ]] || expect_not "the layer map was agreed without it" || r1=0
+write_record "agreed: []
+layers:
+  - \"core ${FX_SLICE_CORE%%/*}\"
+infrastructure:
+  - \"$FX_SLICE_INFRA\$\""
+run_doctor
+# with no adapter item, a package unit is not split into files
+(( r1 )) && expect_exit 0 && expect_has "doctor: ${FX_SLICE_PKG:-$FX_SLICE_CORE} imports $FX_SLICE_INFRA, infrastructure, in the core" && ok
+finish
+
+begin "agree --record layers takes an adapter glob that matches a file, and refuses a core glob or one that matches nothing"
+fx_write_slice
+run_lint agree --record layers "adapter ./$FX_SLICE_STORE_GLOB"
+r1=0; expect_exit 0 && expect_out "  - \"adapter $FX_SLICE_STORE_GLOB\"" && r1=1
+run_lint agree --record layers "core $FX_SLICE_CORE_GLOB"
+r2=0; expect_exit 2 && expect_has "a glob names adapter or edge files" && r2=1
+run_lint agree --record layers "adapter $FX_SLICE_MISS_GLOB"
+(( r1 && r2 )) && expect_exit 2 && expect_has "the glob matches no file under the root" && ok
+finish
+fi
+
+begin "boundaries --by-file belongs to boundaries only"
+fx_write_imports
+run_lint file-length --by-file
+expect_exit 2 && expect_has "only boundaries takes --by-file" && ok
+finish
 
 begin "boundaries with a subcommand option of another subcommand is a usage error"
 fx_write_imports

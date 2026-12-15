@@ -226,6 +226,17 @@ it reads and runs the script. The per-language lists are in
      package that imports a driver only to inspect its error stays core, and that
      import is an I2 violation (item 4), not a reason to call it an adapter. Name
      the core by its directories, not file by file.
+   - **Vertical slices.** When each feature package holds its domain files beside its
+     adapter and edge files (`service.<ext>` beside `store.<ext>` and
+     `handler.<ext>`), no package is pure core. Run the command again with
+     `--by-file`: each row then names its file. Keep the rows whose import is
+     infrastructure, and find the name convention of the adapter and edge files: the
+     base names that hold those imports in most slice packages
+     (`store*.<ext>`, `repository.<ext>`, `handler*.<ext>`). The core
+     is the slice packages, less the files with those names. A file that imports
+     infrastructure without such a name is an I2 lead for item 4: the user renames
+     the file, or adds its name to the convention. A package with its own adapter
+     name (`ordersql`, `paymentclient`) stays an adapter by its directory.
    - **No layers and no client-facing edge:** a repository with no infrastructure
      import and no edge (a library, a command-line tool that prints to its own
      operator) skips the rest of this step. Say so in one line, with the reason, for
@@ -278,7 +289,11 @@ it reads and runs the script. The per-language lists are in
    - I2: the boundary rules of the language, scoped to the core of item 1, with the
      infrastructure imports and the transport error types of item 4 as their deny
      list. Propose this row also when the code has no I2 violation: the rule stops
-     new ones. When one package holds both business rules and an adapter, leave it
+     new ones. In a vertical slice, scope the rule per file: the slice packages,
+     less the adapter and edge files by the names of item 1 (`boundaries.md` shows
+     the form). Write those name globs in the row, for example
+     `features/*/store*.<ext>`: "the adapters" alone does not say which files
+     the rule leaves out. When one file holds both business rules and adapter code, leave it
      out of the scope, and name it in the layer map;
    - I1: the exposure rule of the language, scoped to the edges of item 3, where the
      language's linter has one; else `ldd-lint.sh error-exposure` stays the check.
@@ -313,10 +328,17 @@ linter:
   `python`, `typescript`) and the part `errors`, `wrap`, `logger` or `policy`, for
   example `"python logger structlog"`. A project with two languages has a convention
   for each;
-- `layers`: one item per path, `"<role> <path>"`, role `core`, `adapter` or `edge`;
+- `layers`: one item per path, `"<role> <path>"`, role `core`, `adapter` or `edge`.
+  In a vertical slice, one `adapter` or `edge` item per file name of the convention,
+  as a glob (`**/` any directories, `*` any text in one name), for example
+  `"adapter features/**/store*.<ext>"`: the doctor then leaves those files out
+  of the core;
 - `infrastructure`: one item per infrastructure module that the core must not
-  import, `"<module>"`;
-- `boundary_debt`: one item per tracked I2 violation, `"<unit> <module>"`;
+  import, `"<module>"`. An item covers the modules below it; a trailing `$` names
+  that module only, as the linter rule does;
+- `boundary_debt`: one item per tracked I2 violation, `"<unit> <module>"`. In a
+  vertical slice the unit is the file, not the package: a package item would also
+  hide a new violation in another file of the package;
 - `boundary_rules`: one item per step 3b row that the user declined,
   `"<rule> = <off|org> | <reason>"`, for example
   `"depguard core-no-infrastructure = off | the team bans imports in review"`.

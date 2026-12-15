@@ -129,3 +129,29 @@ in, for an API client under `src/api/`:
   its list, beside its own and the I5 selectors.
 
 Count the entry in step 4 by adding it to the copy of run A.
+
+### Vertical slices: the rule per file
+
+In a feature-folder layout, one feature directory holds its components and hooks
+beside its API module (`src/features/devices/DeviceList.tsx`,
+`src/features/devices/api.ts`). A TypeScript unit is already a file, so the rows of
+`boundaries` show which files import the client library. Count the base names of the
+files that import it (`api.ts`, `*.api.ts`, `queries.ts`): a name that most feature
+directories use is the convention. A file that imports the client library and has
+no adapter name is a finding: the user renames it, or adds its name.
+
+The entry then covers the feature files and ignores the adapter files by name:
+
+```js
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/api/**', 'src/features/*/api.ts', 'src/features/*/*.api.ts'],
+    rules: { /* the same rules as the entry above */ },
+  },
+```
+
+- `ignores` in an entry with `files` takes the matched files out of that entry only;
+  the recommended entries still apply to them.
+- The record gets the names too: one `layers` item per name, such as
+  `"adapter src/features/*/api.ts"`, so the doctor does not report the API files as
+  drift.

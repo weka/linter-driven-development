@@ -140,6 +140,63 @@ linters:
 Count both in step 4: add the filled rules to the copy of run A. The I2 count of the
 row is the sum of the two linters.
 
+### Vertical slices: the rule per file
+
+In a vertical slice, one feature package holds its domain files beside its store and
+handler files (`internal/worker/service.go`, `internal/worker/store.go`,
+`internal/worker/handler.go`). The rule then names files, not packages: the core is
+every file of the slice packages, less the adapter and edge files by their names.
+
+- **Find the name convention.** Run `ldd-lint.sh boundaries --by-file` and keep the
+  rows whose import is infrastructure. Count the base names of the files that hold
+  them: `store*.go`, `repository*.go`, `*_store.go`, `handler*.go`. A name that most
+  slice packages use is the convention.
+- **A file that imports infrastructure and has no adapter or edge name is a
+  finding.** Show it with its import. The user renames the file to the convention,
+  or adds its name to the exclusions.
+- **`database/sql/driver` is not the driver.** A domain value type implements
+  `driver.Valuer` or `sql.Scanner` to be stored, and inspects no error. Deny
+  `database/sql$`: the `$` stops the prefix match, so `database/sql/driver` stays
+  allowed.
+
+Filled in, for slice packages under `internal/`:
+
+```yaml
+    depguard:
+      rules:
+        core-no-infrastructure:
+          list-mode: lax
+          files:
+            - "**/internal/**/*.go"
+            - "!**/store*.go"
+            - "!**/handler*.go"
+            - "!$test"
+          deny:
+            - pkg: "database/sql$"
+              desc: "R13 I2: the store files classify database failures; the domain files see domain errors"
+            - pkg: "github.com/jackc/pgx"
+              desc: "R13 I2: the store files classify database failures; the domain files see domain errors"
+  exclusions:
+    rules:
+      - path-except: "(^|/)internal/"
+        linters: [forbidigo]
+        text: "R13 I2"
+      # forbidigo has no files key: a second rule keeps the adapter and edge files out
+      - path: "(^|/)(store|handler)[^/]*\\.go$"
+        linters: [forbidigo]
+        text: "R13 I2"
+```
+
+- A `!` glob in `files` takes the files that match it out of the rule. Each adapter
+  and edge name of the convention gets one `!` line.
+- An adapter package with its own name (`jobsql`, `reflectiondriver`) is not a slice:
+  give it its own `!**/internal/<path>/**` line, or leave its directory out of the
+  positive globs.
+- The record gets the names too: one `layers` item per name, such as
+  `"adapter internal/**/store*.go"` and `"edge internal/**/handler*.go"`, so the
+  doctor does not report the store files as drift. The `infrastructure` item is
+  `"database/sql$"`, as in the deny list.
+
 ### The exposure rule (I1)
 
 golangci-lint has no rule for it: `ldd-lint.sh error-exposure` stays the check, and
