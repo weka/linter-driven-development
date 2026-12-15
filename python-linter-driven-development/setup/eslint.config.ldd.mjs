@@ -133,6 +133,31 @@ export default [
       'react/no-direct-mutation-state': 'error',
     },
   },
+  // R13 templates, off until a repository has a layer map: lint-setup fills
+  // the paths with the repository's own and writes them only after the user
+  // agrees. One entry for every file but the API client directory. Not
+  // import/no-restricted-paths, which zones local paths for feature layering.
+  // {
+  //   files: ['src/**/*.{ts,tsx}'],
+  //   ignores: ['<api client dir>/**'],
+  //   rules: {
+  //     // I2: only the API client talks HTTP
+  //     '@typescript-eslint/no-restricted-imports': ['error', { paths: [
+  //       { name: 'axios', message: 'Only <api client dir> talks HTTP (R13).' },
+  //     ] }],
+  //     'no-restricted-syntax': ['error',
+  //       // first, each selector of the entry above: this list replaces that one
+  //       // I2: only the API client reads a parse failure; not importNames,
+  //       // which also reports every import * as z from 'zod'
+  //       { selector: "Identifier[name=/^Zod(Error|Issue)$/]", message: 'Only <api client dir> reads a parse failure (R13).' },
+  //       // I1: an error's own text never reaches the user or a client
+  //       { selector: ":matches(JSXExpressionContainer, JSXExpressionContainer > ChainExpression) > MemberExpression[property.name=/^(message|stack)$/][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
+  //         message: 'Show a message written for the user, never an error\'s own text (R13).' },
+  //       { selector: ":matches(CallExpression[callee.object.name=/^(res|reply|response|Response|NextResponse)$/], CallExpression[callee.object.callee.object.name=/^(res|reply|response)$/])[callee.property.name=/^(send|json|end|write)$/] MemberExpression[property.name=/^(message|stack)$/][object.name=/^(e|err|error|ex|exc|exception|reason)$/]",
+  //         message: 'Answer with a public message and a correlation ID, never an error\'s own text (R13).' },
+  //     ],
+  //   },
+  // },
   {
     // Tests are long and repeat literals by design.
     files: ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'],

@@ -128,6 +128,22 @@ mk_repo() { fx_write_marker "$REPO" fixture; fx_write_code; mk_docs; }
 #                      error text; "" when the language has no pattern
 #   FX_ERROR_REVERSED_LINE an equality test with the error text on the right;
 #                      "" when the language has no pattern
+#   FX_IMPORT_FILE     a source file under core/ that fx_write_imports writes,
+#                      with one import of each origin and one module named only
+#                      in a comment; FX_IMPORT_UNIT the unit boundaries names
+#                      for it; FX_IMPORT_INFRA, FX_IMPORT_STD and
+#                      FX_IMPORT_LOCAL its imports of an infrastructure
+#                      module, a standard-library module and a local module,
+#                      as boundaries prints them; FX_IMPORT_COMMENTED the
+#                      module that a comment and a string literal name
+#   fx_write_imports                 write $FX_IMPORT_FILE and what makes its
+#                                    local import local
+#   FX_EXPOSURE_FILE   a source file that fx_write_exposure writes: a handler
+#                      that logs an error's text, answers with a generic
+#                      message, and on line FX_EXPOSURE_AT writes the error's
+#                      text into the response; FX_EXPOSURE_TEXT that line,
+#                      trimmed
+#   fx_write_exposure [path]         write that file, at <path> when given
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -194,6 +210,15 @@ use_row() {
   FX_ERROR_NEAR_LINE=''
   FX_ERROR_NESTED_LINE=''
   FX_ERROR_REVERSED_LINE=''
+  FX_IMPORT_FILE='core/order.ts'
+  FX_IMPORT_UNIT='core/order.ts'
+  FX_IMPORT_INFRA='axios'
+  FX_IMPORT_STD='node:fs/promises'
+  FX_IMPORT_LOCAL='./money'
+  FX_IMPORT_COMMENTED='zod'
+  FX_EXPOSURE_FILE='api/handler.ts'
+  FX_EXPOSURE_AT=4
+  FX_EXPOSURE_TEXT='res.status(500).json({ error: err.message })'
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
   FX_BLOCK_CLOSE='*/'
@@ -261,6 +286,36 @@ fx_write_linter_config_value() { # <limit text>
 
 fx_write_linter_config_nolimit() {
   printf "export default [{\n  rules: {\n    'sonarjs/max-lines': 'error',\n  },\n}]\n" > "$REPO/eslint.config.mjs"
+}
+
+fx_write_imports() {
+  mkdir -p "$REPO/core"
+  cat > "$REPO/core/order.ts" <<'TS'
+import { isAxiosError } from 'axios'
+// import { z } from 'zod'
+import { money } from './money'
+
+const { readFile } = await import(
+  'node:fs/promises'
+)
+
+const help = 'run: import { z } from "zod"'
+const usage = `
+import { z } from 'zod'
+`
+TS
+}
+
+fx_write_exposure() { # [path]
+  local p="${1:-$FX_EXPOSURE_FILE}"
+  mkdir -p "$REPO/$(dirname "$p")"
+  cat > "$REPO/$p" <<'TS'
+export function handle(res: Res, err: Error): void {
+  console.error(`save failed: ${err.message}`)
+  res.status(500).json({ error: 'internal error' })
+  res.status(500).json({ error: err.message })
+}
+TS
 }
 
 # ---------- the mixed repository: D, Python, Go and TypeScript in one tree ----------

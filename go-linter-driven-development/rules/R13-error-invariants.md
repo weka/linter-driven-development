@@ -20,8 +20,8 @@ message leaves the system. Each invariant below closes one way that breaks:
 | # | Invariant | Enforced by |
 |---|---|---|
 | I0 | A broken invariant inside the trusted code is a bug: it fails fast (a panic, an assertion, a throw) and is never returned as a domain error; one last-resort handler at the process edge logs it once and answers with the generic public message. | review: the bug versus expected-failure question; the edge's last-resort handler |
-| I1 | No error's default text crosses a trust boundary (a client response, a message to another service or queue, text shown to a user); what crosses comes from a source written for that audience, with a generic fallback and a correlation ID. | review: the response source at each client-facing edge |
-| I2 | No code above an adapter imports an infrastructure package to inspect its errors; the adapter classifies a foreign failure into domain terms and keeps the original only for the log, and the standard cancellation and timeout signals keep their meaning. | review: the layer that each error check sits in |
+| I1 | No error's default text crosses a trust boundary (a client response, a message to another service or queue, text shown to a user); what crosses comes from a source written for that audience, with a generic fallback and a correlation ID. | review: the response source at each client-facing edge; the exposure check that the linter setup proposes for the edges it finds, left to the repository |
+| I2 | No code above an adapter imports an infrastructure package to inspect its errors; the adapter classifies a foreign failure into domain terms and keeps the original only for the log, and the standard cancellation and timeout signals keep their meaning. | review: the layer that each error check sits in; the import ban that the linter setup derives from the layer map, left to the repository |
 | I3 | A credential, token or connection string lives in a type that redacts its own text and log form, so it never reaches an error's text or a log line; logger redaction is the backstop. | review: the type of each value an error or a log line formats |
 | I4 | An error is handled once and logged once, with full detail, where it is handled; everywhere else adds context and passes it on, and cancellation is not logged as an error. | `nilerr`; review: the owner of each failure |
 | I5 | Errors are inspected by identity, kind or behaviour, never by their message text. | `errorlint`; review: each branch on an error |
@@ -171,6 +171,8 @@ where the change already edits it.
 - **One house convention.** The codebase picks one wrapping style, one error shape
   (one type per category or one type with a kind), one logger and one wire format,
   and new code follows them. Each accepted alternative is fine; two at once are not.
+  Where `.ldd-lint.yaml` records the convention (its `error_convention` key, which
+  the linter setup writes), new code that uses a second style is a must finding.
 - **The mechanics in Go.** An adapter returns one domain `*Error` with a `Kind`, an
   `Op` and an unexported `cause` with no `Unwrap`, and passes `context.Canceled` and
   `context.DeadlineExceeded` through. Callers use a predicate (`user.IsNotFound(err)`)

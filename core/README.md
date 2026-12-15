@@ -208,7 +208,12 @@ differently from the other bindings:
   reads the language table and the language block, and a third include with a core
   default, `scripts/ldd-lint-langs.sh`, the linter table: per language id, the
   comment syntax, the files a directory count leaves out, and whether the
-  repository's own linter config names a file-length rule. A named rule belongs to
+  repository's own linter config names a file-length rule. For R13 the table also
+  holds the pattern of `error-text` (a branch on an error's text), the check of
+  `error-exposure` (an error's default text written into a response, a status or a
+  view; a pattern for Go and TypeScript, a syntax-tree reader for Python that needs
+  `python3`) and the import reader of `boundaries` (the import map that lint-setup
+  classifies into layers), with the origin of each import. A named rule belongs to
   the linter, so by default the script reads no limit out of a config and measures
   none. With `file-length --measure-held`, which the review uses because it runs no
   linter, the script reads the rule's limit and its skip options from the config as
@@ -248,14 +253,20 @@ differently from the other bindings:
   `ldd-lint` matrix checks that the file sets that rule at the scalar's value; when
   `golangci-lint`, `ruff` or `node` is on PATH, the matrix also has each tool check
   its file.
-- `skills/lint-setup/` renders the same in every plugin. Its `SKILL.md` names no
+- `skills/lint-setup/` renders the same in every plugin but one file. Its `SKILL.md` names no
   linter; the per-linter recipes are in `golangci-lint.md`, `ruff.md` and
   `eslint.md` beside it, each with a `residue-exempt:` marker, so the generic plugin
   carries all three. Its `allowed-tools` list names the linters' check commands, so it
   is the include `skills/lint-setup/allowed-tools.md` under `core/includes/`, with its
   own marker. The `/<prefix>-setup` command reads the same include, so the command
   grants no tool that the skill does not. The trigger clause of its description is a binding include,
-  `skills/lint-setup/description-scope.md`, with no core default.
+  `skills/lint-setup/description-scope.md`, with no core default. So is the body of
+  `boundaries.md`, the reference of its step 3b (the error boundaries of R13):
+  `skills/lint-setup/boundaries.md` holds the language's infrastructure packages,
+  error libraries, wrappers and loggers, its edges, its leak patterns and each
+  template rule filled in. The Go, Python and ts-react bindings write theirs from
+  knowledge; the generic binding writes an instruction to classify by what a package
+  does, with examples, and names the three template rules the configs carry.
 - `scripts/check-repo-brain_test.sh` is a core template whose cases read one include,
   `scripts/repo-brain-fixture.sh`: the fixture rows (marker, code file, second
   package, sub-project) for every language the rendered gate's adapter serves. The
@@ -286,22 +297,22 @@ Hard residue: none. No plugin-name or command-prefix literal, golangci
 reference, source-file glob, nolint directive, scalar word or retired Go idiom is
 left in core/.
 
-Soft residue by token (143 lines):
+Soft residue by token (152 lines):
 
 | Token | Lines | Files |
 |---|---:|---:|
 | interface | 88 | 26 |
-| Go (the word) | 17 | 10 |
+| Go (the word) | 23 | 10 |
+| Go stdlib | 13 | 7 |
 | Go code fence | 12 | 1 |
-| Go stdlib | 12 | 6 |
-| struct | 6 | 4 |
-| func | 4 | 2 |
-| go.mod | 3 | 2 |
+| struct | 7 | 5 |
+| func | 5 | 3 |
+| go.mod | 4 | 3 |
 | Go linter name | 2 | 1 |
 | race detector | 2 | 2 |
 | sync. | 1 | 1 |
 
-Soft residue by file (143 lines):
+Soft residue by file (152 lines):
 
 | File | Lines | Tokens |
 |---|---:|---:|
@@ -309,6 +320,7 @@ Soft residue by file (143 lines):
 | `rules/R11-conditional-dispatch.md` | 13 | 1 |
 | `rules/R6-test-only-interfaces.md` | 13 | 1 |
 | `includes/scripts/ldd-mixed-fixture.sh` | 11 | 4 |
+| `includes/scripts/ldd-lint-langs.sh` | 10 | 5 |
 | `includes/rules/R6/falsifying-questions.md` | 8 | 1 |
 | `maxims.md` | 7 | 4 |
 | `examples/switch-to-polymorphism.md` | 6 | 2 |
@@ -339,7 +351,6 @@ Soft residue by file (143 lines):
 | `includes/rules/R7/falsifying-questions.md` | 1 | 1 |
 | `includes/rules/R8/falsifying-questions.md` | 1 | 1 |
 | `includes/rules/R9/canonical-example.md` | 1 | 1 |
-| `includes/scripts/ldd-lint-langs.sh` | 1 | 1 |
 | `includes/skills/refactoring/routing-table.md` | 1 | 1 |
 | `includes/skills/refactoring/testing-integration.md` | 1 | 1 |
 | `rules/R10-concurrency-safety.md` | 1 | 1 |

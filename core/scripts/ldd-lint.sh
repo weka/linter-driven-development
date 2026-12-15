@@ -21,6 +21,25 @@
 #                          test files are left out. Exits 2 after its findings
 #                          when a language in scope has no pattern: that
 #                          language was not measured, so no finding is not clean
+#   error-exposure         lines that write an error's default text where a
+#                          client reads it: a response, an HTTP or RPC status,
+#                          a rendered view (R13 I1); a log line never counts,
+#                          and test files are left out. A tripwire: the
+#                          review's question on I1 judges the rest. Python
+#                          needs python3 (it reads the syntax tree). Exits 2
+#                          after its findings when a language in scope has no
+#                          check, or python3 is missing
+#   boundaries             the import map: one row per source unit (the
+#                          directory, where a package is a directory; else
+#                          the file) and module it
+#                          imports, always as tab-separated rows on stdout:
+#                          language TAB unit TAB import TAB origin, where
+#                          origin is local, std, third-party or unknown (a
+#                          Python module with no python3 to tell the standard
+#                          library). Test files are left out. Sorted, so two
+#                          runs over one tree print the same rows. Exits 2
+#                          after its rows when a language in scope has no
+#                          import reader
 #   --over-limit           package-size: leave out the warning zone; list only
 #                          the directories at or over the limit
 #   doctor                 per language of the repository, each rule of the
@@ -61,6 +80,10 @@
 #                          lint_config item of that linter
 #   --lint-config <linter> <path>  agree: the line that names a config file
 #                          for that linter
+#   --record <key> <text>  agree: one item of a key of the layer map and the
+#                          house convention (error_convention, layers,
+#                          infrastructure, boundary_debt, boundary_rules),
+#                          checked (below)
 #   --glob <pattern>       source-file glob, for a language the table does not
 #                          know ({{.Lang}} block below)
 #   --test-re <ERE>        test-file pattern over relative paths
@@ -153,6 +176,29 @@
 #                     stderr, once per file. It ignores an item of a linter the
 #                     run does not report, and an item of a linter that reports
 #                     its settings: the rows of that linter show a changed value.
+#   error_convention  "<language> <part> <value>", the house convention of R13
+#                     that the setup recorded, per language (two languages can
+#                     share one record): errors (the error package or library),
+#                     wrap (the wrapper), logger, and policy (fail, retry or
+#                     degrade). The doctor warns about a policy item with
+#                     another value.
+#   layers            "<role> <path>", role core, adapter or edge: the layer
+#                     map of R13. A path is a directory or a file; a unit is in
+#                     it when the unit is the path or lies below it.
+#   infrastructure    "<module>", a module the setup classified as
+#                     infrastructure; an import is that module or below it
+#                     ("/" or "." after the name), whatever its origin: a
+#                     repository-owned SDK can be infrastructure too
+#   boundary_debt     "<unit> <module>", an import of infrastructure in the
+#                     core that the team tracks as work. When the record has a
+#                     core path and an infrastructure item, the doctor prints
+#                     "doctor: <unit> imports <module>, infrastructure, in the
+#                     core (R13 I2); the layer map was agreed without it" on
+#                     stderr, once per unit and module, for each import that
+#                     no boundary_debt item names.
+#   boundary_rules    "<rule> = <off|org> | <reason>", a rule that the setup
+#                     derived from the layer map and the team declined; the
+#                     doctor does not read it.
 #   linters           "<linter>", one item per linter the setup covers, also a
 #                     linter with no item in another key (a setup that took every
 #                     recommended value has none). doctor --brief counts the rows
@@ -193,6 +239,16 @@
 #   agree --lint-config <linter> <path>
 #       "<linter> <path>"; the linter must be one that this plugin checks, and
 #       the path a file inside the git work tree of the project
+#   agree --record <key> <text>
+#       "<text>", one item of that key, checked first: error_convention takes
+#       "<language> <part> <value>" with part errors, wrap, logger or policy, and a policy
+#       of fail, retry or degrade; layers takes "<role> <path>" with role core,
+#       adapter or edge and a path that exists under the root, written as the
+#       import map writes it (no "./", no trailing "/"); infrastructure
+#       takes one module name; boundary_debt takes "<unit> <module>" with a unit
+#       that exists; boundary_rules takes "<rule> = <off|org> | <reason>", a
+#       derived rule the team declined. It runs no linter, and it cannot combine with the other
+#       agree options
 #   agree --linters
 #       "<linter>" for each linter this run reports and checked, one line each.
 #       A linter whose row of rule "-" is cannot verify gets no line. When no linter
@@ -232,6 +288,8 @@
 #   a row of any state whose agreed value changed: its current ends in
 #     "; agreed: <value>"
 #   a config file that changed since the setup was agreed
+#   an import of infrastructure in the core that the layer map was agreed
+#     without
 # A row of rule "-" that cannot verify, for a cause that is the same in every
 # clone (the linter rejects the config, the agreed config is gone), gives the
 # last line in place of a count. A linter that is not installed on this machine,
@@ -288,6 +346,8 @@ AGREE_FINGERPRINT=0
 AGREE_LINTERS=0
 AGREE_CONFIG_LINTER=""
 AGREE_CONFIG_PATH=""
+AGREE_RECORD_KEY=""
+AGREE_RECORD_TEXT=""
 AGREE_SET=""
 LINTER_SET=0
 OPT_CONFIG=""
@@ -302,7 +362,7 @@ value() { (( $2 >= 2 )) || die "$1 needs a value"; }
 
 while (( $# > 0 )); do
   case "$1" in
-    file-length|package-size|error-text|doctor|agree) [[ -n "$SUBCOMMAND" ]] && die "one subcommand, got also: $1"; SUBCOMMAND="$1"; shift ;;
+    file-length|package-size|error-text|error-exposure|boundaries|doctor|agree) [[ -n "$SUBCOMMAND" ]] && die "one subcommand, got also: $1"; SUBCOMMAND="$1"; shift ;;
     --root)    value "$1" $#; ROOT="$2"; shift 2 ;;
     --files)   value "$1" $#; FILES_LIST="$2"; shift 2 ;;
     --tsv)     TSV=1; shift ;;
@@ -316,6 +376,8 @@ while (( $# > 0 )); do
     --linters)     AGREE_LINTERS=1; AGREE_SET="$AGREE_SET $1"; shift ;;
     --lint-config) (( $# >= 3 )) || die "$1 needs a linter and a path"
                    AGREE_CONFIG_LINTER="$2"; AGREE_CONFIG_PATH="$3"; AGREE_SET="$AGREE_SET $1"; shift 3 ;;
+    --record)  (( $# >= 3 )) || die "$1 needs a key and a text"
+               AGREE_RECORD_KEY="$2"; AGREE_RECORD_TEXT="$3"; AGREE_SET="$AGREE_SET $1"; shift 3 ;;
     --config)  value "$1" $#; OPT_CONFIG="$2"; shift 2 ;;
     --brief)   BRIEF=1; shift ;;
     --glob)    value "$1" $#; OPT_GLOB="$2"; shift 2 ;;
@@ -324,7 +386,7 @@ while (( $# > 0 )); do
     *)         die "unknown argument: $1 (see --help)" ;;
   esac
 done
-[[ -n "$SUBCOMMAND" ]] || die "name a subcommand: file-length, package-size, error-text, doctor or agree (see --help)"
+[[ -n "$SUBCOMMAND" ]] || die "name a subcommand: file-length, package-size, error-text, error-exposure, boundaries, doctor or agree (see --help)"
 [[ -z "$AGREE_SET" || "$SUBCOMMAND" == agree ]] || die "only agree takes:$AGREE_SET"
 [[ -z "$OPT_CONFIG" || "$SUBCOMMAND" == doctor || "$SUBCOMMAND" == agree ]] || die "only doctor and agree take --config"
 (( ! LINTER_SET )) || [[ "$SUBCOMMAND" == agree || ( "$SUBCOMMAND" == doctor && -n "$OPT_CONFIG" ) ]] \
@@ -545,7 +607,7 @@ brief_projects() {
 # changed-config count reads the doctor's own stderr line, so the text of that
 # line and the pattern below stay equal.
 brief_line() {
-  local d="$1" out code differ cannot changed label what named err="$LINT_TMP/brief-err"
+  local d="$1" out code differ cannot changed layers label what named err="$LINT_TMP/brief-err"
   (cd "$d" 2>/dev/null && record_has agreed) || return 0
   named=$(cd "$d" && record_linters 2>/dev/null | tr '\n' ' ')
   [[ -n "$named" ]] || return 0
@@ -564,7 +626,8 @@ brief_line() {
     BEGIN { n = split(ENVIRON["NAMED"], a, " "); for (i = 1; i <= n; i++) named[a[i]] = 1 }
     ($2 in named) && $3 == "-" && $4 ~ /^cannot verify/ { print $4 }')
   changed=$(grep -c '^doctor: .* changed since the setup was agreed$' "$err")
-  differ=$(( differ + changed ))
+  layers=$(grep -c '^doctor: .* the layer map was agreed without it$' "$err")
+  differ=$(( differ + changed + layers ))
   label="$d"; [[ "$d" == . ]] || label="$d/"
   if (( cannot > 0 )); then
     what="the linter cannot check this project"
@@ -583,6 +646,57 @@ run_brief() {
   while IFS= read -r d; do brief_line "$d"; done < <(brief_projects)
   exit 0
 }
+
+# canonical_path <path> — a path as the import map writes it: no leading
+# "./", no "//", no "/." segment, no trailing "/"; "." for the root
+canonical_path() {
+  local p="$1"
+  while [[ "$p" == ./* ]]; do p=${p#./}; done
+  while [[ "$p" == *//* ]]; do p=${p//\/\//\/}; done
+  while [[ "$p" == */./* ]]; do p=${p//\/.\//\/}; done
+  p=${p%/.}; p=${p%/}
+  printf '%s' "${p:-.}"
+}
+
+# ---------- agree --record ----------
+# run_agree_record — checks one item of a layer-map or convention key and
+# prints it as a record line; exits 2 with the reason when the item is wrong
+run_agree_record() {
+  local k="$AGREE_RECORD_KEY" t="$AGREE_RECORD_TEXT" a b
+  [[ "$AGREE_SET" == " --record" ]] || die "agree --record takes no other agree option"
+  [[ "$t" != *$'\n'* && -n "${t// /}" ]] || die "agree --record $k: the text is empty or holds a line break"
+  a=${t%% *}; b=""; [[ "$t" == *" "* ]] && b=${t#* }
+  case "$k" in
+    error_convention)
+      # "<language> <part> <value>": one repository can hold several languages
+      [[ "$a" =~ ^[a-z][a-z0-9-]*$ && "$b" == *" "* ]] \
+        || die "agree --record error_convention: \"<language> <part> <value>\", got: $t"
+      local part=${b%% *} val=${b#* }
+      case "$part" in errors|wrap|logger|policy) ;; *) die "agree --record error_convention: the part is errors, wrap, logger or policy, got: $part" ;; esac
+      [[ -n "${val// /}" ]] || die "agree --record error_convention: $part needs a value"
+      [[ "$part" != policy ]] || case "$val" in fail|retry|degrade) ;; *) die "agree --record error_convention: the policy is fail, retry or degrade, got: $val" ;; esac ;;
+    layers)
+      case "$a" in core|adapter|edge) ;; *) die "agree --record layers: the role is core, adapter or edge, got: $a" ;; esac
+      [[ -n "$b" ]] || die "agree --record layers: no such path under the root: (none)"
+      b=$(canonical_path "$b")
+      [[ "$b" != ../* && "$b" != .. && "$b" != /* && -e "./$b" ]] || die "agree --record layers: no such path under the root: $b"
+      t="$a $b" ;;
+    infrastructure)
+      [[ -z "$b" ]] || die "agree --record infrastructure: one module name, got: $t" ;;
+    boundary_debt)
+      [[ -n "$b" && "$b" != *" "* ]] || die "agree --record boundary_debt: \"<unit> <module>\", got: $t"
+      a=$(canonical_path "$a")
+      [[ "$a" != ../* && "$a" != /* && -e "./$a" ]] || die "agree --record boundary_debt: no such unit under the root: $a"
+      t="$a $b" ;;
+    boundary_rules)
+      [[ "$t" =~ ^[^[:space:]].*\ =\ (off|org)\ \|\ [^[:space:]] ]] \
+        || die "agree --record boundary_rules: \"<rule> = <off|org> | <reason>\", got: $t" ;;
+    *) die "agree --record: the key is error_convention, layers, infrastructure, boundary_debt or boundary_rules, got: $k" ;;
+  esac
+  record_line "$t"
+  exit 0
+}
+[[ "$SUBCOMMAND" != agree || -z "$AGREE_RECORD_KEY" ]] || run_agree_record
 
 # ---------- the scope ----------
 # SCOPE: one "id TAB path" line per source file the run measures. INVENTORY:
@@ -782,6 +896,129 @@ run_error_text() {
       finding_at "$f" "$n" "error inspected by its text: $text"
     done < <(lint_strip_comments "$(lint_comment_style "$id")" "./$f" | grep -nE -- "$re" || true)
   done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
+}
+
+# ---------- error-exposure ----------
+# run_error_exposure <id> — every measured file of that language: a code line
+# (comments removed) that the language's pattern matches and that is not a
+# log call, or, for a language read by its syntax tree, each sink the reader
+# finds
+run_error_exposure() {
+  local id="$1" mode re skip f hit n text
+  mode=$(lint_error_exposure_mode "$id")
+  if [[ -z "$mode" ]]; then
+    say "threshold: $id error exposure — no check for this language; the review's question on I1 holds it"
+    ERROR_EXPOSURE_UNMEASURED="$ERROR_EXPOSURE_UNMEASURED $id"
+    return 0
+  fi
+  if [[ "$mode" == ast ]] && ! command -v python3 >/dev/null 2>&1; then
+    say "threshold: $id error exposure — python3 is not on PATH, so the syntax tree cannot be read"
+    ERROR_EXPOSURE_UNMEASURED="$ERROR_EXPOSURE_UNMEASURED $id"
+    return 0
+  fi
+  say "threshold: $id error exposure — an error's default text in a response, a status or a view (R13 I1); log lines are left out"
+  if [[ "$mode" == ast ]]; then
+    while IFS=$'\t' read -r f n text; do
+      finding_at "$f" "$n" "error text crosses a trust boundary: $text"
+    done < <(awk -F'\t' -v id="$id" '$1 == id { print $2 }' "$SCOPE" | while IFS= read -r f; do
+               if measured "$f"; then printf '%s\n' "$f"; fi; done | lint_error_exposure_ast)
+    return 0
+  fi
+  re=$(lint_error_exposure_re "$id"); skip=$(lint_error_exposure_skip_re "$id")
+  while IFS=$'\t' read -r _ f; do
+    measured "$f" || continue
+    while IFS= read -r hit; do
+      n=${hit%%:*}
+      text=$(printf '%s' "${hit#*:}" | sed 's/^[[:space:]]*//' | cut -c1-120)
+      [[ -n "$skip" ]] && printf '%s\n' "$text" | grep -qE -- "$skip" && continue
+      finding_at "$f" "$n" "error text crosses a trust boundary: $text"
+    done < <(lint_strip_comments "$(lint_comment_style "$id")" "./$f" | grep -nE -- "$re" || true)
+  done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
+}
+
+# ---------- boundaries ----------
+# boundaries_rows <id> — "language TAB unit TAB import TAB origin" for every
+# measured file of that language, unsorted; the caller sorts
+boundaries_rows() {
+  local id="$1" f unit spec
+  LINT_LOCAL_NAMES=$(lint_local_names "$id")
+  [[ "$id" == python ]] && lint_py_std_load
+  while IFS=$'\t' read -r _ f; do
+    measured "$f" || continue
+    if [[ "$id" == go ]]; then unit=$(dir_of "$f"); else unit="$f"; fi
+    while IFS= read -r spec; do
+      [[ -n "$spec" ]] || continue
+      printf '%s\t%s\t%s\t%s\n' "$id" "$unit" "$spec" "$(lint_import_origin "$id" "$spec")"
+    done < <(lint_imports "$id" "./$f")
+  done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
+}
+
+# boundaries_mapped <id> — exit 0 when the linter table reads the language's
+# imports
+boundaries_mapped() {
+  case "$1" in go|python|typescript|javascript) return 0 ;; esac
+  return 1
+}
+
+run_boundaries() { # <id>
+  local id="$1"
+  if ! boundaries_mapped "$id"; then
+    echo "boundaries: $id — no import reader for this language" >&2
+    BOUNDARIES_UNMAPPED="$BOUNDARIES_UNMAPPED $id"
+    return 0
+  fi
+  boundaries_rows "$id" >> "$LINT_TMP/boundaries"
+  if [[ "$id" == python ]] && grep -q $'\tunknown$' "$LINT_TMP/boundaries"; then
+    echo "boundaries: python — python3 is not on PATH, so a module that is not local has the origin unknown" >&2
+  fi
+}
+
+# ---------- the layer map ----------
+# report_layers — the doctor's drift lines for the layer map of the record:
+# an import of an infrastructure module in a unit under a core path that no
+# boundary_debt item names, and a policy item with an unknown value
+report_layers() {
+  [[ -f "$OVERRIDE_FILE" ]] || return 0
+  local item v cores infra debt id
+  while IFS= read -r item; do
+    # "<language> policy <value>"
+    [[ "$item" == *" policy "* ]] || continue
+    v=${item#* policy }
+    case "$v" in
+      fail|retry|degrade) ;;
+      *) echo "doctor: $OVERRIDE_FILE: error_convention policy must be fail, retry or degrade, got: $v" >&2 ;;
+    esac
+  done < <(record_items error_convention)
+  cores=$(record_items layers | while IFS= read -r item; do
+    [[ "$item" == "core "* ]] && canonical_path "${item#core }" && printf '\n'; done)
+  infra=$(record_items infrastructure)
+  [[ -n "$cores" && -n "$infra" ]] || return 0
+  debt=$(record_items boundary_debt | while IFS= read -r item; do
+    [[ "$item" == *" "* ]] && printf '%s %s\n' "$(canonical_path "${item%% *}")" "${item#* }"; done)
+  : > "$LINT_TMP/layer-rows"
+  for id in $ids; do
+    boundaries_mapped "$id" || continue
+    # each language's own exclusions and test pattern, not the last one's
+    lang_configure "$id" || continue
+    boundaries_rows "$id" >> "$LINT_TMP/layer-rows"
+  done
+  LC_ALL=C sort -u "$LINT_TMP/layer-rows" | CORES="$cores" INFRA="$infra" DEBT="$debt" awk -F'\t' '
+    function under(u, p) { return p == "." || u == p || index(u, p "/") == 1 }
+    function is_infra(m, x) { return m == x || index(m, x "/") == 1 || index(m, x ".") == 1 }
+    BEGIN {
+      nc = split(ENVIRON["CORES"], core, "\n"); ni = split(ENVIRON["INFRA"], inf, "\n")
+      nd = split(ENVIRON["DEBT"], d, "\n"); for (i = 1; i <= nd; i++) debt[d[i]] = 1
+    }
+    {
+      incore = 0
+      for (i = 1; i <= nc; i++) if (core[i] != "" && under($2, core[i])) incore = 1
+      if (!incore || (($2 " " $3) in debt)) next
+      for (i = 1; i <= ni; i++) if (inf[i] != "" && is_infra($3, inf[i])) {
+        print "doctor: " $2 " imports " $3 ", infrastructure, in the core (R13 I2); the layer map was agreed without it"
+        break
+      }
+    }' >&2
+  return 0
 }
 
 # ---------- package-size ----------
@@ -1205,6 +1442,8 @@ if [[ -n "$OPT_CONFIG" ]]; then
 fi
 checked=0 left=0 no_config=0
 ERROR_TEXT_UNMEASURED=""
+ERROR_EXPOSURE_UNMEASURED=""
+BOUNDARIES_UNMAPPED=""
 # tally_doctor <status of run_doctor> — counts the language by what the doctor did
 tally_doctor() {
   case "$1" in
@@ -1219,6 +1458,8 @@ for id in $ids; do
     file-length)  run_file_length "$id" ;;
     package-size) run_package_size "$id" ;;
     error-text)   run_error_text "$id" ;;
+    error-exposure) run_error_exposure "$id" ;;
+    boundaries)   run_boundaries "$id" ;;
     doctor)       run_doctor "$id"; tally_doctor $? ;;
     agree)        run_doctor "$id" > /dev/null 2>&1; tally_doctor $? ;;
   esac
@@ -1238,7 +1479,18 @@ if [[ "$SUBCOMMAND" == agree ]]; then
   else run_agree_rule; fi
   exit 0
 fi
-if [[ "$SUBCOMMAND" == doctor ]]; then warn_unmatched; report_changed; fi
+if [[ "$SUBCOMMAND" == doctor ]]; then warn_unmatched; report_changed; report_layers; fi
+if [[ "$SUBCOMMAND" == boundaries ]]; then
+  [[ -f "$LINT_TMP/boundaries" ]] && LC_ALL=C sort -u "$LINT_TMP/boundaries"
+  if [[ -n "$BOUNDARIES_UNMAPPED" ]]; then
+    echo "boundaries: not mapped:$BOUNDARIES_UNMAPPED" >&2
+    exit 2
+  fi
+fi
+if [[ "$SUBCOMMAND" == error-exposure && -n "$ERROR_EXPOSURE_UNMEASURED" ]]; then
+  say "error-exposure: not measured:$ERROR_EXPOSURE_UNMEASURED"
+  exit 2
+fi
 if [[ "$SUBCOMMAND" == error-text && -n "$ERROR_TEXT_UNMEASURED" ]]; then
   say "error-text: not measured:$ERROR_TEXT_UNMEASURED"
   exit 2

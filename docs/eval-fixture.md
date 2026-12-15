@@ -88,10 +88,10 @@ Ground rules, all enforced:
 
 ## The manifest
 `go/violations.yaml`, beside the fixture, is the answer key, kept outside the scaffolded tree. One
-entry per plant or control, 169 in total. `py/violations.yaml` carries the same 169
+entry per plant or control, 171 in total. `py/violations.yaml` carries the same 171
 ids in the same order with Python files and anchors, and `ts-react/violations.yaml`
-the same 169 with TypeScript files and anchors, one more shared id
-(`R5.Q7.services-file-count`), and then the eight React-only
+the same 171 with TypeScript files and anchors, one more shared id
+(`R5.Q7.services-file-count`, before the last two), and then the nine React-only
 ids; where a plant's disease had
 to change with the language, a comment on the entry says so, and `expect.lint`
 names the ruff rule that fires (or `"-"` where ruff has no rule for the plant, such

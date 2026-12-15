@@ -70,7 +70,39 @@ linters:
       comparison: true  # errors.Is, not ==
     # wrapcheck: put the house wrapper (a library's Wrap, the repository's own
     # helper) under extra-ignore-sigs. ignore-sigs replaces the defaults, and then
-    # fmt.Errorf fires everywhere.
+    # fmt.Errorf fires everywhere. lint-setup proposes the wrapper it found.
+    # wrapcheck:
+    #   extra-ignore-sigs:
+    #     - .Wrap(
+    #     - .Wrapf(
+    #
+    # depguard: R13 I2, the core imports no infrastructure. A template, off
+    # until a repository has a layer map: lint-setup fills files with the core
+    # packages it found and deny with the infrastructure they must not import,
+    # adds depguard to enable, and writes it only after the user agrees.
+    # depguard:
+    #   rules:
+    #     core-no-infrastructure:
+    #       list-mode: lax
+    #       files: ["**/<core package>/**", "!$test"]
+    #       deny:
+    #         - pkg: "<infrastructure module>"
+    #           desc: "R13 I2: the adapter classifies this failure; the core sees domain errors"
+    #
+    # forbidigo: R13 I2, the core matches no transport error type (*url.Error:
+    # a depguard deny on net/url also bans url.Parse). The same kind of template:
+    # lint-setup adds forbidigo to enable and the exclusion below, which keeps
+    # the R13 findings to the core packages.
+    # forbidigo:
+    #   analyze-types: true
+    #   forbid:
+    #     - pattern: ^url\.Error$
+    #       pkg: ^net/url$
+    #       msg: "R13 I2: the adapter classifies transport failures; the core sees domain errors"
+    # (under exclusions.rules)
+    #   - path-except: "(^|/)<core package>/"
+    #     linters: [forbidigo]
+    #     text: "R13 I2"
     govet:
       enable:
         - copylocks

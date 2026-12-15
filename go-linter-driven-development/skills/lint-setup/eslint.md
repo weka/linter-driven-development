@@ -45,6 +45,19 @@ two of them.
   turns the rule off for some files. When the config has such an entry, tell the user
   that the count can be high.
 
+**The derived rules of step 3b:** a rule scoped to some files does not fit `--rule`,
+which applies to every file. Write `<tmp>/a.config.mjs`: it imports the project's
+config, spreads it, and adds the filled entry of `boundaries.md` (for every file but
+the API client directory: `@typescript-eslint/no-restricted-imports` and the
+`no-restricted-syntax` selectors). A `--rule` on the command line replaces the
+setting of that rule for every file, so it would drop the derived entry: put each
+rule the derived entry sets (`no-restricted-syntax`,
+`@typescript-eslint/no-restricted-imports`) in the temporary config only. Its first
+entry sets the recommended selectors for every file; the derived entry follows, with
+the recommended selectors first and the derived ones after. Run it with
+`--config <tmp>/a.config.mjs` and the `--rule` list of run A without those two rules.
+Each import path in the copy must resolve to the project's file, as in the original.
+
 **Run B, the project's own config:**
 `npx --no-install eslint --format json --output-file <tmp>/b.json .`
 

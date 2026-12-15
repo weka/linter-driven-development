@@ -66,7 +66,7 @@ invariants:
       its arguments or its serialized form. A log line is not a trust boundary.
     enforced_by:
       eslint: ["@typescript-eslint/consistent-type-assertions", no-restricted-syntax]
-      review: [the response source at each client-facing edge]
+      review: [the response source at each client-facing edge, "the exposure check that the linter setup proposes for the edges it finds, left to the repository"]
 
   - id: I2
     name: foreign errors stop at the adapter
@@ -88,7 +88,7 @@ invariants:
       match its error. The adapter, not its callers, decides what the failure
       means.
     enforced_by:
-      review: [the layer that each error check sits in]
+      review: [the layer that each error check sits in, "the import ban that the linter setup derives from the layer map, left to the repository"]
 
   - id: I3
     name: secrets redact themselves

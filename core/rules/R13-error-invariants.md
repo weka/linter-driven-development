@@ -78,6 +78,8 @@ where the change already edits it.
 - **One house convention.** The codebase picks one wrapping style, one error shape
   (one type per category or one type with a kind), one logger and one wire format,
   and new code follows them. Each accepted alternative is fine; two at once are not.
+  Where `.ldd-lint.yaml` records the convention (its `error_convention` key, which
+  the linter setup writes), new code that uses a second style is a must finding.
 {{include "rules/R13/design-guidance-mechanics.md"}}
 - Forward design of the domain error type and the redacting secret type:
   @code-designing. Failure as a value: `R2-self-validating-types.md`.
