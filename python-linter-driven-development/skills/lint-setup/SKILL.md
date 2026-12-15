@@ -50,6 +50,9 @@ the review keeps the limits of the rules.
   a suppressions file or a baseline file into the repository. Do not run `git add`,
   `git commit`, `git checkout`, `git stash`, `git reset` or `git clean`. Do not
   install a package.
+- Put every temporary file outside the repository, in every step: a temporary config,
+  and the output of the doctor, of the script and of a linter run. Never redirect the
+  output of a command into a file in the repository.
 - **Headless:** when no user turn can come after step 5 (a headless run, or a run as
   a subagent), print the layer map of step 3b, the table of step 5 and the plan
   of step 6, and stop. Edit nothing.
@@ -265,16 +268,21 @@ it reads and runs the script. The per-language lists are in
    configs, commented out, and `boundaries.md` shows each filled in:
    - I2: the boundary rules of the language, scoped to the core of item 1, with the
      infrastructure imports and the transport error types of item 4 as their deny
-     list;
+     list. Propose this row also when the code has no I2 violation: the rule stops
+     new ones. When one package holds both business rules and an adapter, leave it
+     out of the scope, and name it in the layer map;
    - I1: the exposure rule of the language, scoped to the edges of item 3, where the
-     language's linter has one; else `ldd-lint.sh error-exposure` stays the check;
+     language's linter has one; else `ldd-lint.sh error-exposure` stays the check.
+     I1 always gets its own row, also when its check is the script and the review:
+     the user agrees how the edges keep error text out of a response;
    - I5: the rule that the recommended config already enables, or the
      `error-text` gap check.
 
    Get the finding count of each row from a run of its rule. Put the temporary
    config and the output of the run outside the repository, as step 4 says. When the linter rejects the rule, the row is not
    ready: correct the rule and run it again. Take the `file:line` examples from the
-   same run, and write them in the row. A count without examples is not ready.
+   same run, and write them in the row. A count above 0 without examples is not
+   ready. A row with 0 findings says "0 findings".
 
    Two settings come from item 2, not from a leak: the house wrapper goes where the
    linter learns it (`boundaries.md` names the key per linter), and so does the
