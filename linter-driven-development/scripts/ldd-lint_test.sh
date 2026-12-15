@@ -156,6 +156,10 @@ fill_dir() {
 #                      text into the response; FX_EXPOSURE_TEXT that line,
 #                      trimmed
 #   fx_write_exposure [path]         write that file, at <path> when given
+#   FX_EXPOSURE_COMPACT a source file whose lines 2 to 5 write an error's text
+#                      right after the ( or = of a response, and whose lines
+#                      6 and 7 name a longer identifier; "" when the row has
+#                      no such case
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -227,6 +231,7 @@ use_row() {
       FX_EXPOSURE_FILE='api/handler.go'
       FX_EXPOSURE_AT=6
       FX_EXPOSURE_TEXT='http.Error(w, fmt.Errorf("save: %w", err).Error(), http.StatusInternalServerError)'
+      FX_EXPOSURE_COMPACT=''
       FX_LINE_COMMENT='// note'
       FX_BLOCK_OPEN='/*'
       FX_BLOCK_CLOSE='*/'
@@ -261,6 +266,7 @@ use_row() {
       FX_EXPOSURE_FILE='api/routes.py'
       FX_EXPOSURE_AT=12
       FX_EXPOSURE_TEXT='raise HTTPException(status_code=400, detail=str(e))'
+      FX_EXPOSURE_COMPACT=''
       FX_LINE_COMMENT='# note'
       FX_BLOCK_OPEN=''
       FX_BLOCK_CLOSE=''
@@ -501,7 +507,9 @@ PY
 #                                   exception or a template (Python, by AST)
 #   lint_imports <id> <file>        the import specifiers of a source file, one
 #                                   per line, in file order: a Go import path,
-#                                   a Python module ("." first when relative),
+#                                   a Python module ("." first when relative;
+#                                   "+a.b" for a name b of "from a import b",
+#                                   which may be a submodule),
 #                                   a JavaScript or TypeScript module specifier;
 #                                   nothing for a language with no reader
 #   lint_import_origin <id> <spec>  local, std, third-party or unknown: where an
@@ -510,6 +518,8 @@ PY
 #                                   roots lint_local_names <id> lists, and for
 #                                   Python LINT_PY_STD, which
 #                                   lint_py_std_load fills once
+#   lint_py_submodule <spec> <origin>  exit 0 when a "+a.b" line of
+#                                   lint_imports can name a module
 #   lint_file_length_rule <id>      "<rule> in <config file>" when a linter config
 #                                   at the repository root names a file-length
 #                                   rule outside a comment, else
@@ -649,7 +659,7 @@ lint_error_exposure_re() {
     go)
       printf '%s' 'http\.Error\([^,]+,[^;]*\.Error\(\)|status\.(Error|New)\(codes\.[A-Za-z]+,[^;]*\.Error\(\)|status\.(Errorf|Newf)\(codes\.[A-Za-z]+,[^;]*,[[:space:]]*(err|e)[),]|\.(JSON|IndentedJSON|PureJSON|String|XML|AbortWithStatusJSON|AbortWithError|SendString)\([^;]*\.Error\(\)|"(error|err|message|msg|detail|details|reason)"[[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)|(Error|Err|Message|Msg|Detail|Details|Reason)[[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)|\.Write\(\[\]byte\([^;]*\.Error\(\)|(io\.WriteString|fmt\.Fprint[a-z]*)\((w|rw|resp|writer|c\.Writer|c\.Response\(\))[,)][^;]*(\.Error\(\)|,[[:space:]]*(err|e)[),])' ;;
     typescript|javascript)
-      printf '%s' "(^|[^\$])\\{[[:space:]]*$ev\\??\\.(message|stack)[[:space:]]*\\}|(res|reply|response)\\.(status\\([^)]*\\)\\.|code\\([^)]*\\)\\.)?(send|json|end|write)\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(Response|NextResponse)\\.json\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|new[[:space:]]+Response\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|ctx\\.body[[:space:]]*=.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(\\?\\??|\\|\\|)[[:space:]]*$ev\\??\\.message([^A-Za-z0-9_\$]|\$)" ;;
+      printf '%s' "(^|[^\$])\\{[[:space:]]*$ev\\??\\.(message|stack)[[:space:]]*\\}|(res|reply|response)\\.(status\\([^)]*\\)\\.|code\\([^)]*\\)\\.)?(send|json|end|write)\\((.*[^A-Za-z0-9_\$])?$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(Response|NextResponse)\\.json\\((.*[^A-Za-z0-9_\$])?$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|new[[:space:]]+Response\\((.*[^A-Za-z0-9_\$])?$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|ctx\\.body[[:space:]]*=(.*[^A-Za-z0-9_\$])?$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(\\?\\??|\\|\\|)[[:space:]]*$ev\\??\\.message([^A-Za-z0-9_\$]|\$)" ;;
   esac
   return 0
 }
@@ -783,9 +793,24 @@ lint_imports() { # <id> <file>
           else if (match($0, bq "[^" bq "]+" bq)) print substr($0, RSTART + 1, RLENGTH - 2)
         }' ;;
     python)
+      # "from a import b" may import the submodule a.b: each name b of an
+      # absolute module also gives the line "+a.b", which boundaries keeps
+      # only when a.b can be a module. A parenthesised list may span lines.
       lint_strip_comments hash "$2" 1 | awk '
+        function names(m, r,   n, i, p, parts) {
+          sub(/\).*$/, "", r); sub(/;.*$/, "", r)
+          n = split(r, parts, ",")
+          for (i = 1; i <= n; i++) {
+            p = parts[i]; sub(/^[[:space:]]+/, "", p); sub(/[[:space:]].*$/, "", p)
+            if (p ~ /^[A-Za-z_][A-Za-z0-9_]*$/) print "+" m "." p
+          }
+        }
+        inlist { names(mod, $0); if ($0 ~ /\)/) inlist = 0; next }
         /^[[:space:]]*from[[:space:]]+[.A-Za-z_]/ {
-          s = $0; sub(/^[[:space:]]*from[[:space:]]+/, "", s); sub(/[[:space:]].*$/, "", s); print s; next
+          s = $0; sub(/^[[:space:]]*from[[:space:]]+/, "", s); m = s; sub(/[[:space:]].*$/, "", m); print m
+          if (m ~ /^\./ || !sub(/^[^[:space:]]+[[:space:]]+import[[:space:]]*/, "", s)) next
+          if (s ~ /^\(/) { sub(/^\(/, "", s); if (s !~ /\)/) { mod = m; inlist = 1 } }
+          names(m, s); next
         }
         /^[[:space:]]*import[[:space:]]+[A-Za-z_]/ {
           s = $0; sub(/^[[:space:]]*import[[:space:]]+/, "", s); sub(/[;(].*$/, "", s)
@@ -863,6 +888,7 @@ lint_local_names() { # <id>
 # The modules of the Python standard library, from the python3 on PATH; the
 # list stays empty without one, and every non-local module is then unknown.
 LINT_PY_STD=""
+LINT_PY_STD_SUB=""
 LINT_PY_STD_READ=0
 LINT_NODE_STD=" assert async_hooks buffer child_process cluster console constants crypto dgram diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks process punycode querystring readline repl stream string_decoder sys timers tls trace_events tty url util v8 vm wasi worker_threads zlib "
 
@@ -872,9 +898,37 @@ LINT_NODE_STD=" assert async_hooks buffer child_process cluster console constant
 lint_py_std_load() {
   (( LINT_PY_STD_READ )) && return 0
   LINT_PY_STD_READ=1
-  LINT_PY_STD=$(python3 -I -c 'import sys; print(" ".join(sorted(getattr(sys, "stdlib_module_names", ()))))' 2>/dev/null || true)
+  local out
+  # line 1: the top-level modules; line 2: the submodules of each standard
+  # package, found on disk with no import
+  out=$(python3 -I -c '
+import sys, pkgutil, importlib.util, sysconfig
+# Python 3.9 and older have no stdlib_module_names: list the stdlib directory
+top = sorted(getattr(sys, "stdlib_module_names", None) or (
+    set(sys.builtin_module_names)
+    | {m.name for m in pkgutil.iter_modules([sysconfig.get_paths()["stdlib"]])}))
+sub = []
+for n in top:
+    try:
+        spec = importlib.util.find_spec(n)
+    except Exception:
+        continue
+    if spec and spec.submodule_search_locations:
+        sub += [n + "." + m.name for m in pkgutil.iter_modules(spec.submodule_search_locations)]
+print(" ".join(top))
+print(" ".join(sub))' 2>/dev/null || true)
+  LINT_PY_STD=$(sed -n 1p <<< "$out"); LINT_PY_STD_SUB=$(sed -n 2p <<< "$out")
   [[ -n "$LINT_PY_STD" ]] && LINT_PY_STD=" $LINT_PY_STD "
+  [[ -n "$LINT_PY_STD_SUB" ]] && LINT_PY_STD_SUB=" $LINT_PY_STD_SUB "
   return 0
+}
+
+# lint_py_submodule <spec> <origin> — exit 0 when the "+a.b" line of
+# lint_imports names a standard submodule that exists. A third-party or local
+# name is not kept: without the package on disk the reader cannot tell a
+# submodule from a function, and the module of the line already names it.
+lint_py_submodule() {
+  [[ "$2" == std && "$LINT_PY_STD_SUB" == *" $1 "* ]]
 }
 
 lint_import_origin() { # <id> <spec>
@@ -2458,6 +2512,67 @@ cp "$REPO/$FX_IMPORT_FILE" "$REPO/$t"
 run_lint boundaries
 expect_exit 0 && expect_has "$FX_IMPORT_INFRA" && expect_not "probe" && ok
 finish
+
+if [[ "$ROW" == python ]] && command -v python3 >/dev/null 2>&1; then
+begin "boundaries names the standard submodule of \"from a import b\", and not a class, a function or a third-party name"
+mkdir -p "$REPO/core"
+cat > "$REPO/core/fetch.py" <<'PY'
+from urllib import error
+from http import client, HTTPStatus
+from os import getcwd
+from urllib import (
+    parse,
+    request as req,
+)
+from google.cloud import storage, Client
+from sqlalchemy.exc import IntegrityError
+PY
+run_lint boundaries
+expect_exit 0 \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib.error${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}http.client${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib.parse${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib.request${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}google.cloud${TAB}third-party" \
+  && expect_has "python${TAB}core/fetch.py${TAB}sqlalchemy.exc${TAB}third-party" \
+  && expect_not "HTTPStatus" && expect_not "os.getcwd" && expect_not "google.cloud.storage" \
+  && expect_not "Client" && expect_not "IntegrityError" && ok
+finish
+
+begin "doctor: a standard submodule imported by \"from a import b\" is named in the core, and a debt item on its package covers it"
+mkdir -p "$REPO/core"
+printf 'from urllib import error\n' > "$REPO/core/fetch.py"
+fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core core\"
+infrastructure:
+  - \"urllib.error\""
+run_doctor
+r1=0; expect_exit 0 && expect_has "doctor: core/fetch.py imports urllib.error, infrastructure, in the core" && r1=1
+write_record "agreed: []
+layers:
+  - \"core core\"
+infrastructure:
+  - \"urllib\"
+boundary_debt:
+  - \"core/fetch.py urllib\""
+run_doctor
+(( r1 )) && expect_exit 0 && expect_not "the layer map was agreed without it" && ok
+finish
+fi
+
+if [[ -n "$FX_EXPOSURE_COMPACT" ]]; then
+begin "error-exposure reports an error's text right after the ( or = of a response"
+mkdir -p "$REPO/api"
+printf '%b' "$FX_EXPOSURE_COMPACT" > "$REPO/api/compact$FX_EXT"
+run_lint error-exposure --tsv
+expect_exit 0 \
+  && { [[ "$(cut -f1,2 <<<"$OUT")" == "api/compact$FX_EXT${TAB}2"$'\n'"api/compact$FX_EXT${TAB}3"$'\n'"api/compact$FX_EXT${TAB}4"$'\n'"api/compact$FX_EXT${TAB}5" ]] \
+    || bad "want the hits on lines 2 to 5 only, got: $OUT"; } && ok
+finish
+fi
 
 begin "boundaries with a subcommand option of another subcommand is a usage error"
 fx_write_imports

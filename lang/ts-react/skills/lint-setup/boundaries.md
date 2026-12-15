@@ -33,8 +33,11 @@ built-in (`node:fs`, `path`); `third-party` otherwise. Infrastructure, by kind:
   helper (`toApiError(err)`) is the house wrapper.
 - **Loggers (`logger`):** `pino`, `winston`, `loglevel`, `consola`, an error reporter
   (`@sentry/react`, `@datadog/browser-logs`), or a repository `logger` module.
-- **Two styles:** two error shapes (a class beside a result union) or two loggers.
-  Count the files that use each.
+- **Two styles:** two error shapes for the same role (the API client throws a class
+  in one module and returns a result union in another) or two loggers. Count the
+  files that use each. A result union in pure code beside thrown errors in
+  `queryFn` and `mutationFn` is one convention, as R13 says: record it as one
+  `errors` item, not as two styles.
 
 ### Client-facing edges
 
@@ -57,7 +60,9 @@ CLI that prints to its operator is not an edge.
 - **I2:** a component or hook that imports the client library to inspect its error:
   `isAxiosError(err)`, `axios.isAxiosError`, `err instanceof AxiosError`,
   `err.response?.status` read in a view, `err instanceof ZodError` outside the API
-  client, and `err instanceof ApiError` with the error class of a house API client.
+  client, and `err instanceof ApiError` when the house API client's error class
+  carries the raw transport facts (a status, a response body). A check of the domain
+  error that the client makes (`isAppError`, which reads a `kind`) is not I2.
 - **I5:** the `no-restricted-syntax` selectors of the recommended config.
 
 ### The template entry (I2 and I1)
@@ -103,8 +108,13 @@ in, for an API client under `src/api/`:
   not I2. Restrict the type test instead, with one more selector in the same entry:
   `{ selector: "BinaryExpression[operator='instanceof'][right.name='ApiError']",
   message: 'Only src/api/ reads a transport failure; it returns a domain error (R13).' }`.
-  Add a selector of the same shape for each type guard the client exports
-  (`CallExpression[callee.name='isApiError']`). The I2 count of the row is the count
+  Add a selector of the same shape for each type guard the client exports for a
+  raw transport error (`CallExpression[callee.name='isApiError']`). The test: a raw
+  transport error carries the facts of the transport (a status, a response body); a
+  domain error carries a `kind` of the app's own union. A guard for a domain error
+  that the client makes (`isAppError`) stays allowed: views narrow on it, as R13's
+  example does. When the house class is itself the domain error with a `kind`,
+  restrict neither its type test nor its guard. The I2 count of the row is the count
   of these selectors.
 - zod's error types are a selector, not `importNames: ['ZodError']`: an
   `importNames` entry also reports every `import * as z from 'zod'`, the common way to

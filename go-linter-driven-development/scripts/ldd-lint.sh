@@ -36,7 +36,10 @@
 #                          language TAB unit TAB import TAB origin, where
 #                          origin is local, std, third-party or unknown (a
 #                          Python module with no python3 to tell the standard
-#                          library). Test files are left out. Sorted, so two
+#                          library). A Python "from a import b" also gives
+#                          the row a.b when a.b is a standard submodule
+#                          (from urllib import error gives urllib.error).
+#                          Test files are left out. Sorted, so two
 #                          runs over one tree print the same rows. Exits 2
 #                          after its rows when a language in scope has no
 #                          import reader
@@ -677,7 +680,9 @@ lang_is_test() {
 #                                   exception or a template (Python, by AST)
 #   lint_imports <id> <file>        the import specifiers of a source file, one
 #                                   per line, in file order: a Go import path,
-#                                   a Python module ("." first when relative),
+#                                   a Python module ("." first when relative;
+#                                   "+a.b" for a name b of "from a import b",
+#                                   which may be a submodule),
 #                                   a JavaScript or TypeScript module specifier;
 #                                   nothing for a language with no reader
 #   lint_import_origin <id> <spec>  local, std, third-party or unknown: where an
@@ -686,6 +691,8 @@ lang_is_test() {
 #                                   roots lint_local_names <id> lists, and for
 #                                   Python LINT_PY_STD, which
 #                                   lint_py_std_load fills once
+#   lint_py_submodule <spec> <origin>  exit 0 when a "+a.b" line of
+#                                   lint_imports can name a module
 #   lint_file_length_rule <id>      "<rule> in <config file>" when a linter config
 #                                   at the repository root names a file-length
 #                                   rule outside a comment, else
@@ -825,7 +832,7 @@ lint_error_exposure_re() {
     go)
       printf '%s' 'http\.Error\([^,]+,[^;]*\.Error\(\)|status\.(Error|New)\(codes\.[A-Za-z]+,[^;]*\.Error\(\)|status\.(Errorf|Newf)\(codes\.[A-Za-z]+,[^;]*,[[:space:]]*(err|e)[),]|\.(JSON|IndentedJSON|PureJSON|String|XML|AbortWithStatusJSON|AbortWithError|SendString)\([^;]*\.Error\(\)|"(error|err|message|msg|detail|details|reason)"[[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)|(Error|Err|Message|Msg|Detail|Details|Reason)[[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.]*\.Error\(\)|\.Write\(\[\]byte\([^;]*\.Error\(\)|(io\.WriteString|fmt\.Fprint[a-z]*)\((w|rw|resp|writer|c\.Writer|c\.Response\(\))[,)][^;]*(\.Error\(\)|,[[:space:]]*(err|e)[),])' ;;
     typescript|javascript)
-      printf '%s' "(^|[^\$])\\{[[:space:]]*$ev\\??\\.(message|stack)[[:space:]]*\\}|(res|reply|response)\\.(status\\([^)]*\\)\\.|code\\([^)]*\\)\\.)?(send|json|end|write)\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(Response|NextResponse)\\.json\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|new[[:space:]]+Response\\(.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|ctx\\.body[[:space:]]*=.*(^|[^A-Za-z0-9_\$])$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(\\?\\??|\\|\\|)[[:space:]]*$ev\\??\\.message([^A-Za-z0-9_\$]|\$)" ;;
+      printf '%s' "(^|[^\$])\\{[[:space:]]*$ev\\??\\.(message|stack)[[:space:]]*\\}|(res|reply|response)\\.(status\\([^)]*\\)\\.|code\\([^)]*\\)\\.)?(send|json|end|write)\\((.*[^A-Za-z0-9_\$])?$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(Response|NextResponse)\\.json\\((.*[^A-Za-z0-9_\$])?$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|new[[:space:]]+Response\\((.*[^A-Za-z0-9_\$])?$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|ctx\\.body[[:space:]]*=(.*[^A-Za-z0-9_\$])?$ev\\??\\.(message|stack)([^A-Za-z0-9_\$]|\$)|(\\?\\??|\\|\\|)[[:space:]]*$ev\\??\\.message([^A-Za-z0-9_\$]|\$)" ;;
   esac
   return 0
 }
@@ -959,9 +966,24 @@ lint_imports() { # <id> <file>
           else if (match($0, bq "[^" bq "]+" bq)) print substr($0, RSTART + 1, RLENGTH - 2)
         }' ;;
     python)
+      # "from a import b" may import the submodule a.b: each name b of an
+      # absolute module also gives the line "+a.b", which boundaries keeps
+      # only when a.b can be a module. A parenthesised list may span lines.
       lint_strip_comments hash "$2" 1 | awk '
+        function names(m, r,   n, i, p, parts) {
+          sub(/\).*$/, "", r); sub(/;.*$/, "", r)
+          n = split(r, parts, ",")
+          for (i = 1; i <= n; i++) {
+            p = parts[i]; sub(/^[[:space:]]+/, "", p); sub(/[[:space:]].*$/, "", p)
+            if (p ~ /^[A-Za-z_][A-Za-z0-9_]*$/) print "+" m "." p
+          }
+        }
+        inlist { names(mod, $0); if ($0 ~ /\)/) inlist = 0; next }
         /^[[:space:]]*from[[:space:]]+[.A-Za-z_]/ {
-          s = $0; sub(/^[[:space:]]*from[[:space:]]+/, "", s); sub(/[[:space:]].*$/, "", s); print s; next
+          s = $0; sub(/^[[:space:]]*from[[:space:]]+/, "", s); m = s; sub(/[[:space:]].*$/, "", m); print m
+          if (m ~ /^\./ || !sub(/^[^[:space:]]+[[:space:]]+import[[:space:]]*/, "", s)) next
+          if (s ~ /^\(/) { sub(/^\(/, "", s); if (s !~ /\)/) { mod = m; inlist = 1 } }
+          names(m, s); next
         }
         /^[[:space:]]*import[[:space:]]+[A-Za-z_]/ {
           s = $0; sub(/^[[:space:]]*import[[:space:]]+/, "", s); sub(/[;(].*$/, "", s)
@@ -1039,6 +1061,7 @@ lint_local_names() { # <id>
 # The modules of the Python standard library, from the python3 on PATH; the
 # list stays empty without one, and every non-local module is then unknown.
 LINT_PY_STD=""
+LINT_PY_STD_SUB=""
 LINT_PY_STD_READ=0
 LINT_NODE_STD=" assert async_hooks buffer child_process cluster console constants crypto dgram diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks process punycode querystring readline repl stream string_decoder sys timers tls trace_events tty url util v8 vm wasi worker_threads zlib "
 
@@ -1048,9 +1071,37 @@ LINT_NODE_STD=" assert async_hooks buffer child_process cluster console constant
 lint_py_std_load() {
   (( LINT_PY_STD_READ )) && return 0
   LINT_PY_STD_READ=1
-  LINT_PY_STD=$(python3 -I -c 'import sys; print(" ".join(sorted(getattr(sys, "stdlib_module_names", ()))))' 2>/dev/null || true)
+  local out
+  # line 1: the top-level modules; line 2: the submodules of each standard
+  # package, found on disk with no import
+  out=$(python3 -I -c '
+import sys, pkgutil, importlib.util, sysconfig
+# Python 3.9 and older have no stdlib_module_names: list the stdlib directory
+top = sorted(getattr(sys, "stdlib_module_names", None) or (
+    set(sys.builtin_module_names)
+    | {m.name for m in pkgutil.iter_modules([sysconfig.get_paths()["stdlib"]])}))
+sub = []
+for n in top:
+    try:
+        spec = importlib.util.find_spec(n)
+    except Exception:
+        continue
+    if spec and spec.submodule_search_locations:
+        sub += [n + "." + m.name for m in pkgutil.iter_modules(spec.submodule_search_locations)]
+print(" ".join(top))
+print(" ".join(sub))' 2>/dev/null || true)
+  LINT_PY_STD=$(sed -n 1p <<< "$out"); LINT_PY_STD_SUB=$(sed -n 2p <<< "$out")
   [[ -n "$LINT_PY_STD" ]] && LINT_PY_STD=" $LINT_PY_STD "
+  [[ -n "$LINT_PY_STD_SUB" ]] && LINT_PY_STD_SUB=" $LINT_PY_STD_SUB "
   return 0
+}
+
+# lint_py_submodule <spec> <origin> — exit 0 when the "+a.b" line of
+# lint_imports names a standard submodule that exists. A third-party or local
+# name is not kept: without the package on disk the reader cannot tell a
+# submodule from a function, and the module of the line already names it.
+lint_py_submodule() {
+  [[ "$2" == std && "$LINT_PY_STD_SUB" == *" $1 "* ]]
 }
 
 lint_import_origin() { # <id> <spec>
@@ -2362,6 +2413,10 @@ boundaries_rows() {
     if [[ "$id" == go ]]; then unit=$(dir_of "$f"); else unit="$f"; fi
     while IFS= read -r spec; do
       [[ -n "$spec" ]] || continue
+      if [[ "$spec" == +* ]]; then
+        spec=${spec#+}
+        lint_py_submodule "$spec" "$(lint_import_origin "$id" "$spec")" || continue
+      fi
       printf '%s\t%s\t%s\t%s\n' "$id" "$unit" "$spec" "$(lint_import_origin "$id" "$spec")"
     done < <(lint_imports "$id" "./$f")
   done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
@@ -2419,6 +2474,12 @@ report_layers() {
   LC_ALL=C sort -u "$LINT_TMP/layer-rows" | CORES="$cores" INFRA="$infra" DEBT="$debt" awk -F'\t' '
     function under(u, p) { return p == "." || u == p || index(u, p "/") == 1 }
     function is_infra(m, x) { return m == x || index(m, x "/") == 1 || index(m, x ".") == 1 }
+    # a debt item names a module and the modules below it
+    function in_debt(u, m,   k, x) {
+      for (k in debt) { if (index(k, u " ") != 1) continue
+        x = substr(k, length(u) + 2); if (is_infra(m, x)) return 1 }
+      return 0
+    }
     BEGIN {
       nc = split(ENVIRON["CORES"], core, "\n"); ni = split(ENVIRON["INFRA"], inf, "\n")
       nd = split(ENVIRON["DEBT"], d, "\n"); for (i = 1; i <= nd; i++) debt[d[i]] = 1
@@ -2426,7 +2487,7 @@ report_layers() {
     {
       incore = 0
       for (i = 1; i <= nc; i++) if (core[i] != "" && under($2, core[i])) incore = 1
-      if (!incore || (($2 " " $3) in debt)) next
+      if (!incore || in_debt($2, $3)) next
       for (i = 1; i <= ni; i++) if (inf[i] != "" && is_infra($3, inf[i])) {
         print "doctor: " $2 " imports " $3 ", infrastructure, in the core (R13 I2); the layer map was agreed without it"
         break

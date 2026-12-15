@@ -600,6 +600,67 @@ run_lint boundaries
 expect_exit 0 && expect_has "$FX_IMPORT_INFRA" && expect_not "probe" && ok
 finish
 
+if [[ "$ROW" == python ]] && command -v python3 >/dev/null 2>&1; then
+begin "boundaries names the standard submodule of \"from a import b\", and not a class, a function or a third-party name"
+mkdir -p "$REPO/core"
+cat > "$REPO/core/fetch.py" <<'PY'
+from urllib import error
+from http import client, HTTPStatus
+from os import getcwd
+from urllib import (
+    parse,
+    request as req,
+)
+from google.cloud import storage, Client
+from sqlalchemy.exc import IntegrityError
+PY
+run_lint boundaries
+expect_exit 0 \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib.error${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}http.client${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib.parse${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib.request${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}google.cloud${TAB}third-party" \
+  && expect_has "python${TAB}core/fetch.py${TAB}sqlalchemy.exc${TAB}third-party" \
+  && expect_not "HTTPStatus" && expect_not "os.getcwd" && expect_not "google.cloud.storage" \
+  && expect_not "Client" && expect_not "IntegrityError" && ok
+finish
+
+begin "doctor: a standard submodule imported by \"from a import b\" is named in the core, and a debt item on its package covers it"
+mkdir -p "$REPO/core"
+printf 'from urllib import error\n' > "$REPO/core/fetch.py"
+fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core core\"
+infrastructure:
+  - \"urllib.error\""
+run_doctor
+r1=0; expect_exit 0 && expect_has "doctor: core/fetch.py imports urllib.error, infrastructure, in the core" && r1=1
+write_record "agreed: []
+layers:
+  - \"core core\"
+infrastructure:
+  - \"urllib\"
+boundary_debt:
+  - \"core/fetch.py urllib\""
+run_doctor
+(( r1 )) && expect_exit 0 && expect_not "the layer map was agreed without it" && ok
+finish
+fi
+
+if [[ -n "$FX_EXPOSURE_COMPACT" ]]; then
+begin "error-exposure reports an error's text right after the ( or = of a response"
+mkdir -p "$REPO/api"
+printf '%b' "$FX_EXPOSURE_COMPACT" > "$REPO/api/compact$FX_EXT"
+run_lint error-exposure --tsv
+expect_exit 0 \
+  && { [[ "$(cut -f1,2 <<<"$OUT")" == "api/compact$FX_EXT${TAB}2"$'\n'"api/compact$FX_EXT${TAB}3"$'\n'"api/compact$FX_EXT${TAB}4"$'\n'"api/compact$FX_EXT${TAB}5" ]] \
+    || bad "want the hits on lines 2 to 5 only, got: $OUT"; } && ok
+finish
+fi
+
 begin "boundaries with a subcommand option of another subcommand is a usage error"
 fx_write_imports
 run_lint boundaries --over-limit
