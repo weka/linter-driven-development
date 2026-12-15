@@ -600,6 +600,120 @@ run_lint boundaries
 expect_exit 0 && expect_has "$FX_IMPORT_INFRA" && expect_not "probe" && ok
 finish
 
+if [[ "$ROW" == python ]] && command -v python3 >/dev/null 2>&1; then
+begin "boundaries names the submodule of \"from a import b\", and not a class or a function"
+mkdir -p "$REPO/core"
+cat > "$REPO/core/fetch.py" <<'PY'
+from urllib import error
+from http import client, HTTPStatus
+from os import getcwd
+from urllib import (
+    parse,
+    request as req,
+)
+from google.cloud import storage, Client
+from sqlalchemy.exc import IntegrityError
+PY
+run_lint boundaries
+expect_exit 0 \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib.error${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}http.client${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib.parse${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib.request${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}urllib${TAB}std" \
+  && expect_has "python${TAB}core/fetch.py${TAB}google.cloud.storage${TAB}third-party" \
+  && expect_has "python${TAB}core/fetch.py${TAB}sqlalchemy.exc${TAB}third-party" \
+  && expect_not "HTTPStatus" && expect_not "os.getcwd" && expect_not "Client" && expect_not "IntegrityError" && ok
+finish
+
+begin "doctor: an infrastructure submodule imported by \"from a import b\" is named in the core"
+mkdir -p "$REPO/core"
+printf 'from urllib import error\n' > "$REPO/core/fetch.py"
+fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core core\"
+infrastructure:
+  - \"urllib.error\""
+run_doctor
+expect_exit 0 && expect_has "doctor: core/fetch.py imports urllib.error, infrastructure, in the core" && ok
+finish
+fi
+
+if [[ -n "$FX_EXPOSURE_COMPACT" ]]; then
+begin "error-exposure reports an error's text right after the ( or = of a response"
+mkdir -p "$REPO/api"
+printf '%b' "$FX_EXPOSURE_COMPACT" > "$REPO/api/compact$FX_EXT"
+run_lint error-exposure --tsv
+expect_exit 0 \
+  && { [[ "$(cut -f1,2 <<<"$OUT")" == "api/compact$FX_EXT${TAB}2"$'\n'"api/compact$FX_EXT${TAB}3"$'\n'"api/compact$FX_EXT${TAB}4"$'\n'"api/compact$FX_EXT${TAB}5" ]] \
+    || bad "want the hits on lines 2 to 5 only, got: $OUT"; } && ok
+finish
+fi
+
+# fx_write_slice [with-driver] — a vertical-slice package: a domain file, a
+# store file and a handler file; the domain file also imports the driver with
+# an argument
+fx_write_slice() {
+  local f
+  for f in "$FX_SLICE_CORE" "$FX_SLICE_STORE" "$FX_SLICE_EDGE"; do mkdir -p "$REPO/${f%/*}"; done
+  if [[ -n "${1:-}" ]]; then printf '%b' "$FX_SLICE_CORE_DRIVER_TEXT" > "$REPO/$FX_SLICE_CORE"
+  else printf '%b' "$FX_SLICE_CORE_TEXT" > "$REPO/$FX_SLICE_CORE"; fi
+  printf '%b' "$FX_SLICE_STORE_TEXT" > "$REPO/$FX_SLICE_STORE"
+  printf '%b' "$FX_SLICE_EDGE_TEXT" > "$REPO/$FX_SLICE_EDGE"
+}
+
+if [[ -n "$FX_SLICE_CORE" ]]; then
+begin "boundaries --by-file names each file of a package as its unit"
+fx_write_slice
+run_lint boundaries
+r1=0; expect_exit 0 && r1=1
+[[ -z "$FX_SLICE_PKG" ]] || { expect_has "$ROW${TAB}$FX_SLICE_PKG${TAB}$FX_SLICE_INFRA${TAB}std" && expect_not "$FX_SLICE_STORE" || r1=0; }
+run_lint boundaries --by-file
+(( r1 )) && expect_exit 0 \
+  && expect_has "$ROW${TAB}$FX_SLICE_STORE${TAB}$FX_SLICE_INFRA${TAB}std" \
+  && expect_has "$ROW${TAB}$FX_SLICE_CORE${TAB}$FX_SLICE_CORE_STD${TAB}std" \
+  && expect_has "$ROW${TAB}$FX_SLICE_EDGE${TAB}$FX_SLICE_EDGE_INFRA${TAB}std" \
+  && { [[ -z "$FX_SLICE_PKG" ]] || expect_not "$ROW${TAB}$FX_SLICE_PKG${TAB}"; } && ok
+finish
+
+begin "doctor: in a slice package, an adapter glob takes the store files out of the core, and a domain file that imports the driver is named"
+fx_write_slice with-driver; fake_doctor adopt
+write_record "agreed: []
+layers:
+  - \"core ${FX_SLICE_CORE%%/*}\"
+  - \"adapter $FX_SLICE_STORE_GLOB\"
+  - \"edge $FX_SLICE_EDGE_GLOB\"
+infrastructure:
+  - \"$FX_SLICE_INFRA\"
+  - \"$FX_SLICE_EDGE_INFRA\""
+run_doctor
+r1=0; expect_exit 0 \
+  && expect_has "doctor: $FX_SLICE_CORE imports $FX_SLICE_INFRA, infrastructure, in the core" \
+  && expect_not "doctor: $FX_SLICE_STORE imports" && expect_not "doctor: $FX_SLICE_EDGE imports" \
+  && { [[ -z "$FX_SLICE_PKG" ]] || expect_not "doctor: $FX_SLICE_PKG imports"; } && r1=1
+fx_write_slice
+run_doctor
+(( r1 )) && expect_exit 0 && expect_not "the layer map was agreed without it" && ok
+finish
+
+begin "agree --record layers takes an adapter glob that matches a file, and refuses a core glob or one that matches nothing"
+fx_write_slice
+run_lint agree --record layers "adapter ./$FX_SLICE_STORE_GLOB"
+r1=0; expect_exit 0 && expect_out "  - \"adapter $FX_SLICE_STORE_GLOB\"" && r1=1
+run_lint agree --record layers "core $FX_SLICE_CORE_GLOB"
+r2=0; expect_exit 2 && expect_has "a glob names adapter or edge files" && r2=1
+run_lint agree --record layers "adapter $FX_SLICE_MISS_GLOB"
+(( r1 && r2 )) && expect_exit 2 && expect_has "the glob matches no file under the root" && ok
+finish
+fi
+
+begin "boundaries --by-file belongs to boundaries only"
+fx_write_imports
+run_lint file-length --by-file
+expect_exit 2 && expect_has "only boundaries takes --by-file" && ok
+finish
+
 begin "boundaries with a subcommand option of another subcommand is a usage error"
 fx_write_imports
 run_lint boundaries --over-limit

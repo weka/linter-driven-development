@@ -297,12 +297,12 @@ Hard residue: none. No plugin-name or command-prefix literal, golangci
 reference, source-file glob, nolint directive, scalar word or retired Go idiom is
 left in core/.
 
-Soft residue by token (152 lines):
+Soft residue by token (154 lines):
 
 | Token | Lines | Files |
 |---|---:|---:|
 | interface | 88 | 26 |
-| Go (the word) | 23 | 10 |
+| Go (the word) | 25 | 11 |
 | Go stdlib | 13 | 7 |
 | Go code fence | 12 | 1 |
 | struct | 7 | 5 |
@@ -312,7 +312,7 @@ Soft residue by token (152 lines):
 | race detector | 2 | 2 |
 | sync. | 1 | 1 |
 
-Soft residue by file (152 lines):
+Soft residue by file (154 lines):
 
 | File | Lines | Tokens |
 |---|---:|---:|
@@ -337,6 +337,7 @@ Soft residue by file (152 lines):
 | `includes/rules/R10/falsifying-questions.md` | 2 | 2 |
 | `includes/scripts/ldd-doctor-skip-cases.sh` | 2 | 1 |
 | `rules/R7-test-placement.md` | 2 | 1 |
+| `scripts/ldd-lint.sh` | 2 | 1 |
 | `skills/pre-commit-review/SKILL.md` | 2 | 1 |
 | `skills/pre-commit-review/reference.md` | 2 | 1 |
 | `agents/overabstraction-skeptic.md` | 1 | 1 |

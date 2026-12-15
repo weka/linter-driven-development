@@ -143,6 +143,59 @@ Count both in step 4, with no file in the repository:
   `--config` per module. `--no-cache` also keeps a cached result of an earlier run
   out of the count.
 
+### Vertical slices: the rule per module
+
+In a vertical slice, one feature package holds its domain modules beside its store
+and view modules (`shop/orders/service.py`, `shop/orders/store.py`,
+`shop/orders/views.py`). A Python unit is already a file, so the rows of
+`boundaries` show which modules import the driver. Count the base names of the
+modules that import infrastructure (`store*.py`, `repository.py`, `views.py`): a
+name that most slice packages use is the convention. A module that imports
+infrastructure and has no adapter or edge name is a finding: the user renames it, or
+adds its name.
+
+The contract names the slice packages and ignores the adapter modules. `*` in
+`ignore_imports` matches one module name, so each adapter name gets one line:
+
+```toml
+[[tool.importlinter.contracts]]
+name = "R13 I2: the core imports no infrastructure"
+type = "forbidden"
+source_modules = ["shop.orders", "shop.billing"]
+forbidden_modules = ["sqlalchemy", "psycopg"]
+allow_indirect_imports = true
+ignore_imports = [
+    "shop.*.store -> sqlalchemy",
+    "shop.*.store_read -> sqlalchemy",
+    "shop.*.store -> psycopg",
+]
+```
+
+For TID251, one `ruff.toml` in the parent directory of the slices takes the adapter
+modules out with `per-file-ignores`, as `shop/ruff.toml`:
+
+```toml
+extend = "../pyproject.toml"
+
+[lint]
+extend-select = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"urllib.error".msg = "R13 I2: the adapter classifies transport failures; the core sees domain errors"
+
+[lint.per-file-ignores]
+"**/store*.py" = ["TID251"]
+```
+
+- A ban on a package (`"sqlalchemy"`) in TID251 also flags its submodules
+  (`from sqlalchemy.orm import Session`). Use it for a third-party package when
+  import-linter is not installed.
+- `per-file-ignores` turns off every TID251 ban in the adapter modules, also a ban of
+  the project's own. Say so in the row when the project bans other modules.
+- The record gets the names too: one `layers` item per name, such as
+  `"adapter shop/**/store*.py"`, so the doctor does not report the store modules as
+  drift.
+
 ### The exposure rule (I1)
 
 ruff has no rule for it: `ldd-lint.sh error-exposure` stays the check, and R13's

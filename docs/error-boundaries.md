@@ -323,7 +323,10 @@ Setup shows an edit plan and changes nothing before the team agrees. After a yes
 a Go repository typically gets these changes:
 
 - **The linter config** gets the agreed rule values and the boundary rules:
-  `depguard` and `forbidigo` with the real core paths.
+  `depguard` and `forbidigo` with the real core paths. In a vertical slice, where
+  one feature package holds its domain, store and handler files side by side, the
+  rule covers the slice packages and leaves out the store and handler files by
+  their names.
 - **A new record, `.ldd-lint.yaml`**, keeps each decision: the agreed values, the
   layer map, the infrastructure modules and the tracked leaks. It also keeps the
   house error convention: the error package, the wrapper, the logger and the
@@ -354,10 +357,9 @@ From then on:
 - **The ban sees imports, not wrapping.** The I2 rule checks that the core does
   not read a foreign error. It does not check that the adapter translates the
   error. The review checks that.
-- **No I2 rule for vertical slices.** In a vertical slice, one package holds the
-  domain code and its store code, each in its own file. The map sorts whole
-  packages, so no package is pure core. Setup gives the I2 row and recommends
-  `off`.
+- **A vertical slice needs a file name convention.** The I2 rule of a slice names
+  the adapter and edge files by their names, such as `store*.go`. A store file
+  with another name is reported until the team renames it or adds its name.
 - **The map is a proposal.** Setup sorts packages by their names, their imports and
   their callers. The team must read the map and correct it before it agrees.
 

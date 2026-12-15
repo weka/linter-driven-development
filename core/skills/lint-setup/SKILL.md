@@ -184,11 +184,14 @@ it reads and runs the script. The per-language lists are in
    `std`, `third-party` or `unknown`). Exit 2 after rows names a language it has no
    import reader for: map that language by reading its imports.
    - **A large repository is no reason to skip this step.** With many rows, work on
-     the distinct imports, not on the rows: classify each import once, then keep
-     only the units that import infrastructure or a transport error type. Only
-     those units can hold an I2 violation. Assign a layer to each of them, and name
-     the core by the directories that hold them. Mark a layer you are not sure of as
-     unconfirmed; do not drop the row.
+     the distinct imports, not on the rows: classify each import once. Give every
+     unit a layer, also a unit that imports no infrastructure: a clean `domain/` is
+     the core that the I2 rule protects, so it stays in the map. A directory with no
+     row (it imports nothing) gets a layer from its name and its callers. Use the
+     units that import infrastructure or a transport error type only to narrow the
+     scan of item 4: only those units can hold an I2 violation. Name the core by its
+     directories. Mark a layer you are not sure of as unconfirmed; do not drop the
+     row.
    - Classify each `std`, `third-party` and `unknown` import: **infrastructure**
      (a database driver or ORM, an HTTP client or server, a cloud SDK, a broker or
      queue client, a cache client), or not. Use the list in `boundaries.md`; judge
@@ -204,6 +207,17 @@ it reads and runs the script. The per-language lists are in
      package that imports a driver only to inspect its error stays core, and that
      import is an I2 violation (item 4), not a reason to call it an adapter. Name
      the core by its directories, not file by file.
+   - **Vertical slices.** When each feature package holds its domain files beside its
+     adapter and edge files (`service{{.SrcExt}}` beside `store{{.SrcExt}}` and
+     `handler{{.SrcExt}}`), no package is pure core. Run the command again with
+     `--by-file`: each row then names its file. Keep the rows whose import is
+     infrastructure, and find the name convention of the adapter and edge files: the
+     base names that hold those imports in most slice packages
+     (`store*{{.SrcExt}}`, `repository{{.SrcExt}}`, `handler*{{.SrcExt}}`). The core
+     is the slice packages, less the files with those names. A file that imports
+     infrastructure without such a name is an I2 lead for item 4: the user renames
+     the file, or adds its name to the convention. A package with its own adapter
+     name (`ordersql`, `paymentclient`) stays an adapter by its directory.
    - **No layers and no client-facing edge:** a repository with no infrastructure
      import and no edge (a library, a command-line tool that prints to its own
      operator) skips the rest of this step. Say so in one line, with the reason, for
@@ -218,9 +232,10 @@ it reads and runs the script. The per-language lists are in
      `degrade`. The default is `fail`, as R13 says; propose another value only where
      the code already retries or degrades on purpose.
 
-   When the code uses two styles for one part (two error libraries, two loggers),
-   show both with a count and two `file:line` examples each, and ask the user to pick
-   one. After the setup, a second style in new code is a must finding of R13's
+   When the code uses two styles for one part in the same role (two error libraries,
+   two loggers), show both with a count and up to two `file:line` examples each, and
+   ask the user to pick one. Styles that `boundaries.md` names as one convention for
+   two layers do not compete. After the setup, a second style in new code is a must finding of R13's
    review. Headless, propose the style with more uses and mark it as unconfirmed.
 3. **Find the client-facing edges.** The units that serve a client: HTTP or RPC
    handlers, a public API client that answers a caller, a queue publisher, the views
@@ -238,7 +253,9 @@ it reads and runs the script. The per-language lists are in
    - **I2, infrastructure errors inspected above an adapter:** the core and edge rows
      of item 1 whose import is infrastructure, or whose import holds a transport
      error type: a type that `boundaries.md` lists as one, or the error class of the
-     repository's own API client. Read each one: an import that is used
+     repository's own API client when it carries the facts of the transport (a
+     status, a response body, a driver code). A domain error that the adapter makes,
+     with a kind of the code's own, is not a transport error type. Read each one: an import that is used
      to match an error (an identity test, a type test, a catch clause of its error
      type) is a violation; another use of the package is a layering finding for the
      review, not for this table.
@@ -247,13 +264,15 @@ it reads and runs the script. The per-language lists are in
      Exit 2 names a language whose linter config holds the check, or that has no
      pattern: count the linter's rule for it in step 4.
 5. **Propose, per leak class, one row for step 5's table.** Each row names the rule
-   that catches the class, the paths the template is filled with, two or three
-   `file:line` examples, and the finding count. The templates are in the recommended
+   that catches the class, the paths the template is filled with, up to three
+   `file:line` examples (none for a row with 0 findings), and the finding count. The templates are in the recommended
    configs, commented out, and `boundaries.md` shows each filled in:
    - I2: the boundary rules of the language, scoped to the core of item 1, with the
      infrastructure imports and the transport error types of item 4 as their deny
      list. Propose this row also when the code has no I2 violation: the rule stops
-     new ones. When one package holds both business rules and an adapter, leave it
+     new ones. In a vertical slice, scope the rule per file: the slice packages,
+     less the adapter and edge files by the names of item 1 (`boundaries.md` shows
+     the form). When one file holds both business rules and adapter code, leave it
      out of the scope, and name it in the layer map;
    - I1: the exposure rule of the language, scoped to the edges of item 3, where the
      language's linter has one; else `ldd-lint.sh error-exposure` stays the check.
@@ -288,7 +307,11 @@ linter:
   `python`, `typescript`) and the part `errors`, `wrap`, `logger` or `policy`, for
   example `"python logger structlog"`. A project with two languages has a convention
   for each;
-- `layers`: one item per path, `"<role> <path>"`, role `core`, `adapter` or `edge`;
+- `layers`: one item per path, `"<role> <path>"`, role `core`, `adapter` or `edge`.
+  In a vertical slice, one `adapter` or `edge` item per file name of the convention,
+  as a glob (`**/` any directories, `*` any text in one name), for example
+  `"adapter features/**/store*{{.SrcExt}}"`: the doctor then leaves those files out
+  of the core;
 - `infrastructure`: one item per infrastructure module that the core must not
   import, `"<module>"`;
 - `boundary_debt`: one item per tracked I2 violation, `"<unit> <module>"`;
@@ -342,7 +365,7 @@ the house convention for errors.
      that installs it and runs it over one leaf". Its choices
      are `recommended` and `off`, and the default is `recommended`. This row gets no
      record line, so the next setup asks again while the tool is missing.
-   - each proposal row of step 3b: the rule, the paths it is filled with, two or
+   - each proposal row of step 3b: the rule, the paths it is filled with, up to
      three `file:line` examples and the finding count. Its choices are
      `recommended` (write the filled rule), `off` and `org`; the default is
      `recommended`. `off` and `org` get a `boundary_rules` record line, written with
