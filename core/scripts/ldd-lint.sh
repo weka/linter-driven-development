@@ -29,11 +29,10 @@
 #                          needs python3 (it reads the syntax tree). Exits 2
 #                          after its findings when a language in scope has no
 #                          check, or python3 is missing
-#   boundaries             the import map: one row per source unit (the
-#                          directory, where a package is a directory; else
-#                          the file) and module it
-#                          imports, always as tab-separated rows on stdout:
-#                          language TAB unit TAB import TAB origin, where
+#   boundaries             the import map: one row per source file and module
+#                          it imports, also in a Go package, so the rows show
+#                          which files of a package import the driver; always as tab-separated rows on stdout:
+#                          language TAB file TAB import TAB origin, where
 #                          origin is local, std, third-party or unknown (a
 #                          Python module with no python3 to tell the standard
 #                          library). A Python "from a import b" also gives
@@ -43,10 +42,8 @@
 #                          runs over one tree print the same rows. Exits 2
 #                          after its rows when a language in scope has no
 #                          import reader
-#   --by-file              boundaries: one row per file, the file as the unit,
-#                          also for a Go package: in a package that holds
-#                          domain and store files, the rows show which files
-#                          import the driver
+#   --by-file              boundaries: no effect; boundaries always prints
+#                          one row per file
 #   --over-limit           package-size: leave out the warning zone; list only
 #                          the directories at or over the limit
 #   doctor                 per language of the repository, each rule of the
@@ -1015,11 +1012,7 @@ run_boundaries() { # <id>
     BOUNDARIES_UNMAPPED="$BOUNDARIES_UNMAPPED $id"
     return 0
   fi
-  if (( BY_FILE )); then
-    boundaries_rows "$id" by-file | cut -f1-4 >> "$LINT_TMP/boundaries"
-  else
-    boundaries_rows "$id" >> "$LINT_TMP/boundaries"
-  fi
+  boundaries_rows "$id" by-file | cut -f1-4 >> "$LINT_TMP/boundaries"
   if [[ "$id" == python ]] && grep -q $'\tunknown$' "$LINT_TMP/boundaries"; then
     echo "boundaries: python — python3 is not on PATH, so a module that is not local has the origin unknown" >&2
   fi

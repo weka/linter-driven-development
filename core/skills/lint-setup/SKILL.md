@@ -180,7 +180,7 @@ it reads and runs the script. The per-language lists are in
 
 1. **Map the layers.** Run
    `bash <this skill dir>/../../scripts/ldd-lint.sh boundaries --root <dir>`. Each
-   row is: language, unit (a package directory or a file), import, origin (`local`,
+   row is: language, file, import, origin (`local`,
    `std`, `third-party` or `unknown`). Exit 2 after rows names a language it has no
    import reader for: map that language by reading its imports.
    - **A large repository is no reason to skip this step.** Never propose `off` for
@@ -200,9 +200,9 @@ it reads and runs the script. The per-language lists are in
      queue client, a cache client), or not. Use the list in `boundaries.md`; judge
      an import that the list does not name from its package's own description, and
      say in the table that you judged it.
-   - **Vertical slices, before layers.** Before you give layers, run the
-     command again with `--by-file`: each row then names its file. Look at each unit
-     that imports infrastructure and has no adapter or edge name in its directory.
+   - **Vertical slices, before layers.** Before you give layers, look at the
+     files of each package that imports infrastructure and has no adapter or edge
+     name in its directory.
      When only some of its files import infrastructure, and the others hold domain
      types or business rules, the unit is a vertical slice. A slice is never an
      adapter or an edge as a whole, also when it is the only slice. The adapter and
@@ -212,9 +212,10 @@ it reads and runs the script. The per-language lists are in
      names of the one slice. The core is the slice packages, less the files with
      those names. A file that imports infrastructure to hold a business rule is an
      I2 lead for item 4, not a name of the convention: the user moves the import
-     into the adapter file. A package with its
-     own adapter name (`ordersql`, `paymentclient`) stays an adapter by its
-     directory.
+     into the adapter file. A package whose
+     name says the technology it talks to (`ordersql`, `paymentclient`, `store`,
+     `httpclient`) stays an adapter by its directory. A name that says a business
+     job (`billing`, `auth`, `checkout`) is not an adapter name.
    - Assign each unit a layer by its responsibility, not by its imports alone: its
      directory and package names (`domain`, `model`, `service`, `usecase`;
      `store`, `repository`, `client`, `adapter`; `handler`, `api`, `routes`,

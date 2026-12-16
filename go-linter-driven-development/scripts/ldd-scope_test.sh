@@ -130,7 +130,7 @@ mk_repo() { fx_write_marker "$REPO" fixture; fx_write_code; mk_docs; }
 #                      "" when the language has no pattern
 #   FX_IMPORT_FILE     a source file under core/ that fx_write_imports writes,
 #                      with one import of each origin and one module named only
-#                      in a comment; FX_IMPORT_UNIT the unit boundaries names
+#                      in a comment; FX_IMPORT_UNIT the unit the doctor names
 #                      for it; FX_IMPORT_INFRA, FX_IMPORT_STD and
 #                      FX_IMPORT_LOCAL its imports of an infrastructure
 #                      module, a standard-library module and a local module,
@@ -149,7 +149,7 @@ mk_repo() { fx_write_marker "$REPO" fixture; fx_write_code; mk_docs; }
 #                      fx_write_slice writes from FX_SLICE_CORE_TEXT (or
 #                      FX_SLICE_CORE_DRIVER_TEXT, which also imports the
 #                      driver), FX_SLICE_STORE_TEXT and FX_SLICE_EDGE_TEXT;
-#                      FX_SLICE_PKG the unit boundaries names for the package
+#                      FX_SLICE_PKG the unit the doctor names for the package
 #                      ("" when a unit is a file); FX_SLICE_INFRA the driver,
 #                      FX_SLICE_EDGE_INFRA the server, FX_SLICE_CORE_STD the
 #                      domain file's own import; FX_SLICE_*_GLOB a glob of the

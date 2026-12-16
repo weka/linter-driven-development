@@ -584,9 +584,9 @@ run_lint boundaries
 first="$OUT"
 run_lint boundaries
 expect_exit 0 \
-  && expect_has "$ROW${TAB}$FX_IMPORT_UNIT${TAB}$FX_IMPORT_INFRA${TAB}$(fx_origin third-party)" \
-  && expect_has "$ROW${TAB}$FX_IMPORT_UNIT${TAB}$FX_IMPORT_STD${TAB}$(fx_origin std)" \
-  && expect_has "$ROW${TAB}$FX_IMPORT_UNIT${TAB}$FX_IMPORT_LOCAL${TAB}local" \
+  && expect_has "$ROW${TAB}$FX_IMPORT_FILE${TAB}$FX_IMPORT_INFRA${TAB}$(fx_origin third-party)" \
+  && expect_has "$ROW${TAB}$FX_IMPORT_FILE${TAB}$FX_IMPORT_STD${TAB}$(fx_origin std)" \
+  && expect_has "$ROW${TAB}$FX_IMPORT_FILE${TAB}$FX_IMPORT_LOCAL${TAB}local" \
   && expect_not "$FX_IMPORT_COMMENTED" \
   && { [[ "$OUT" == "$first" ]] || bad "two runs over one tree printed different rows"; } \
   && { [[ "$OUT" == "$(printf '%s\n' "$OUT" | LC_ALL=C sort)" ]] || bad "the rows are not sorted"; } && ok
@@ -710,17 +710,17 @@ fx_write_slice() {
 }
 
 if [[ -n "$FX_SLICE_CORE" ]]; then
-begin "boundaries --by-file names each file of a package as its unit"
+begin "boundaries names each file of a package as its unit, and --by-file changes nothing"
 fx_write_slice
-run_lint boundaries
-r1=0; expect_exit 0 && r1=1
-[[ -z "$FX_SLICE_PKG" ]] || { expect_has "$ROW${TAB}$FX_SLICE_PKG${TAB}$FX_SLICE_INFRA${TAB}std" && expect_not "$FX_SLICE_STORE" || r1=0; }
 run_lint boundaries --by-file
-(( r1 )) && expect_exit 0 \
+by_file="$OUT"
+run_lint boundaries
+expect_exit 0 \
   && expect_has "$ROW${TAB}$FX_SLICE_STORE${TAB}$FX_SLICE_INFRA${TAB}std" \
   && expect_has "$ROW${TAB}$FX_SLICE_CORE${TAB}$FX_SLICE_CORE_STD${TAB}std" \
   && expect_has "$ROW${TAB}$FX_SLICE_EDGE${TAB}$FX_SLICE_EDGE_INFRA${TAB}std" \
-  && { [[ -z "$FX_SLICE_PKG" ]] || expect_not "$ROW${TAB}$FX_SLICE_PKG${TAB}"; } && ok
+  && expect_not "$ROW${TAB}${FX_SLICE_CORE%/*}${TAB}" \
+  && { [[ "$OUT" == "$by_file" ]] || bad "--by-file changed the rows"; } && ok
 finish
 
 begin "doctor: in a slice package, an adapter glob takes the store files out of the core, and a domain file that imports the driver is named"

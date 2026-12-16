@@ -147,7 +147,7 @@ handler files (`internal/worker/service.go`, `internal/worker/store.go`,
 `internal/worker/handler.go`). The rule then names files, not packages: the core is
 every file of the slice packages, less the adapter and edge files by their names.
 
-- **Find the name convention.** Run `ldd-lint.sh boundaries --by-file` and keep the
+- **Find the name convention.** Run `ldd-lint.sh boundaries` and keep the
   rows whose import is infrastructure. Count the base names of the files that hold
   them: `store*.go`, `repository*.go`, `*_store.go`, `handler*.go`. A name that most
   slice packages use is the convention.

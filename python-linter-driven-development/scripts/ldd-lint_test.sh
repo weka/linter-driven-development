@@ -142,7 +142,7 @@ fill_dir() {
 #                      "" when the language has no pattern
 #   FX_IMPORT_FILE     a source file under core/ that fx_write_imports writes,
 #                      with one import of each origin and one module named only
-#                      in a comment; FX_IMPORT_UNIT the unit boundaries names
+#                      in a comment; FX_IMPORT_UNIT the unit the doctor names
 #                      for it; FX_IMPORT_INFRA, FX_IMPORT_STD and
 #                      FX_IMPORT_LOCAL its imports of an infrastructure
 #                      module, a standard-library module and a local module,
@@ -161,7 +161,7 @@ fill_dir() {
 #                      fx_write_slice writes from FX_SLICE_CORE_TEXT (or
 #                      FX_SLICE_CORE_DRIVER_TEXT, which also imports the
 #                      driver), FX_SLICE_STORE_TEXT and FX_SLICE_EDGE_TEXT;
-#                      FX_SLICE_PKG the unit boundaries names for the package
+#                      FX_SLICE_PKG the unit the doctor names for the package
 #                      ("" when a unit is a file); FX_SLICE_INFRA the driver,
 #                      FX_SLICE_EDGE_INFRA the server, FX_SLICE_CORE_STD the
 #                      domain file's own import; FX_SLICE_*_GLOB a glob of the
@@ -2392,9 +2392,9 @@ run_lint boundaries
 first="$OUT"
 run_lint boundaries
 expect_exit 0 \
-  && expect_has "$ROW${TAB}$FX_IMPORT_UNIT${TAB}$FX_IMPORT_INFRA${TAB}$(fx_origin third-party)" \
-  && expect_has "$ROW${TAB}$FX_IMPORT_UNIT${TAB}$FX_IMPORT_STD${TAB}$(fx_origin std)" \
-  && expect_has "$ROW${TAB}$FX_IMPORT_UNIT${TAB}$FX_IMPORT_LOCAL${TAB}local" \
+  && expect_has "$ROW${TAB}$FX_IMPORT_FILE${TAB}$FX_IMPORT_INFRA${TAB}$(fx_origin third-party)" \
+  && expect_has "$ROW${TAB}$FX_IMPORT_FILE${TAB}$FX_IMPORT_STD${TAB}$(fx_origin std)" \
+  && expect_has "$ROW${TAB}$FX_IMPORT_FILE${TAB}$FX_IMPORT_LOCAL${TAB}local" \
   && expect_not "$FX_IMPORT_COMMENTED" \
   && { [[ "$OUT" == "$first" ]] || bad "two runs over one tree printed different rows"; } \
   && { [[ "$OUT" == "$(printf '%s\n' "$OUT" | LC_ALL=C sort)" ]] || bad "the rows are not sorted"; } && ok
@@ -2518,17 +2518,17 @@ fx_write_slice() {
 }
 
 if [[ -n "$FX_SLICE_CORE" ]]; then
-begin "boundaries --by-file names each file of a package as its unit"
+begin "boundaries names each file of a package as its unit, and --by-file changes nothing"
 fx_write_slice
-run_lint boundaries
-r1=0; expect_exit 0 && r1=1
-[[ -z "$FX_SLICE_PKG" ]] || { expect_has "$ROW${TAB}$FX_SLICE_PKG${TAB}$FX_SLICE_INFRA${TAB}std" && expect_not "$FX_SLICE_STORE" || r1=0; }
 run_lint boundaries --by-file
-(( r1 )) && expect_exit 0 \
+by_file="$OUT"
+run_lint boundaries
+expect_exit 0 \
   && expect_has "$ROW${TAB}$FX_SLICE_STORE${TAB}$FX_SLICE_INFRA${TAB}std" \
   && expect_has "$ROW${TAB}$FX_SLICE_CORE${TAB}$FX_SLICE_CORE_STD${TAB}std" \
   && expect_has "$ROW${TAB}$FX_SLICE_EDGE${TAB}$FX_SLICE_EDGE_INFRA${TAB}std" \
-  && { [[ -z "$FX_SLICE_PKG" ]] || expect_not "$ROW${TAB}$FX_SLICE_PKG${TAB}"; } && ok
+  && expect_not "$ROW${TAB}${FX_SLICE_CORE%/*}${TAB}" \
+  && { [[ "$OUT" == "$by_file" ]] || bad "--by-file changed the rows"; } && ok
 finish
 
 begin "doctor: in a slice package, an adapter glob takes the store files out of the core, and a domain file that imports the driver is named"
