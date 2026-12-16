@@ -411,6 +411,9 @@ the house convention for errors.
    core — your config: no rule; recommended: ban the database driver in `billing/`,
    less `billing/store*.ts`; 2 findings: `billing/invoice.ts:42`,
    `billing/refund.ts:17`."
+   Each row stands alone, because the user decides from the row only. Write its paths,
+   the files it leaves out and its `file:line` examples in the row. Never point to
+   other text, such as "as above" or "per the layer map".
    When a value is `see <file>: <key>`, read the value at that place. A key that is
    not there means the linter's default.
 2. **Give a default choice per row.** The choices are:
