@@ -216,27 +216,32 @@ it reads and runs the script. The per-language lists are in
      queue client, a cache client), or not. Use the list in `boundaries.md`; judge
      an import that the list does not name from its package's own description, and
      say in the table that you judged it.
+   - **Vertical slices, before layers.** Before you give layers, run the
+     command again with `--by-file`: each row then names its file. Look at each unit
+     that imports infrastructure and has no adapter or edge name in its directory.
+     When only some of its files import infrastructure, and the others hold domain
+     types or business rules, the unit is a vertical slice. A slice is never an
+     adapter or an edge as a whole, also when it is the only slice. The adapter and
+     edge files of a slice are the files that talk to the dependency. Their base names
+     are the name convention: the names that most slices share
+     (`store*.ts`, `repository.ts`, `handler*.ts`), or the
+     names of the one slice. The core is the slice packages, less the files with
+     those names. A file that imports infrastructure to hold a business rule, or
+     whose name no other slice shares, is an I2 lead for item 4, not a name of the
+     convention: the user renames the file, or moves the import. A package with its
+     own adapter name (`ordersql`, `paymentclient`) stays an adapter by its
+     directory.
    - Assign each unit a layer by its responsibility, not by its imports alone: its
      directory and package names (`domain`, `model`, `service`, `usecase`;
      `store`, `repository`, `client`, `adapter`; `handler`, `api`, `routes`,
      `views`), what its code does, and which units call it. A unit whose job is to
      talk to a dependency is an **adapter**, or an **edge** when it serves requests
-     (step 3b.3). A unit that holds business rules and that adapters or edges call
-     (`local` rows) is the **core**, also when it imports infrastructure: a domain
+     (step 3b.3); a slice of the bullet above keeps its per-file split. A unit that
+     holds business rules and that adapters or edges call (`local` rows) is the
+     **core**, also when it imports infrastructure: a domain
      package that imports a driver only to inspect its error stays core, and that
      import is an I2 violation (item 4), not a reason to call it an adapter. Name
      the core by its directories, not file by file.
-   - **Vertical slices.** When each feature package holds its domain files beside its
-     adapter and edge files (`service.ts` beside `store.ts` and
-     `handler.ts`), no package is pure core. Run the command again with
-     `--by-file`: each row then names its file. Keep the rows whose import is
-     infrastructure, and find the name convention of the adapter and edge files: the
-     base names that hold those imports in most slice packages
-     (`store*.ts`, `repository.ts`, `handler*.ts`). The core
-     is the slice packages, less the files with those names. A file that imports
-     infrastructure without such a name is an I2 lead for item 4: the user renames
-     the file, or adds its name to the convention. A package with its own adapter
-     name (`ordersql`, `paymentclient`) stays an adapter by its directory.
    - **No layers and no client-facing edge:** a repository with no infrastructure
      import and no edge (a library, a command-line tool that prints to its own
      operator) skips the rest of this step. Say so in one line, with the reason, for
