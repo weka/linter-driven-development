@@ -226,9 +226,9 @@ it reads and runs the script. The per-language lists are in
      are the name convention: the names that most slices share
      (`store*.go`, `repository.go`, `handler*.go`), or the
      names of the one slice. The core is the slice packages, less the files with
-     those names. A file that imports infrastructure to hold a business rule, or
-     whose name no other slice shares, is an I2 lead for item 4, not a name of the
-     convention: the user renames the file, or moves the import. A package with its
+     those names. A file that imports infrastructure to hold a business rule is an
+     I2 lead for item 4, not a name of the convention: the user moves the import
+     into the adapter file. A package with its
      own adapter name (`ordersql`, `paymentclient`) stays an adapter by its
      directory.
    - Assign each unit a layer by its responsibility, not by its imports alone: its
@@ -394,8 +394,8 @@ the house convention for errors.
      that installs it and runs it over one leaf". Its choices
      are `recommended` and `off`, and the default is `recommended`. This row gets no
      record line, so the next setup asks again while the tool is missing.
-   - each proposal row of step 3b: the rule, the paths it is filled with, up to
-     three `file:line` examples and the finding count. Its choices are
+   - each proposal row of step 3b: the rule, the paths it is filled with and the
+     files it leaves out, up to three `file:line` examples and the finding count. Its choices are
      `recommended` (write the filled rule), `off` and `org`; the default is
      `recommended`. `off` and `org` get a `boundary_rules` record line, written with
      `agree --record`, never with `agree --rule`: these rules have no doctor row. A
@@ -408,8 +408,9 @@ the house convention for errors.
    recommended value, and the finding count at each. For example: "Function
    complexity — your limit: 10; recommended: 8; 214 functions fail at 8; 31 at 10."
    A row of step 3b also gives its examples. For example: "Database errors in the
-   core — your config: no rule; recommended: ban the database driver in `billing/`;
-   2 findings: `billing/invoice.go:42`, `billing/refund.go:17`."
+   core — your config: no rule; recommended: ban the database driver in `billing/`,
+   less `billing/store*.go`; 2 findings: `billing/invoice.go:42`,
+   `billing/refund.go:17`."
    When a value is `see <file>: <key>`, read the value at that place. A key that is
    not there means the linter's default.
 2. **Give a default choice per row.** The choices are:
