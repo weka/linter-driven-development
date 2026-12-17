@@ -657,12 +657,6 @@ The following example files contain **transferable patterns** that apply to many
 
 **Examples show specific technologies (NATS, Victoria Metrics, JSON-RPC) but teach transferable patterns.**
 
-Claude should:
-1. Identify the **pattern needed** (harness, binary, mock DSL, etc.)
-2. Read the **example file** that demonstrates that pattern
-3. **Adapt the techniques** to the user's specific technology
-4. Use the example as a **template**, not a literal solution
-
 ### Default Behavior (No Example Needed)
 
 For simple scenarios, use the core patterns in this file:

@@ -7,22 +7,22 @@
     {
       "name": "go-linter-driven-development",
       "source": "./go-linter-driven-development",
-      "description": "Rules-as-data linter-driven development workflow for Go: 12 single-source rule files, thin directional skills (design, TDD implementation, refactoring, testing, review, documentation), and a hunter/skeptic/critic review architecture with parallel single-rule reviewers, an over-abstraction skeptic, and a comment critic enforcing the Comment Value Toolbox"
+      "description": "Rules-as-data linter-driven development workflow for Go: 13 single-source rule files, thin directional skills (design, TDD implementation, refactoring, testing, review, documentation), and a hunter/skeptic/critic review architecture with up to four parallel rule-family reviewers, an over-abstraction skeptic, and a comment critic enforcing the Comment Value Toolbox"
     },
     {
       "name": "linter-driven-development",
       "source": "./linter-driven-development",
-      "description": "Rules-as-data linter-driven development workflow for any language: the Go plugin's 12 rules, thin directional skills and hunter/skeptic/critic review, with the language detected from the repository at run time and its own linter run instead of a bundled one"
+      "description": "Rules-as-data linter-driven development workflow for any language: the Go plugin's 13 rules, thin directional skills and hunter/skeptic/critic review, with the language detected from the repository at run time and its own linter run instead of a bundled one"
     },
     {
       "name": "python-linter-driven-development",
       "source": "./python-linter-driven-development",
-      "description": "Rules-as-data linter-driven development workflow for Python: the Go plugin's 12 rules, thin directional skills and hunter/skeptic/critic review, rendered with Python knowledge — ruff and ty routing, pytest, dataclasses and Protocols, threads and asyncio, docstrings"
+      "description": "Rules-as-data linter-driven development workflow for Python: the Go plugin's 13 rules, thin directional skills and hunter/skeptic/critic review, rendered with Python knowledge — ruff and ty routing, pytest, dataclasses and Protocols, threads and asyncio, docstrings"
     },
     {
       "name": "ts-react-linter-driven-development",
       "source": "./ts-react-linter-driven-development",
-      "description": "Rules-as-data linter-driven development workflow for TypeScript + React: the Go plugin's 12 rules, thin directional skills and hunter/skeptic/critic review, rendered with TypeScript and React knowledge — ESLint and SonarJS routing, Vitest with React Testing Library and MSW, discriminated unions and readonly types, effects and query ownership, JSDoc"
+      "description": "Rules-as-data linter-driven development workflow for TypeScript + React: the Go plugin's 13 rules, thin directional skills and hunter/skeptic/critic review, rendered with TypeScript and React knowledge — ESLint and SonarJS routing, Vitest with React Testing Library and MSW, discriminated unions and readonly types, effects and query ownership, JSDoc"
     },
     {
       "name": "ldd-pr-review",
