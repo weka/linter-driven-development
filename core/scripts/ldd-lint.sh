@@ -694,7 +694,9 @@ run_agree_record() {
       if [[ "$b" == *"*"* ]]; then
         # a glob of adapter or edge files inside a core package
         [[ "$a" != core ]] || die "agree --record layers: a glob names adapter or edge files, not core ones: $b"
-        { git ls-files -co --exclude-standard 2>/dev/null || find . -type f | sed 's|^\./||'; } | awk -v g="$b" '
+        # a tracked file that is deleted from the working tree matches no glob
+        { git ls-files -co --exclude-standard 2>/dev/null || find . -type f | sed 's|^\./||'; } \
+          | while IFS= read -r f; do [[ -e "./$f" ]] && printf '%s\n' "$f"; done | awk -v g="$b" '
           BEGIN { r = ""; for (i = 1; i <= length(g); i++) { c = substr(g, i, 1)
             if (substr(g, i, 3) == "**/") { r = r "(.*/)?"; i += 2 } else if (c == "*") r = r "[^/]*"
             else if (index(".+?()[]{}^$|\\", c)) r = r "\\" c; else r = r c }; r = "^" r "$" }

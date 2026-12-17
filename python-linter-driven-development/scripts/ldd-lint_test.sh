@@ -2599,6 +2599,14 @@ r2=0; expect_exit 2 && expect_has "a glob names adapter or edge files" && r2=1
 run_lint agree --record layers "adapter $FX_SLICE_MISS_GLOB"
 (( r1 && r2 )) && expect_exit 2 && expect_has "the glob matches no file under the root" && ok
 finish
+
+begin "agree --record layers refuses a glob whose only file is tracked but deleted"
+fx_write_slice
+git -C "$REPO" init -q 2>/dev/null; git -C "$REPO" add -A >/dev/null 2>&1
+rm -f "$REPO/$FX_SLICE_STORE"
+run_lint agree --record layers "adapter $FX_SLICE_STORE_GLOB"
+expect_exit 2 && expect_has "the glob matches no file under the root" && ok
+finish
 fi
 
 begin "boundaries --by-file belongs to boundaries only"

@@ -157,7 +157,7 @@ holds business rules, it stays in the core and its import is an I2 finding: the 
 moves the infrastructure code into an adapter module. Never exclude a domain module
 to hide its import.
 
-The contract names the slice packages and ignores the adapter modules. `*` in
+The contract names the slice packages and ignores the adapter and edge modules. `*` in
 `ignore_imports` matches one module name, so each adapter name gets one line:
 
 ```toml
@@ -172,6 +172,8 @@ ignore_imports = [
     "shop.*.store -> sqlalchemy",
     "shop.*.store_read -> sqlalchemy",
     "shop.*.store -> psycopg",
+    "shop.*.views -> sqlalchemy",
+    "shop.*.views -> psycopg",
 ]
 ```
 
@@ -180,7 +182,7 @@ from stopping `lint-imports` with an error: a slice whose store does not import
 psycopg needs no line of its own.
 
 For TID251, one `ruff.toml` in the parent directory of the slices takes the adapter
-modules out with `per-file-ignores`, as `shop/ruff.toml`:
+and edge modules out with `per-file-ignores`, as `shop/ruff.toml`:
 
 ```toml
 extend = "../pyproject.toml"
@@ -193,6 +195,7 @@ extend-select = ["TID251"]
 
 [lint.extend-per-file-ignores]
 "**/store*.py" = ["TID251"]
+"**/views.py" = ["TID251"]
 ```
 
 - A ban on a package (`"sqlalchemy"`) in TID251 also flags its submodules
