@@ -40,6 +40,10 @@
 #                      text into the response; FX_EXPOSURE_TEXT that line,
 #                      trimmed
 #   fx_write_exposure [path]         write that file, at <path> when given
+#   FX_EXPOSURE_COMPACT a source file whose lines 2 to 5 write an error's text
+#                      right after the ( or = of a response, and whose lines
+#                      6 and 7 name a longer identifier; "" when the row has
+#                      no such case
 #   FX_LINE_COMMENT    a comment-only line
 #   FX_BLOCK_OPEN      the line that opens a block comment, "" when the
 #   FX_BLOCK_CLOSE     language has none, and the line that closes it
@@ -115,6 +119,7 @@ use_row() {
   FX_EXPOSURE_FILE='api/handler.ts'
   FX_EXPOSURE_AT=4
   FX_EXPOSURE_TEXT='res.status(500).json({ error: err.message })'
+  FX_EXPOSURE_COMPACT='export function answer(res, ctx, err, myerr) {\n  res.send(err.message)\n  Response.json(err.message)\n  new Response(err.message)\n  ctx.body=err.message\n  res.send(myerr.message)\n  ctx.body=myerr.message\n}\n'
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
   FX_BLOCK_CLOSE='*/'

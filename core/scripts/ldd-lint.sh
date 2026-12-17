@@ -36,7 +36,10 @@
 #                          language TAB unit TAB import TAB origin, where
 #                          origin is local, std, third-party or unknown (a
 #                          Python module with no python3 to tell the standard
-#                          library). Test files are left out. Sorted, so two
+#                          library). A Python "from a import b" also gives
+#                          the row a.b when a.b is a standard submodule
+#                          (from urllib import error gives urllib.error).
+#                          Test files are left out. Sorted, so two
 #                          runs over one tree print the same rows. Exits 2
 #                          after its rows when a language in scope has no
 #                          import reader
@@ -940,17 +943,35 @@ run_error_exposure() {
 # boundaries_rows <id> — "language TAB unit TAB import TAB origin" for every
 # measured file of that language, unsorted; the caller sorts
 boundaries_rows() {
-  local id="$1" f unit spec
+  local id="$1" f unit spec parent plus other
   LINT_LOCAL_NAMES=$(lint_local_names "$id")
   [[ "$id" == python ]] && lint_py_std_load
   while IFS=$'\t' read -r _ f; do
     measured "$f" || continue
     if [[ "$id" == go ]]; then unit=$(dir_of "$f"); else unit="$f"; fi
+    # a "+a.b" line follows the line of its module a. When each name of
+    # "from a import b, c" is a submodule, a itself is not a row of its own:
+    # "import a.b" gives no row a either
+    parent="" plus=0 other=0
     while IFS= read -r spec; do
       [[ -n "$spec" ]] || continue
-      printf '%s\t%s\t%s\t%s\n' "$id" "$unit" "$spec" "$(lint_import_origin "$id" "$spec")"
+      if [[ "$spec" == +* ]]; then
+        spec=${spec#+}; plus=1
+        if lint_py_submodule "$spec" "$(lint_import_origin "$id" "$spec")"; then
+          boundaries_row "$id" "$unit" "$spec"
+        else other=1; fi
+        continue
+      fi
+      [[ -n "$parent" ]] && (( !plus || other )) && boundaries_row "$id" "$unit" "$parent"
+      parent="$spec" plus=0 other=0
     done < <(lint_imports "$id" "./$f")
+    [[ -n "$parent" ]] && (( !plus || other )) && boundaries_row "$id" "$unit" "$parent"
   done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
+  return 0
+}
+
+boundaries_row() { # <id> <unit> <import>
+  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$(lint_import_origin "$1" "$3")"
 }
 
 # boundaries_mapped <id> — exit 0 when the linter table reads the language's
@@ -1005,6 +1026,12 @@ report_layers() {
   LC_ALL=C sort -u "$LINT_TMP/layer-rows" | CORES="$cores" INFRA="$infra" DEBT="$debt" awk -F'\t' '
     function under(u, p) { return p == "." || u == p || index(u, p "/") == 1 }
     function is_infra(m, x) { return m == x || index(m, x "/") == 1 || index(m, x ".") == 1 }
+    # a debt item names a module and the modules below it
+    function in_debt(u, m,   k, x) {
+      for (k in debt) { if (index(k, u " ") != 1) continue
+        x = substr(k, length(u) + 2); if (is_infra(m, x)) return 1 }
+      return 0
+    }
     BEGIN {
       nc = split(ENVIRON["CORES"], core, "\n"); ni = split(ENVIRON["INFRA"], inf, "\n")
       nd = split(ENVIRON["DEBT"], d, "\n"); for (i = 1; i <= nd; i++) debt[d[i]] = 1
@@ -1012,7 +1039,7 @@ report_layers() {
     {
       incore = 0
       for (i = 1; i <= nc; i++) if (core[i] != "" && under($2, core[i])) incore = 1
-      if (!incore || (($2 " " $3) in debt)) next
+      if (!incore || in_debt($2, $3)) next
       for (i = 1; i <= ni; i++) if (inf[i] != "" && is_infra($3, inf[i])) {
         print "doctor: " $2 " imports " $3 ", infrastructure, in the core (R13 I2); the layer map was agreed without it"
         break
