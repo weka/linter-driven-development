@@ -199,6 +199,17 @@ it reads and runs the script. The per-language lists are in
    row is: language, file, import, origin (`local`,
    `std`, `third-party` or `unknown`). Exit 2 after rows names a language it has no
    import reader for: map that language by reading its imports.
+   - **Spawn the mapper.** Write the rows to a file. Write the output of
+     `ldd-lint.sh error-exposure --root <dir> --tsv` to a second file. Spawn the agent
+     `ts-react-linter-driven-development:boundary-mapper` once, in the foreground, and wait for its answer.
+     Give it five paths: the rows, the project's dependency manifest, `boundaries.md`,
+     the project's linter config (or `none`) and the error-exposure file. Write its
+     answer to a third file beside the rows. Its layer map, infrastructure modules,
+     deny list and I2 findings are the map of this step and the I2 scan of item 4.
+     Its rows for the agreement table are the I2 and I1 rows of item 5. The bullets
+     below are the rules it applies: use them to check its answer, and change a
+     line only when the code shows that it is wrong. Without the Agent tool, apply
+     the bullets yourself.
    - **A large repository is no reason to skip this step.** Never propose `off` for
      a row of this step, or leave the map for later, because the repository is
      large. Work on the distinct imports, not on the rows: pipe the rows through
@@ -396,7 +407,10 @@ the house convention for errors.
      are `recommended` and `off`, and the default is `recommended`. This row gets no
      record line, so the next setup asks again while the tool is missing.
    - each proposal row of step 3b: the rule, the paths it is filled with and the
-     files it leaves out, up to three `file:line` examples and the finding count. Its choices are
+     files it leaves out, up to three `file:line` examples and the finding count.
+     The I2 and I1 rows are the blocks the mapper wrote. Copy each block word for
+     word: never shorten it, and never move a part of it to other text. Add only its
+     choices, its default and, at its end, the count of step 4. Its choices are
      `recommended` (write the filled rule), `off` and `org`; the default is
      `recommended`. `off` and `org` get a `boundary_rules` record line, written with
      `agree --record`, never with `agree --rule`: these rules have no doctor row. A
