@@ -138,7 +138,10 @@ beside its API module (`src/features/devices/DeviceList.tsx`,
 `boundaries` show which files import the client library. Count the base names of the
 files that import it (`api.ts`, `*.api.ts`, `queries.ts`): a name that most feature
 directories use is the convention. A file that imports the client library and has
-no adapter name is a finding: the user renames it, or adds its name.
+no adapter name needs a decision. When it only talks to the API, it is an adapter:
+the user renames it, or adds its name. When it holds business rules, it stays in the
+core and its import is an I2 finding: the user moves the client code into an adapter
+file. Never exclude a domain file to hide its import.
 
 The entry then covers the feature files and ignores the adapter files by name:
 

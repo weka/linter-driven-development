@@ -247,20 +247,20 @@ use_row() {
   FX_EXPOSURE_AT=4
   FX_EXPOSURE_TEXT='res.status(500).json({ error: err.message })'
   FX_SLICE_PKG=''
-  FX_SLICE_CORE=''
-  FX_SLICE_STORE=''
-  FX_SLICE_EDGE=''
-  FX_SLICE_INFRA=''
-  FX_SLICE_EDGE_INFRA=''
-  FX_SLICE_CORE_STD=''
-  FX_SLICE_CORE_TEXT=''
-  FX_SLICE_CORE_DRIVER_TEXT=''
-  FX_SLICE_STORE_TEXT=''
-  FX_SLICE_EDGE_TEXT=''
-  FX_SLICE_STORE_GLOB=''
-  FX_SLICE_EDGE_GLOB=''
-  FX_SLICE_CORE_GLOB=''
-  FX_SLICE_MISS_GLOB=''
+  FX_SLICE_CORE='src/features/orders/service.ts'
+  FX_SLICE_STORE='src/features/orders/store.ts'
+  FX_SLICE_EDGE='src/features/orders/handler.ts'
+  FX_SLICE_INFRA='node:sqlite'
+  FX_SLICE_EDGE_INFRA='node:http'
+  FX_SLICE_CORE_STD='node:events'
+  FX_SLICE_CORE_TEXT="import { EventEmitter } from 'node:events'\n\nexport const bus = new EventEmitter()\n"
+  FX_SLICE_CORE_DRIVER_TEXT="import { EventEmitter } from 'node:events'\nimport { DatabaseSync } from 'node:sqlite'\n\nexport const bus = new EventEmitter()\nexport type Db = DatabaseSync\n"
+  FX_SLICE_STORE_TEXT="import { DatabaseSync } from 'node:sqlite'\n\nexport const open = (p: string) => new DatabaseSync(p)\n"
+  FX_SLICE_EDGE_TEXT="import { createServer } from 'node:http'\n\nexport const serve = () => createServer()\n"
+  FX_SLICE_STORE_GLOB='src/**/store*.ts'
+  FX_SLICE_EDGE_GLOB='src/**/handler*.ts'
+  FX_SLICE_CORE_GLOB='src/**/service*.ts'
+  FX_SLICE_MISS_GLOB='src/**/repo*.ts'
   FX_EXPOSURE_COMPACT='export function answer(res, ctx, err, myerr) {\n  res.send(err.message)\n  Response.json(err.message)\n  new Response(err.message)\n  ctx.body=err.message\n  res.send(myerr.message)\n  ctx.body=myerr.message\n}\n'
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'
@@ -2557,6 +2557,24 @@ fx_write_slice
 run_doctor
 (( r1 )) && expect_exit 0 && expect_not "the layer map was agreed without it" && ok
 finish
+
+if [[ -n "$FX_SLICE_PKG" ]]; then
+begin "doctor: an adapter glob splits a package also when the adapter file imports nothing"
+fx_write_slice with-driver; fake_doctor adopt
+printf '%b' "${FX_SLICE_STORE_TEXT%%import*}" > "$REPO/$FX_SLICE_STORE"
+write_record "agreed: []
+layers:
+  - \"core ${FX_SLICE_CORE%%/*}\"
+  - \"adapter $FX_SLICE_STORE_GLOB\"
+  - \"edge $FX_SLICE_EDGE_GLOB\"
+infrastructure:
+  - \"$FX_SLICE_INFRA\""
+run_doctor
+expect_exit 0 \
+  && expect_has "doctor: $FX_SLICE_CORE imports $FX_SLICE_INFRA, infrastructure, in the core" \
+  && expect_not "doctor: $FX_SLICE_PKG imports" && ok
+finish
+fi
 
 begin "doctor: an infrastructure item that ends in \$ names that module only, not the modules below it"
 fx_write_slice with-driver; fake_doctor adopt

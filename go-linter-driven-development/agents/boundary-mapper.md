@@ -48,16 +48,17 @@ error-exposure findings (`file TAB line TAB pattern`, or empty).
    is an adapter. A name that says a business job (`billing`, `auth`, `checkout`) is
    not an adapter name.
 4. **The code.** Read a file when the signals do not agree. Always read a file that
-   looks like core and imports a standard module that can reach outside the
-   process. Find what the file does with the import: a type in a signature, a
+   looks like core or edge and imports a standard module that can reach outside
+   the process. Find what the file does with the import: a type in a signature, a
    status constant, an error check, a call.
 
 **Decide.**
 - A package that holds both core files and adapter or edge files is a **vertical
   slice**. Split it by file, whatever its name. A slice is never an adapter or an
   edge as a whole.
-- A core file that uses an infrastructure module, or a transport error type that
-  `boundaries.md` lists, is an **I2 lead**. Give its `file:line`, also when the use
+- A core or edge file that uses an infrastructure module, or a transport error
+  type that `boundaries.md` lists, is an **I2 lead**. An edge file is in the scan,
+  but not in the scope of the import rule. Give its `file:line`, also when the use
   looks harmless. The user decides; you do not drop it.
 - An I2 lead whose import is used to match an error (an identity test, a type test,
   a catch clause of its error type) is an **I2 finding**. Another use stays a lead.
@@ -77,8 +78,9 @@ holds all its facts in its own lines:
 - **I2:** the linters and the form of the filled rule from `boundaries.md`; the
   project's value from the linter config ("no rule" when it has none); the core
   paths; for each slice, the files it leaves out by a name glob; each module of the
-  deny list by its full name; the count of I2 findings; and up to three `file:line`
-  examples. When the scope has a slice, one example comes from the slice. Write one
+  deny list by its full name; the count of the places that the filled rule
+  reports in its scope (each import of a denied module, and each use of a denied
+  transport error type); and up to three `file:line` examples of them. When the scope has a slice, one example comes from the slice. Write one
   I2 block, also when the code has no I2 finding: the rule stops new ones.
 - **I1:** the exposure check that `boundaries.md` names for the language, the edges
   it applies to, the count of the error-exposure findings in the edges, and up to

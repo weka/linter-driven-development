@@ -394,7 +394,8 @@ the house convention for errors.
      files it leaves out, up to three `file:line` examples and the finding count.
      The I2 and I1 rows are the blocks the mapper wrote. Copy each block word for
      word: never shorten it, and never move a part of it to other text. Add only its
-     choices, its default and, at its end, the count of step 4. Its choices are
+     choices and its default. When the rule run of step 4 gives another count, or
+     other places, replace only the count and the examples with those of step 4. Its choices are
      `recommended` (write the filled rule), `off` and `org`; the default is
      `recommended`. `off` and `org` get a `boundary_rules` record line, written with
      `agree --record`, never with `agree --rule`: these rules have no doctor row. A

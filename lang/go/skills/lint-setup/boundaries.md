@@ -151,9 +151,12 @@ every file of the slice packages, less the adapter and edge files by their names
   rows whose import is infrastructure. Count the base names of the files that hold
   them: `store*.go`, `repository*.go`, `*_store.go`, `handler*.go`. A name that most
   slice packages use is the convention.
-- **A file that imports infrastructure and has no adapter or edge name is a
-  finding.** Show it with its import. The user renames the file to the convention,
-  or adds its name to the exclusions.
+- **A file that imports infrastructure and has no adapter or edge name needs a
+  decision.** Read it. When it only talks to the dependency, it is an adapter: the
+  user renames it to the convention, or adds its name to the exclusions. When it
+  holds business rules, it stays in the core and its import is an I2 finding: the
+  user moves the infrastructure code into an adapter file. Never exclude a
+  domain file to hide its import.
 - **`database/sql/driver` is not the driver.** A domain value type implements
   `driver.Valuer` or `sql.Scanner` to be stored, and inspects no error. Deny
   `database/sql$`: the `$` stops the prefix match, so `database/sql/driver` stays
@@ -191,7 +194,9 @@ Filled in, for slice packages under `internal/`:
   and edge name of the convention gets one `!` line.
 - An adapter package with its own name (`jobsql`, `reflectiondriver`) is not a slice:
   give it its own `!**/internal/<path>/**` line, or leave its directory out of the
-  positive globs.
+  positive globs. Also add its directory to the forbidigo `path` exclusion, for
+  example `"(^|/)(store|handler)[^/]*\\.go$|(^|/)internal/jobsql/"`, so both linters
+  check the same files.
 - The record gets the names too: one `layers` item per name, such as
   `"adapter internal/**/store*.go"` and `"edge internal/**/handler*.go"`, so the
   doctor does not report the store files as drift. The `infrastructure` item is

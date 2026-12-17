@@ -163,8 +163,11 @@ and view modules (`shop/orders/service.py`, `shop/orders/store.py`,
 `boundaries` show which modules import the driver. Count the base names of the
 modules that import infrastructure (`store*.py`, `repository.py`, `views.py`): a
 name that most slice packages use is the convention. A module that imports
-infrastructure and has no adapter or edge name is a finding: the user renames it, or
-adds its name.
+infrastructure and has no adapter or edge name needs a decision. When it only talks
+to the dependency, it is an adapter: the user renames it, or adds its name. When it
+holds business rules, it stays in the core and its import is an I2 finding: the user
+moves the infrastructure code into an adapter module. Never exclude a domain module
+to hide its import.
 
 The contract names the slice packages and ignores the adapter modules. `*` in
 `ignore_imports` matches one module name, so each adapter name gets one line:

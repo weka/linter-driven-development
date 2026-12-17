@@ -2535,6 +2535,12 @@ report_layers() {
     # each language's own exclusions and test pattern, not the last one's
     lang_configure "$id" || continue
     boundaries_rows "$id" by-file >> "$LINT_TMP/layer-rows"
+    # a package unit is split by the files of the whole inventory, also a file
+    # with no import or one that --files leaves out: a row with no import
+    [[ "$id" == go ]] || continue
+    while IFS=$'\t' read -r _ f; do
+      measured "$f" && printf 'go\t%s\t\t\t%s\n' "$f" "$(dir_of "$f")"
+    done < <(awk -F'\t' '$1 == "go"' "$INVENTORY") >> "$LINT_TMP/layer-rows"
   done
   # a row is "language file import origin unit"; a line names the unit once
   LC_ALL=C sort -u "$LINT_TMP/layer-rows" | CORES="$cores" OTHERS="$others" INFRA="$infra" DEBT="$debt" awk -F'\t' '
@@ -2582,6 +2588,7 @@ report_layers() {
       }
       # a package that loses a file to an adapter or edge item is named file by file
       if (out && !incore) split_unit[$5] = 1
+      if ($3 == "") next
       if (!incore || in_debt($5, $3) || in_debt($2, $3)) next
       for (i = 1; i <= ni; i++) if (inf[i] != "" && is_infra($3, inf[i])) { hit[++nh] = $5 "\t" $2 "\t" $3; break }
     }

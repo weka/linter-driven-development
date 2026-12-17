@@ -2551,6 +2551,24 @@ run_doctor
 (( r1 )) && expect_exit 0 && expect_not "the layer map was agreed without it" && ok
 finish
 
+if [[ -n "$FX_SLICE_PKG" ]]; then
+begin "doctor: an adapter glob splits a package also when the adapter file imports nothing"
+fx_write_slice with-driver; fake_doctor adopt
+printf '%b' "${FX_SLICE_STORE_TEXT%%import*}" > "$REPO/$FX_SLICE_STORE"
+write_record "agreed: []
+layers:
+  - \"core ${FX_SLICE_CORE%%/*}\"
+  - \"adapter $FX_SLICE_STORE_GLOB\"
+  - \"edge $FX_SLICE_EDGE_GLOB\"
+infrastructure:
+  - \"$FX_SLICE_INFRA\""
+run_doctor
+expect_exit 0 \
+  && expect_has "doctor: $FX_SLICE_CORE imports $FX_SLICE_INFRA, infrastructure, in the core" \
+  && expect_not "doctor: $FX_SLICE_PKG imports" && ok
+finish
+fi
+
 begin "doctor: an infrastructure item that ends in \$ names that module only, not the modules below it"
 fx_write_slice with-driver; fake_doctor adopt
 write_record "agreed: []
