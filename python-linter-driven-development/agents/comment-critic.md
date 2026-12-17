@@ -2,8 +2,9 @@
 name: comment-critic
 description: |
   WHEN: Spawned programmatically by the documentation skill (after it writes docstrings
-  and feature docs) and by the pre-commit-review skill (when the diff contains
-  comment lines), receiving the paths of its doctrine — R9's comment policy section
+  and feature docs), by the pre-commit-review skill (when the diff contains
+  comment lines) and by the refactoring skill (over the touched files, before its
+  stop), receiving the paths of its doctrine — R9's comment policy section
   and the Comment Value Toolbox catalog — in the spawn prompt, and reading them in its
   first turn.
   Not auto-triggered by user requests.
@@ -40,7 +41,7 @@ own.
 the two ranges exactly as the prompt gives them, never either file whole; then the
 bundle's `comments.txt` whole — it is the comments you judge, nothing else in the
 scope is swept — and, on a scoped diff, `diff.patch`. Without a bundle (the
-documentation skill spawns you with none) the inventory is `git diff` over the range
+documentation and refactoring skills spawn you with none) the inventory is `git diff` over the range
 filtered to added comment lines, and the touched files with `cat -n`. If a doctrine
 range prints nothing, stop: return `critic: doctrine unreadable at <path>` and no
 verdicts — never judge from memory. Everything after works on what is in your context.

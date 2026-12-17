@@ -129,8 +129,8 @@ this table:
 - Wrap an error in the style the surrounding code already uses; never introduce a
   second wrapping style or an error library.
 
-**Report format** — the literal words at the start of the line, because the caller and
-the evals parse them; a report in any other shape is a report that did not happen:
+**Report format** — the literal words at the start of the line, because the caller
+parses them; a report in any other shape is a report that did not happen:
 ```
 SCOPE: <packages, or "whole repository">
 FIXED: <linter> x <count>, <linter> x <count>, ...

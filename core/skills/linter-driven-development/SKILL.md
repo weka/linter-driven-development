@@ -251,8 +251,7 @@ R11's move relocates). Invoke @code-designing in cluster-scoped mode (it skips t
 architecture scan and the user-OK gate — acceptance was inherited when the cluster's
 findings were accepted; output is a mini DESIGN PLAN for the one concept the cluster
 names), then @refactoring implements that plan; the member findings resolve as
-consequences of one design. Singleton findings route directly to @refactoring as
-before.
+consequences of one design. Singleton findings route directly to @refactoring.
 </phase_4_review>
 
 <phase_5_ship>
