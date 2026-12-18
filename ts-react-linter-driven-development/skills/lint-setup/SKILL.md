@@ -196,9 +196,20 @@ it reads and runs the script. The per-language lists are in
 
 1. **Map the layers.** Run
    `bash <this skill dir>/../../scripts/ldd-lint.sh boundaries --root <dir>`. Each
-   row is: language, unit (a package directory or a file), import, origin (`local`,
+   row is: language, file, import, origin (`local`,
    `std`, `third-party` or `unknown`). Exit 2 after rows names a language it has no
    import reader for: map that language by reading its imports.
+   - **Spawn the mapper.** Write the rows to a file. Write the output of
+     `ldd-lint.sh error-exposure --root <dir> --tsv` to a second file. Spawn the agent
+     `ts-react-linter-driven-development:boundary-mapper` once, in the foreground, and wait for its answer.
+     Give it five paths: the rows, the project's dependency manifest, `boundaries.md`,
+     the project's linter config (or `none`) and the error-exposure file. Write its
+     answer to a third file beside the rows. Its layer map, infrastructure modules,
+     deny list and I2 findings are the map of this step and the I2 scan of item 4.
+     Its rows for the agreement table are the I2 and I1 rows of item 5. The bullets
+     below are the rules it applies: use them to check its answer, and change a
+     line only when the code shows that it is wrong. Without the Agent tool, apply
+     the bullets yourself.
    - **A large repository is no reason to skip this step.** Never propose `off` for
      a row of this step, or leave the map for later, because the repository is
      large. Work on the distinct imports, not on the rows: pipe the rows through
@@ -216,13 +227,30 @@ it reads and runs the script. The per-language lists are in
      queue client, a cache client), or not. Use the list in `boundaries.md`; judge
      an import that the list does not name from its package's own description, and
      say in the table that you judged it.
+   - **Vertical slices, before layers.** Before you give layers, look at the
+     files of each package that imports infrastructure and has no adapter or edge
+     name in its directory.
+     When only some of its files import infrastructure, and the others hold domain
+     types or business rules, the unit is a vertical slice. A slice is never an
+     adapter or an edge as a whole, also when it is the only slice. The adapter and
+     edge files of a slice are the files that talk to the dependency. Their base names
+     are the name convention: the names that most slices share
+     (`store*.ts`, `repository.ts`, `handler*.ts`), or the
+     names of the one slice. The core is the slice packages, less the files with
+     those names. A file that imports infrastructure to hold a business rule is an
+     I2 lead for item 4, not a name of the convention: the user moves the import
+     into the adapter file. A package whose
+     name says the technology it talks to (`ordersql`, `paymentclient`, `store`,
+     `httpclient`) stays an adapter by its directory. A name that says a business
+     job (`billing`, `auth`, `checkout`) is not an adapter name.
    - Assign each unit a layer by its responsibility, not by its imports alone: its
      directory and package names (`domain`, `model`, `service`, `usecase`;
      `store`, `repository`, `client`, `adapter`; `handler`, `api`, `routes`,
      `views`), what its code does, and which units call it. A unit whose job is to
      talk to a dependency is an **adapter**, or an **edge** when it serves requests
-     (step 3b.3). A unit that holds business rules and that adapters or edges call
-     (`local` rows) is the **core**, also when it imports infrastructure: a domain
+     (step 3b.3); a slice of the bullet above keeps its per-file split. A unit that
+     holds business rules and that adapters or edges call (`local` rows) is the
+     **core**, also when it imports infrastructure: a domain
      package that imports a driver only to inspect its error stays core, and that
      import is an I2 violation (item 4), not a reason to call it an adapter. Name
      the core by its directories, not file by file.
@@ -278,7 +306,11 @@ it reads and runs the script. The per-language lists are in
    - I2: the boundary rules of the language, scoped to the core of item 1, with the
      infrastructure imports and the transport error types of item 4 as their deny
      list. Propose this row also when the code has no I2 violation: the rule stops
-     new ones. When one package holds both business rules and an adapter, leave it
+     new ones. In a vertical slice, scope the rule per file: the slice packages,
+     less the adapter and edge files by the names of item 1 (`boundaries.md` shows
+     the form). Write those name globs in the row, for example
+     `features/*/store*.ts`: "the adapters" alone does not say which files
+     the rule leaves out. When one file holds both business rules and adapter code, leave it
      out of the scope, and name it in the layer map;
    - I1: the exposure rule of the language, scoped to the edges of item 3, where the
      language's linter has one; else `ldd-lint.sh error-exposure` stays the check.
@@ -313,10 +345,17 @@ linter:
   `python`, `typescript`) and the part `errors`, `wrap`, `logger` or `policy`, for
   example `"python logger structlog"`. A project with two languages has a convention
   for each;
-- `layers`: one item per path, `"<role> <path>"`, role `core`, `adapter` or `edge`;
+- `layers`: one item per path, `"<role> <path>"`, role `core`, `adapter` or `edge`.
+  In a vertical slice, one `adapter` or `edge` item per file name of the convention,
+  as a glob (`**/` any directories, `*` any text in one name), for example
+  `"adapter features/**/store*.ts"`: the doctor then leaves those files out
+  of the core;
 - `infrastructure`: one item per infrastructure module that the core must not
-  import, `"<module>"`;
-- `boundary_debt`: one item per tracked I2 violation, `"<unit> <module>"`;
+  import, `"<module>"`. An item covers the modules below it; a trailing `$` names
+  that module only, as the linter rule does;
+- `boundary_debt`: one item per tracked I2 violation, `"<unit> <module>"`. In a
+  vertical slice the unit is the file, not the package: a package item would also
+  hide a new violation in another file of the package;
 - `boundary_rules`: one item per step 3b row that the user declined,
   `"<rule> = <off|org> | <reason>"`, for example
   `"depguard core-no-infrastructure = off | the team bans imports in review"`.
@@ -367,8 +406,12 @@ the house convention for errors.
      that installs it and runs it over one leaf". Its choices
      are `recommended` and `off`, and the default is `recommended`. This row gets no
      record line, so the next setup asks again while the tool is missing.
-   - each proposal row of step 3b: the rule, the paths it is filled with, up to
-     three `file:line` examples and the finding count. Its choices are
+   - each proposal row of step 3b: the rule, the paths it is filled with and the
+     files it leaves out, up to three `file:line` examples and the finding count.
+     The I2 and I1 rows are the blocks the mapper wrote. Copy each block word for
+     word: never shorten it, and never move a part of it to other text. Add only its
+     choices and its default. When the rule run of step 4 gives another count, or
+     other places, replace only the count and the examples with those of step 4. Its choices are
      `recommended` (write the filled rule), `off` and `org`; the default is
      `recommended`. `off` and `org` get a `boundary_rules` record line, written with
      `agree --record`, never with `agree --rule`: these rules have no doctor row. A
@@ -381,8 +424,12 @@ the house convention for errors.
    recommended value, and the finding count at each. For example: "Function
    complexity — your limit: 10; recommended: 8; 214 functions fail at 8; 31 at 10."
    A row of step 3b also gives its examples. For example: "Database errors in the
-   core — your config: no rule; recommended: ban the database driver in `billing/`;
-   2 findings: `billing/invoice.ts:42`, `billing/refund.ts:17`."
+   core — your config: no rule; recommended: ban the database driver in `billing/`,
+   less `billing/store*.ts`; 2 findings: `billing/invoice.ts:42`,
+   `billing/refund.ts:17`."
+   Each row stands alone, because the user decides from the row only. Write its paths,
+   the files it leaves out and its `file:line` examples in the row. Never point to
+   other text, such as "as above" or "per the layer map".
    When a value is `see <file>: <key>`, read the value at that place. A key that is
    not there means the linter's default.
 2. **Give a default choice per row.** The choices are:

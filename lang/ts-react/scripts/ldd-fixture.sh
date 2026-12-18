@@ -26,7 +26,7 @@
 #                      "" when the language has no pattern
 #   FX_IMPORT_FILE     a source file under core/ that fx_write_imports writes,
 #                      with one import of each origin and one module named only
-#                      in a comment; FX_IMPORT_UNIT the unit boundaries names
+#                      in a comment; FX_IMPORT_UNIT the unit the doctor names
 #                      for it; FX_IMPORT_INFRA, FX_IMPORT_STD and
 #                      FX_IMPORT_LOCAL its imports of an infrastructure
 #                      module, a standard-library module and a local module,
@@ -40,6 +40,17 @@
 #                      text into the response; FX_EXPOSURE_TEXT that line,
 #                      trimmed
 #   fx_write_exposure [path]         write that file, at <path> when given
+#   FX_SLICE_CORE, FX_SLICE_STORE and FX_SLICE_EDGE  the domain, store and
+#                      handler files of one vertical-slice package, which
+#                      fx_write_slice writes from FX_SLICE_CORE_TEXT (or
+#                      FX_SLICE_CORE_DRIVER_TEXT, which also imports the
+#                      driver), FX_SLICE_STORE_TEXT and FX_SLICE_EDGE_TEXT;
+#                      FX_SLICE_PKG the unit the doctor names for the package
+#                      ("" when a unit is a file); FX_SLICE_INFRA the driver,
+#                      FX_SLICE_EDGE_INFRA the server, FX_SLICE_CORE_STD the
+#                      domain file's own import; FX_SLICE_*_GLOB a glob of the
+#                      store, handler and domain files, and one that matches
+#                      no file. All "" when the row has no slice case
 #   FX_EXPOSURE_COMPACT a source file whose lines 2 to 5 write an error's text
 #                      right after the ( or = of a response, and whose lines
 #                      6 and 7 name a longer identifier; "" when the row has
@@ -119,6 +130,21 @@ use_row() {
   FX_EXPOSURE_FILE='api/handler.ts'
   FX_EXPOSURE_AT=4
   FX_EXPOSURE_TEXT='res.status(500).json({ error: err.message })'
+  FX_SLICE_PKG=''
+  FX_SLICE_CORE='src/features/orders/service.ts'
+  FX_SLICE_STORE='src/features/orders/store.ts'
+  FX_SLICE_EDGE='src/features/orders/handler.ts'
+  FX_SLICE_INFRA='node:sqlite'
+  FX_SLICE_EDGE_INFRA='node:http'
+  FX_SLICE_CORE_STD='node:events'
+  FX_SLICE_CORE_TEXT="import { EventEmitter } from 'node:events'\n\nexport const bus = new EventEmitter()\n"
+  FX_SLICE_CORE_DRIVER_TEXT="import { EventEmitter } from 'node:events'\nimport { DatabaseSync } from 'node:sqlite'\n\nexport const bus = new EventEmitter()\nexport type Db = DatabaseSync\n"
+  FX_SLICE_STORE_TEXT="import { DatabaseSync } from 'node:sqlite'\n\nexport const open = (p: string) => new DatabaseSync(p)\n"
+  FX_SLICE_EDGE_TEXT="import { createServer } from 'node:http'\n\nexport const serve = () => createServer()\n"
+  FX_SLICE_STORE_GLOB='src/**/store*.ts'
+  FX_SLICE_EDGE_GLOB='src/**/handler*.ts'
+  FX_SLICE_CORE_GLOB='src/**/service*.ts'
+  FX_SLICE_MISS_GLOB='src/**/repo*.ts'
   FX_EXPOSURE_COMPACT='export function answer(res, ctx, err, myerr) {\n  res.send(err.message)\n  Response.json(err.message)\n  new Response(err.message)\n  ctx.body=err.message\n  res.send(myerr.message)\n  ctx.body=myerr.message\n}\n'
   FX_LINE_COMMENT='// note'
   FX_BLOCK_OPEN='/*'

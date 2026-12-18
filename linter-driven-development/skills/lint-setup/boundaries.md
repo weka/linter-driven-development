@@ -83,6 +83,14 @@ For Go, Python and TypeScript, the boundary rules are:
   `instanceof` test of a house client's error class, and for an error's text in a
   view or a response.
 
+In a vertical slice, one feature package holds its domain, adapter and edge files.
+The rule then names files: the slice packages, less the adapter and edge files by
+their names (`store*.go`, `store*.py`, `api.ts`). Go: depguard `files` with a `!`
+glob per name, and an exclusion `path:` rule for forbidigo. Python: import-linter
+`ignore_imports` per adapter module, and ruff `extend-per-file-ignores` for TID251.
+TypeScript: ESLint `ignores` in the entry. A file that imports infrastructure and has
+no adapter or edge name is a finding.
+
 The
 commented templates in the recommended configs under
 `<this skill dir>/../../setup/` show each with placeholders: fill them with the

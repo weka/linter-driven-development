@@ -29,11 +29,10 @@
 #                          needs python3 (it reads the syntax tree). Exits 2
 #                          after its findings when a language in scope has no
 #                          check, or python3 is missing
-#   boundaries             the import map: one row per source unit (the
-#                          directory, where a package is a directory; else
-#                          the file) and module it
-#                          imports, always as tab-separated rows on stdout:
-#                          language TAB unit TAB import TAB origin, where
+#   boundaries             the import map: one row per source file and module
+#                          it imports, also in a Go package, so the rows show
+#                          which files of a package import the driver; always as tab-separated rows on stdout:
+#                          language TAB file TAB import TAB origin, where
 #                          origin is local, std, third-party or unknown (a
 #                          Python module with no python3 to tell the standard
 #                          library). A Python "from a import b" also gives
@@ -43,6 +42,8 @@
 #                          runs over one tree print the same rows. Exits 2
 #                          after its rows when a language in scope has no
 #                          import reader
+#   --by-file              boundaries: no effect; boundaries always prints
+#                          one row per file
 #   --over-limit           package-size: leave out the warning zone; list only
 #                          the directories at or over the limit
 #   doctor                 per language of the repository, each rule of the
@@ -247,8 +248,12 @@
 #       "<language> <part> <value>" with part errors, wrap, logger or policy, and a policy
 #       of fail, retry or degrade; layers takes "<role> <path>" with role core,
 #       adapter or edge and a path that exists under the root, written as the
-#       import map writes it (no "./", no trailing "/"); infrastructure
-#       takes one module name; boundary_debt takes "<unit> <module>" with a unit
+#       import map writes it (no "./", no trailing "/"), or, for adapter and
+#       edge, a glob that matches a file ("**/" any directories, "*" any text in
+#       one name), such as features/**/store*.go; infrastructure
+#       takes one module name, which also covers the modules below it (a
+#       trailing "$" names that module only, such as database/sql$);
+#       boundary_debt takes "<unit> <module>" with a unit
 #       that exists; boundary_rules takes "<rule> = <off|org> | <reason>", a
 #       derived rule the team declined. It runs no linter, and it cannot combine with the other
 #       agree options
@@ -337,6 +342,7 @@ ROOT="$(pwd)"
 FILES_LIST=""
 TSV=0
 OVER_LIMIT=0
+BY_FILE=0
 MEASURE_HELD=0
 OPT_GLOB=""
 OPT_TEST_RE=""
@@ -370,6 +376,7 @@ while (( $# > 0 )); do
     --files)   value "$1" $#; FILES_LIST="$2"; shift 2 ;;
     --tsv)     TSV=1; shift ;;
     --over-limit) OVER_LIMIT=1; shift ;;
+    --by-file) BY_FILE=1; shift ;;
     --measure-held) MEASURE_HELD=1; shift ;;
     --linter)   value "$1" $#; AGREE_LINTER="$2"; LINTER_SET=1; shift 2 ;;
     --rule)     value "$1" $#; AGREE_RULE="$2"; AGREE_SET="$AGREE_SET $1"; shift 2 ;;
@@ -396,6 +403,7 @@ done
   || die "only agree, and doctor with --config, take --linter"
 (( ! BRIEF )) || [[ "$SUBCOMMAND" == doctor ]] || die "only doctor takes --brief"
 (( ! OVER_LIMIT )) || [[ "$SUBCOMMAND" == package-size ]] || die "only package-size takes --over-limit"
+(( ! BY_FILE )) || [[ "$SUBCOMMAND" == boundaries ]] || die "only boundaries takes --by-file"
 (( ! MEASURE_HELD )) || [[ "$SUBCOMMAND" == file-length ]] || die "only file-length takes --measure-held"
 (( ! BRIEF )) || [[ -z "$OPT_CONFIG$FILES_LIST" ]] || die "--brief takes no --config or --files"
 [[ -d "$ROOT" ]] || die "not a directory: $ROOT"
@@ -2153,7 +2161,21 @@ run_agree_record() {
       case "$a" in core|adapter|edge) ;; *) die "agree --record layers: the role is core, adapter or edge, got: $a" ;; esac
       [[ -n "$b" ]] || die "agree --record layers: no such path under the root: (none)"
       b=$(canonical_path "$b")
-      [[ "$b" != ../* && "$b" != .. && "$b" != /* && -e "./$b" ]] || die "agree --record layers: no such path under the root: $b"
+      [[ "$b" != ../* && "$b" != .. && "$b" != /* ]] || die "agree --record layers: no such path under the root: $b"
+      if [[ "$b" == *"*"* ]]; then
+        # a glob of adapter or edge files inside a core package
+        [[ "$a" != core ]] || die "agree --record layers: a glob names adapter or edge files, not core ones: $b"
+        # a tracked file that is deleted from the working tree matches no glob
+        { git ls-files -co --exclude-standard 2>/dev/null || find . -type f | sed 's|^\./||'; } \
+          | while IFS= read -r f; do [[ -e "./$f" ]] && printf '%s\n' "$f"; done | awk -v g="$b" '
+          BEGIN { r = ""; for (i = 1; i <= length(g); i++) { c = substr(g, i, 1)
+            if (substr(g, i, 3) == "**/") { r = r "(.*/)?"; i += 2 } else if (c == "*") r = r "[^/]*"
+            else if (index(".+?()[]{}^$|\\", c)) r = r "\\" c; else r = r c }; r = "^" r "$" }
+          $0 ~ r { found = 1; exit } END { exit !found }' \
+          || die "agree --record layers: the glob matches no file under the root: $b"
+      else
+        [[ -e "./$b" ]] || die "agree --record layers: no such path under the root: $b"
+      fi
       t="$a $b" ;;
     infrastructure)
       [[ -z "$b" ]] || die "agree --record infrastructure: one module name, got: $t" ;;
@@ -2411,10 +2433,12 @@ run_error_exposure() {
 }
 
 # ---------- boundaries ----------
-# boundaries_rows <id> — "language TAB unit TAB import TAB origin" for every
-# measured file of that language, unsorted; the caller sorts
+# boundaries_rows <id> [by-file] — "language TAB unit TAB import TAB origin"
+# for every measured file of that language, unsorted; the caller sorts. A Go
+# unit is the package directory. With by-file, the unit is the file, and a
+# fifth column names the package unit.
 boundaries_rows() {
-  local id="$1" f unit spec parent plus other
+  local id="$1" byfile="${2:-}" f unit spec parent plus other
   LINT_LOCAL_NAMES=$(lint_local_names "$id")
   [[ "$id" == python ]] && lint_py_std_load
   while IFS=$'\t' read -r _ f; do
@@ -2429,20 +2453,22 @@ boundaries_rows() {
       if [[ "$spec" == +* ]]; then
         spec=${spec#+}; plus=1
         if lint_py_submodule "$spec" "$(lint_import_origin "$id" "$spec")"; then
-          boundaries_row "$id" "$unit" "$spec"
+          boundaries_row "$id" "$unit" "$spec" "$f" "$byfile"
         else other=1; fi
         continue
       fi
-      [[ -n "$parent" ]] && (( !plus || other )) && boundaries_row "$id" "$unit" "$parent"
+      [[ -n "$parent" ]] && (( !plus || other )) && boundaries_row "$id" "$unit" "$parent" "$f" "$byfile"
       parent="$spec" plus=0 other=0
     done < <(lint_imports "$id" "./$f")
-    [[ -n "$parent" ]] && (( !plus || other )) && boundaries_row "$id" "$unit" "$parent"
+    [[ -n "$parent" ]] && (( !plus || other )) && boundaries_row "$id" "$unit" "$parent" "$f" "$byfile"
   done < <(awk -F'\t' -v id="$id" '$1 == id' "$SCOPE")
   return 0
 }
 
-boundaries_row() { # <id> <unit> <import>
-  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$(lint_import_origin "$1" "$3")"
+boundaries_row() { # <id> <unit> <import> <file> [by-file]
+  local origin; origin=$(lint_import_origin "$1" "$3")
+  if [[ -n "${5:-}" ]]; then printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$4" "$3" "$origin" "$2"
+  else printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$origin"; fi
 }
 
 # boundaries_mapped <id> — exit 0 when the linter table reads the language's
@@ -2459,7 +2485,7 @@ run_boundaries() { # <id>
     BOUNDARIES_UNMAPPED="$BOUNDARIES_UNMAPPED $id"
     return 0
   fi
-  boundaries_rows "$id" >> "$LINT_TMP/boundaries"
+  boundaries_rows "$id" by-file | cut -f1-4 >> "$LINT_TMP/boundaries"
   if [[ "$id" == python ]] && grep -q $'\tunknown$' "$LINT_TMP/boundaries"; then
     echo "boundaries: python — python3 is not on PATH, so a module that is not local has the origin unknown" >&2
   fi
@@ -2467,11 +2493,14 @@ run_boundaries() { # <id>
 
 # ---------- the layer map ----------
 # report_layers — the doctor's drift lines for the layer map of the record:
-# an import of an infrastructure module in a unit under a core path that no
-# boundary_debt item names, and a policy item with an unknown value
+# an import of an infrastructure module in a file under a core path that no
+# boundary_debt item names, and a policy item with an unknown value. An adapter
+# or edge item inside a core path takes its files out of the check: a path
+# below the core path, or a glob such as features/**/store*.go that names the
+# adapter files of a package that also holds core files.
 report_layers() {
   [[ -f "$OVERRIDE_FILE" ]] || return 0
-  local item v cores infra debt id
+  local item v cores others infra debt id
   while IFS= read -r item; do
     # "<language> policy <value>"
     [[ "$item" == *" policy "* ]] || continue
@@ -2483,6 +2512,8 @@ report_layers() {
   done < <(record_items error_convention)
   cores=$(record_items layers | while IFS= read -r item; do
     [[ "$item" == "core "* ]] && canonical_path "${item#core }" && printf '\n'; done)
+  others=$(record_items layers | while IFS= read -r item; do
+    [[ "$item" == "adapter "* || "$item" == "edge "* ]] && canonical_path "${item#* }" && printf '\n'; done)
   infra=$(record_items infrastructure)
   [[ -n "$cores" && -n "$infra" ]] || return 0
   debt=$(record_items boundary_debt | while IFS= read -r item; do
@@ -2492,30 +2523,70 @@ report_layers() {
     boundaries_mapped "$id" || continue
     # each language's own exclusions and test pattern, not the last one's
     lang_configure "$id" || continue
-    boundaries_rows "$id" >> "$LINT_TMP/layer-rows"
+    boundaries_rows "$id" by-file >> "$LINT_TMP/layer-rows"
+    # a package unit is split by the files of the whole inventory, also a file
+    # with no import or one that --files leaves out: a row with no import
+    [[ "$id" == go ]] || continue
+    while IFS=$'\t' read -r _ f; do
+      measured "$f" && printf 'go\t%s\t\t\t%s\n' "$f" "$(dir_of "$f")"
+    done < <(awk -F'\t' '$1 == "go"' "$INVENTORY") >> "$LINT_TMP/layer-rows"
   done
-  LC_ALL=C sort -u "$LINT_TMP/layer-rows" | CORES="$cores" INFRA="$infra" DEBT="$debt" awk -F'\t' '
+  # a row is "language file import origin unit"; a line names the unit once
+  LC_ALL=C sort -u "$LINT_TMP/layer-rows" | CORES="$cores" OTHERS="$others" INFRA="$infra" DEBT="$debt" awk -F'\t' '
     function under(u, p) { return p == "." || u == p || index(u, p "/") == 1 }
-    function is_infra(m, x) { return m == x || index(m, x "/") == 1 || index(m, x ".") == 1 }
+    # a module and the modules below it; "database/sql$" is that module only
+    function is_infra(m, x) {
+      if (x ~ /\$$/) return m == substr(x, 1, length(x) - 1)
+      return m == x || index(m, x "/") == 1 || index(m, x ".") == 1
+    }
     # a debt item names a module and the modules below it
     function in_debt(u, m,   k, x) {
       for (k in debt) { if (index(k, u " ") != 1) continue
-        x = substr(k, length(u) + 2); if (is_infra(m, x)) return 1 }
+        x = substr(k, length(u) + 2); if (m == x || index(m, x "/") == 1 || index(m, x ".") == 1) return 1 }
+      return 0
+    }
+    # glob_re — "**/" is any number of directories, "*" any text in one name
+    function glob_re(g,   r, i, c) {
+      r = ""
+      for (i = 1; i <= length(g); i++) {
+        c = substr(g, i, 1)
+        if (substr(g, i, 3) == "**/") { r = r "(.*/)?"; i += 2 }
+        else if (c == "*") r = r "[^/]*"
+        else if (index(".+?()[]{}^$|\\", c)) r = r "\\" c
+        else r = r c
+      }
+      return "^" r "$"
+    }
+    function not_core(f, c,   i) {
+      for (i = 1; i <= no; i++) {
+        if (other[i] == "") continue
+        if (index(other[i], "*")) { if (f ~ glob_re(other[i])) return 1 }
+        else if (other[i] != c && under(f, other[i]) && under(other[i], c)) return 1
+      }
       return 0
     }
     BEGIN {
       nc = split(ENVIRON["CORES"], core, "\n"); ni = split(ENVIRON["INFRA"], inf, "\n")
+      no = split(ENVIRON["OTHERS"], other, "\n")
       nd = split(ENVIRON["DEBT"], d, "\n"); for (i = 1; i <= nd; i++) debt[d[i]] = 1
     }
     {
-      incore = 0
-      for (i = 1; i <= nc; i++) if (core[i] != "" && under($2, core[i])) incore = 1
-      if (!incore || in_debt($2, $3)) next
-      for (i = 1; i <= ni; i++) if (inf[i] != "" && is_infra($3, inf[i])) {
-        print "doctor: " $2 " imports " $3 ", infrastructure, in the core (R13 I2); the layer map was agreed without it"
-        break
+      incore = 0; out = 0
+      for (i = 1; i <= nc; i++) if (core[i] != "" && under($2, core[i])) {
+        if (not_core($2, core[i])) out = 1; else incore = 1
       }
-    }' >&2
+      # a package that loses a file to an adapter or edge item is named file by file
+      if (out && !incore) split_unit[$5] = 1
+      if ($3 == "") next
+      if (!incore || in_debt($5, $3) || in_debt($2, $3)) next
+      for (i = 1; i <= ni; i++) if (inf[i] != "" && is_infra($3, inf[i])) { hit[++nh] = $5 "\t" $2 "\t" $3; break }
+    }
+    END {
+      for (i = 1; i <= nh; i++) {
+        split(hit[i], h, "\t"); u = (h[1] in split_unit) ? h[2] : h[1]
+        print "doctor: " u " imports " h[3] ", infrastructure, in the core (R13 I2); the layer map was agreed without it"
+      }
+    }' | LC_ALL=C sort -u >&2
   return 0
 }
 
