@@ -5,8 +5,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-18
+
 ### Added
 
+- **An I2 rule per file for vertical slices.** In a vertical slice, a feature package
+  holds its domain files beside its store and handler files. `ldd-lint.sh boundaries`
+  prints one row per file. The layer map in `.ldd-lint.yaml` takes adapter and edge
+  globs, and the doctor leaves those files out of the core. The boundaries reference
+  shows the per-file form of the rule:
+  depguard `files` with `!` globs, and a forbidigo path exclusion.
+  An `infrastructure` item that ends in `$` names that module only.
+- **A boundary-mapper agent.** Step 3b of lint-setup spawns one read-only agent. It
+  maps the layers, finds the infrastructure modules and the I2 leads, and writes the
+  full I2 and I1 rows of the agreement table. Each row holds its paths, the files it
+  leaves out and its `file:line` examples.
 - **lint-setup maps the error boundaries (step 3b).** Before the counts, the setup
   maps the layers from the code, records the house convention for errors (the error
   library, the wrapper, the logger and the failure policy, fail by default) and scans
@@ -71,6 +84,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ### Fixed
 
+- **Step 3b keeps a clean core unit in the layer map.** The units that import
+  infrastructure only narrow the scan. A row cites up to three examples. Setup never
+  proposes `off`, or a later pass, because the repository is large.
+- **Stale plugin text.** The plugin descriptions name 13 rule files, not 12. The
+  `comment-critic` description names the refactoring skill as a caller.
 - **The testing skill says not to install a missing mutation tool.** R7 already
   said it, but the testing skill, which the agent follows while it writes tests,
   named only the bar ("no untriaged survivor when the mutation tool runs"). In an
