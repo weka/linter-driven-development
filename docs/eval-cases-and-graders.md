@@ -34,7 +34,8 @@ append_system_prompt: |
 ```
 
 Keys: `name`, `tags` (the first tag is the tier), `runs`, `max_turns`,
-`timeout_seconds`, `allowed_tools`, optional `model`, `append_system_prompt`. The
+`timeout_seconds`, `allowed_tools`, optional `model`, `effort`, `append_system_prompt`.
+The [effort level](eval-runner.md) of the run task wins over the `effort` key. The
 body names slash commands and the workflow's announcement line through the token
 `{{cmd_prefix}}`, in graders and postchecks too; the run task writes the plugin's
 real prefix (`go-ldd`, `ldd`) into the copy below the plugin, so one suite measures

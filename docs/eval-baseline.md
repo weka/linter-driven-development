@@ -6,7 +6,7 @@ description: how a baseline is recorded and compared: noise floor, regrade, the 
 
 ## Recording one
 Run the cheap tier two or three times per case and the medium tier once, with the
-model pinned and one `OUT` directory for both tiers (`task <lang>:run` keeps scaffolds
+model and the effort level pinned and one `OUT` directory for both tiers (`task <lang>:run` keeps scaffolds
 and writes each tier to `OUT/<tier>`). Regrade once after calibration so every
 `result.json` carries the current graders' verdict. Then promote the run:
 `task <lang>:baseline OUT=<run dir> PLUGIN=<plugin dir>` creates
@@ -14,7 +14,7 @@ and writes each tier to `OUT/<tier>`). Regrade once after calibration so every
 overrides the directory when the plugin and the fixture differ in language:
 `generic-gomini-…`, `generic-pymini-…`) with the
 verdicts, every trace in one local `traces.tar.zst`, the plugin pin in `plugin.json`,
-and a README stub with the per-case table pre-filled. Finish the README with the
+and a README stub with the model, the effort level and the per-case table pre-filled. Finish the README with the
 findings, the noise floor and every grader change made after the run, and commit.
 The trace archive is not committed, because a trace can hold data from the machine
 that ran it: put it at the same path in the private `weka/ldd-evals-traces`
@@ -61,7 +61,7 @@ This is the acceptance procedure for the language-neutral core extraction, whose
 promise is that the generated plugin behaves the same as the hand-written one:
 
 1. Run the cheap tier once and the medium tier once against the generated plugin,
-   same model, same graders, into a new run directory under `results/`.
+   same model, same effort level, same graders, into a new run directory under `results/`.
 2. Regrade both the baseline and the new run with the same graders if any grader
    changed in between.
 3. Per case, compare pass counts and, for the whole-repo review, the grader count.
@@ -91,11 +91,11 @@ Pick the narrow cases from the rule ids in the plugin text that changed. A case 
 
 If the newest baseline of a language predates the last release of its plugin, run the main arm too. Then compare two live arms, not an old baseline.
 
-Pin each arm before it runs. An arm is the plugin at one commit or tag and the eval suite at one commit of `weka/ldd-evals`. When one round measures several changes, put the arms in merge order and read each arm against the arm before it.
+Pin each arm before it runs. An arm is the plugin at one commit or tag and the eval suite at one commit of `weka/ldd-evals`, run with one model, one effort level and one version of the Claude Code CLI. Pass `MODEL` and `EFFORT` to every run, and give each arm its own `OUT`. A result with no recorded effort level is not a reference for a run at another level. When one round measures several changes, put the arms in merge order and read each arm against the arm before it.
 
 Run every arm with the tool versions that the fixtures pin ([the pinned tools](eval-fixture.md)). A linter of another version can fail a postcheck for a reason that does not come from the plugin.
 
-Write the scope and the result in the pull request: the commit of each arm, the cases, the run counts and the grader counts per arm.
+Write the scope and the result in the pull request: the commits, the model, the effort level and the CLI version of each arm, the cases, the run counts and the grader counts per arm.
 
 ## Comparing after a behavior change
 Each deliberate fix to the plugin names the cases it should flip. Re-run only those
