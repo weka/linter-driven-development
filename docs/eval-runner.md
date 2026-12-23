@@ -49,7 +49,7 @@ level: `high` for `claude-sonnet-5`, `medium` for `claude-sonnet-5-6` and
 levels are `low`, `medium`, `high`, `xhigh` and `max`. The `--effort` flag wins, then the
 `effort` key of the case, then `high`. The run task always passes the flag, so
 `EFFORT` wins over the case. The runner also removes the environment variables
-that override the level. The judge runs without an effort level.
+that override the level. The judge always runs at `medium`.
 
 `result.json` records the level in its `effort` field. Read the field with these limits:
 
