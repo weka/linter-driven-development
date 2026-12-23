@@ -97,7 +97,8 @@ ROW
   @code-designing (cluster-scoped) produces one mini plan, @refactoring implements it —
   never member-by-member
 - Fix bugs and user-accepted singleton findings via @refactoring, then re-invoke
-  @pre-commit-review in INCREMENTAL mode. The report of @refactoring does not end
+  @pre-commit-review in INCREMENTAL mode, for two rounds at most (**Round limit** in
+  the skill's Phase 4). The report of @refactoring does not end
   the turn: after it, run the INCREMENTAL review, the mutation check and Phase 5.
   The turn ends only with the ship summary.
 - An R9 finding about the documentation network is outside the scope. Report it
@@ -105,7 +106,7 @@ ROW
   doc that cites a symbol the fix moved, renamed or removed is in the scope: fix it.
 - Defer a finding only when the user says to defer it, and write it as a `finding`
   row (`<deferral_ledger>` in the skill). When the prompt or the system says that no
-  user can answer, fix every finding and defer none. An R5 proposal about the shape of new
+  user can answer, fix every finding up to the round limit and defer none. An R5 proposal about the shape of new
   code is not such a finding: report it, and write no decision. In that run, fix a finding that
   the skeptic REFUTED with the skeptic's cheaper alternative.
 
@@ -127,11 +128,11 @@ a pending lint escalation or a delta that is not clean. Put each item outside th
 scope under one heading, `Outside the scope`. That heading also holds the BROADER
 CONTEXT lines of the review and of the Stop check. Never call such an item open or
 deferred. An in-scope finding that is not fixed is a ledger row. In a run where no
-user can answer, a `finding` row is allowed only for a finding that a gate blocks.
-The row names that gate.
+user can answer, a `finding` row is allowed only for a finding that a gate blocks or
+that the round limit leaves open. The row names that gate or the round limit.
 
 **Loop until**:
-✅ Tests pass | ✅ `LINT STATUS: green` over the scope | ✅ @pre-commit-review INCREMENTAL delta clean (or findings that the user said to defer, each one a ledger row)
+✅ Tests pass | ✅ `LINT STATUS: green` over the scope | ✅ @pre-commit-review INCREMENTAL delta clean (or each remaining finding is a ledger row: the user said to defer it, or the round limit left it open)
 
 Use this when code is already written and needs to pass quality gates: your branch
 before a PR, a reviewer's findings, one package you name. It goes straight to fixing

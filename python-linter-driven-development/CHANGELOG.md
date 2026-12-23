@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ## [Unreleased]
 
+### Changed
+
+- **The review of a slice stops after two INCREMENTAL rounds.** After the full review,
+  the workflow and quickfix review the fixes two times at most. After the second round
+  the agent fixes only the bugs that the round reports. Each other finding that remains
+  is a ledger row that ends in `(open: round limit)`.
+
 ## [0.7.0] - 2026-12-18
 
 ### Added

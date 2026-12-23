@@ -222,7 +222,8 @@ on accepted @pre-commit-review findings (@linter-driven-development Phase 4 acce
 findings, or the user) — @pre-commit-review reports only and never invokes fix skills.
 **Invokes**: @code-designing (new types/design needed), @testing (after every extraction
 — mandatory), @pre-commit-review (after lint passes). **Loop**: lint fails → @refactoring
-→ re-lint → @pre-commit-review → repeat until both pass.
+→ re-lint → @pre-commit-review → repeat until lint passes and the review is clean, or its
+round limit is reached (@linter-driven-development Phase 4).
 
 ## Multi-rule procedures
 
