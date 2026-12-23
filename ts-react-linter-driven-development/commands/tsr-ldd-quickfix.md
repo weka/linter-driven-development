@@ -98,7 +98,7 @@ ROW
   never member-by-member
 - Fix bugs and user-accepted singleton findings via @refactoring, then re-invoke
   @pre-commit-review in INCREMENTAL mode, for two rounds at most (**Round limit** in
-  the skill's Phase 4, which also says how to fix a bug after round 2). The report of @refactoring does not end
+  the skill's Phase 4, which also replaces Phase 3 here for a bug fixed after round 2). The report of @refactoring does not end
   the turn: after it, run the INCREMENTAL review, the mutation check and Phase 5.
   The turn ends only with the ship summary.
 - An R9 finding about the documentation network is outside the scope. Report it
