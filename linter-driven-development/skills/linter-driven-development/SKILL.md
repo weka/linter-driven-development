@@ -266,9 +266,12 @@ the ship summary.
 **Round limit**: a slice gets at most two INCREMENTAL rounds after its full review. One
 round is one INCREMENTAL run of @pre-commit-review, whichever skill starts it. Fix the
 bugs and the accepted findings of the full review and of round 1. After round 2, fix
-only the bugs that it reports, then run the tests and lint. Do not review again. Each
-other finding that remains is open: write it to the ledger as a `finding` row that ends
-in `(open: round limit)`. In the ship summary, name each bug fix that no review read.
+only the bugs that it reports: for each bug, one failing test and the minimum code that
+passes it (RED and GREEN of Phase 2). Do not invoke @refactoring for these bugs: its
+stopping criteria also change the design, and no review reads that change. Then run
+Phase 3, and do not review again. Each other finding that remains is open: write it to
+the ledger as a `finding` row that ends in `(open: round limit)`. In the ship summary,
+name each bug fix that no review read.
 
 Defer a finding only when the user says to defer it. Write each deferral to the
 ledger at once (`<deferral_ledger>`) as a `finding` row. When the prompt or the system
