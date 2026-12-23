@@ -34,7 +34,7 @@ in the module's own README; this page is the mechanism.
 The task builds the runner, copies the suite below the plugin with the plugin's
 command prefix written into the cases (`CMD_PREFIX`, read from the plugin's
 `commands/` directory unless given), pins the model (`MODEL`, default
-`claude-sonnet-5`) and the effort level (`EFFORT`, default `high`), and sets the cost
+`claude-sonnet-5-6`) and the effort level (`EFFORT`, default `medium`), and sets the cost
 cap (`CAP`). Output lands in
 `results/<lang>-<timestamp>/<tier>/`, or under `OUT` when given. The runner is
 language-neutral: the one thing it reads per suite is `suite.yaml`, the source and
@@ -47,7 +47,7 @@ The runner passes `--effort` to every agent, because models differ in their defa
 level: `high` for `claude-sonnet-5`, `medium` for `claude-sonnet-5-6` and
 `claude-opus-5-6`. Without the pin, a change of model also changes the effort. The
 levels are `low`, `medium`, `high`, `xhigh` and `max`. The `--effort` flag wins, then the
-`effort` key of the case, then `high`. The run task always passes the flag, so
+`effort` key of the case, then `medium`. The run task always passes the flag, so
 `EFFORT` wins over the case. The runner also removes the environment variables
 that override the level. The judge always runs at `medium`.
 
@@ -58,6 +58,12 @@ that override the level. The judge always runs at `medium`.
 - A skill or an agent of the plugin that sets its own `effort` runs at that level.
 - A result without the field comes from a runner that did not pin the level.
 - The same level name does not mean the same amount of reasoning on two models.
+
+## CLI version
+A run uses the `claude` on the PATH, and another version can change a result. The evals
+repository's workflow pins the version in `CLAUDE_CODE_VERSION`
+([evals.yml](https://github.com/weka/ldd-evals/blob/main/.github/workflows/evals.yml)). Use
+the same version for a local run. An older version can fail to run the default model.
 
 ## Regrade
 `task <lang>:regrade OUT=<previous run> TIER=<tier>` re-applies the cases' current

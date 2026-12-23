@@ -39,7 +39,14 @@ on py-mini against recall on go-mini under one plugin, so the rules with a large
 are where the Python binding spends next; the binding's own first baseline is then
 read against that floor.
 
+The recorded baselines ran on `claude-sonnet-5`, and the default of the run task is
+`claude-sonnet-5-6` at `medium`. Do not compare a run on the default with these baselines.
+Run both arms on the default model, or pass `MODEL=claude-sonnet-5 EFFORT=high` to run on
+the model of the baselines.
+
 ## The noise floor
+The numbers in this section come from Sonnet 5. They are not a floor for another model.
+
 Graders that flip between runs of the same case, on the same plugin, are the noise
 floor. In the current baseline (go-2.17.0-39a29d2): one grader flips on Case A's
 review, two each on Cases B and E and on the centerpiece's, one on the mutation
@@ -103,8 +110,9 @@ cases, at their baseline run counts, and read the delta. One fix per pull reques
 so a flip has one cause and a regression elsewhere has one suspect.
 
 ## Cost
-Cheap tier about $66 for 23 runs; medium tier about $23 for 10 runs; a whole-repo
-review is the expensive cheap case at $7 to $15 per run. Sessions that spawn
+On Sonnet 5: cheap tier about $66 for 23 runs; medium tier about $23 for 10 runs; a whole-repo
+review is the expensive cheap case at $7 to $15 per run.
+On Sonnet 5.6 at `medium`, the whole-repo review costs about $3 per run. Sessions that spawn
 subagents in the background and then poll roughly double their cost; the
 `segments` field in each result marks them. Where the tokens of a run go, and the
 spend gate a cost-cutting change must pass beside the verdict comparison above, is
