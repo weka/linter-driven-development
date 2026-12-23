@@ -85,7 +85,7 @@ type and its fields; the body is a rubric for llm graders and a comment otherwis
 | `tool_used` | `tool`, optional `input_match` (regex over the tool's JSON input), `min`, `max` | counts calls of a tool; `min: 0` and `max: 0` means "must never call" |
 | `tool_order` | `before: {tool, input_match}`, `after: {tool, input_match}` | the first `before` call precedes the first `after` call, and both occur |
 | `file_exists` | `path` | a path exists in the scaffold after the run |
-| `llm` | `criteria`, `focus` | a Haiku judge reads the focus and the body's rubric and answers PASS or FAIL; `focus` is `last_message`, `{source: file, path: …}`, or `{source: files, paths: […]}` where a path may be a directory standing for its non-test source files under the suite's globs |
+| `llm` | `criteria`, `focus` | a Haiku judge reads the focus and the body's rubric and answers PASS or FAIL; `focus` is `last_message`, `{source: file, path: …}`, or `{source: files, paths: […]}` where a path may be a directory standing for its non-test source files under the suite's globs, and a directory path that ends in `/...` also covers the subdirectories |
 
 Two shapes learned the hard way:
 
