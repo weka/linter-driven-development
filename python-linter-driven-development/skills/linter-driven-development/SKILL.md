@@ -65,7 +65,8 @@ nobody reads, and is the single most expensive thing this workflow can do.
      └── next behavior until all done
 3 FULL LINT   ONE run via `python-linter-driven-development:lint-fixer` agent (Agent tool)
      mechanical → FIXED · design → ESCALATED → back to 2's REFACTOR
-4 REVIEW   per completed slice: @pre-commit-review → fix → INCREMENTAL re-run
+4 REVIEW   per completed slice: @pre-commit-review → fix → INCREMENTAL re-run,
+     two rounds at most → what remains is open
 5 SHIP     @documentation → commit (tests and lint green, tree dirty) → ship summary
 
 Refactor-only request (no new behavior): 1.5 via @refactoring → 3 → 4 → 5
@@ -242,14 +243,28 @@ mid-implementation net; this pass is the verification net.
 Findings return categorized (Bugs / Design Debt / Readability Debt / Polish), all
 advisory. Fix bugs and user-accepted findings via @refactoring — except accepted R9
 (documentation-network) findings, whose fixer is @documentation — then re-invoke
-@pre-commit-review in INCREMENTAL mode until the delta reports clean. The report of
+@pre-commit-review in INCREMENTAL mode until the delta reports clean, for two rounds
+at most (**Round limit** below). The report of
 @refactoring does not end the turn, even when it holds a commit and a `Stop check`
 block: after it, run the INCREMENTAL review, then Phase 5. The turn ends only with
 the ship summary.
 
+**Round limit**: a slice gets at most two INCREMENTAL rounds after its full review. One
+round is one INCREMENTAL run of @pre-commit-review, whichever skill starts it. Fix the
+bugs and the accepted findings of the full review and of round 1. After round 2, fix
+only the bugs that it reports: for each bug, one failing test and the minimum code that
+passes it (RED and GREEN of Phase 2). Do not invoke @refactoring for these bugs: its
+stopping criteria also change the design, and no review reads that change. Then run
+one lint-fixer pass, and run the tests after it. Do not review again. Do not route a design
+escalation of that pass: list its `file:line` in the ship summary under
+`LINT STATUS: escalations pending`, and never call the lint green. Each other finding
+that remains is open: write it to the ledger as a `finding` row that ends in
+`(open: round limit)`. In the ship summary, name each bug fix that no review read.
+
 Defer a finding only when the user says to defer it. Write each deferral to the
 ledger at once (`<deferral_ledger>`) as a `finding` row. When the prompt or the system
-says that no user can answer, fix every finding and defer none. In that run, fix a
+says that no user can answer, fix every finding up to the round limit and defer none.
+In that run, fix a
 finding that the skeptic REFUTED with the skeptic's cheaper alternative. An R5
 proposal about the shape of new code is not such a finding: report it, and write no
 decision. When the user answers it, write the decision to the architecture doc
@@ -290,7 +305,7 @@ consequences of one design. Singleton findings route directly to @refactoring.
    them. The block is a precondition of the summary, not an ornament: no block, or
    fewer than six lines, means the refactoring did not finish — run its
    `<stopping_criteria>` now, render the block, then present. The ship summary is the
-   final message of the turn. User decides only about the deferred advisory findings:
+   final message of the turn. User decides only about the deferred and open advisory findings:
    fix them now or later.
 </phase_5_ship>
 
@@ -311,7 +326,8 @@ bash <this skill dir>/../../scripts/ldd-ledger.sh add mutation-not-run <<'ROW'
 ROW
 ```
 
-Call `add` only when you defer an item, once for each item. Read the exit code of
+Call `add` only when you defer an item or the round limit leaves it open, once for each
+item. Read the exit code of
 each `add`. When it is not 0, list the row by hand under
 `Deferred (not in the ledger):` with the error line. Then never print `Deferred: none`
 in that session.
@@ -332,8 +348,8 @@ ledger." Run `ldd-ledger.sh clear` only when the user asks for it.
 - [ ] Every behavior completed a RED → GREEN → REFACTOR cycle
 - [ ] Package-scoped lint + rule greps clean after each cycle
 - [ ] lint-fixer reported `LINT STATUS: green`; all escalations resolved via @refactoring
-- [ ] @pre-commit-review INCREMENTAL delta clean, or findings that the user said to
-      defer, each one a ledger row
+- [ ] @pre-commit-review INCREMENTAL delta clean, or each remaining finding is a ledger
+      row: the user said to defer it, or the round limit left it open
 - [ ] @documentation (FEATURE mode) done, except on `/py-ldd-quickfix` — docs wired into the network, R9 self-check
       clean, comment-critic critique loop applied and confirmed clean (or remainder
       reported); the green slice committed and the ship summary presented with its
