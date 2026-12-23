@@ -6,7 +6,7 @@ description: how a baseline is recorded and compared: noise floor, regrade, the 
 
 ## Recording one
 Run the cheap tier two or three times per case and the medium tier once, with the
-model pinned and one `OUT` directory for both tiers (`task <lang>:run` keeps scaffolds
+model and the effort level pinned and one `OUT` directory for both tiers (`task <lang>:run` keeps scaffolds
 and writes each tier to `OUT/<tier>`). Regrade once after calibration so every
 `result.json` carries the current graders' verdict. Then promote the run:
 `task <lang>:baseline OUT=<run dir> PLUGIN=<plugin dir>` creates
@@ -14,7 +14,7 @@ and writes each tier to `OUT/<tier>`). Regrade once after calibration so every
 overrides the directory when the plugin and the fixture differ in language:
 `generic-gomini-…`, `generic-pymini-…`) with the
 verdicts, every trace in one local `traces.tar.zst`, the plugin pin in `plugin.json`,
-and a README stub with the per-case table pre-filled. Finish the README with the
+and a README stub with the model, the effort level and the per-case table pre-filled. Finish the README with the
 findings, the noise floor and every grader change made after the run, and commit.
 The trace archive is not committed, because a trace can hold data from the machine
 that ran it: put it at the same path in the private `weka/ldd-evals-traces`
@@ -39,7 +39,14 @@ on py-mini against recall on go-mini under one plugin, so the rules with a large
 are where the Python binding spends next; the binding's own first baseline is then
 read against that floor.
 
+The recorded baselines ran on `claude-sonnet-5`, and the default of the run task is
+`claude-sonnet-5-6` at `medium`. Do not compare a run on the default with these baselines.
+Run both arms on the default model, or pass `MODEL=claude-sonnet-5 EFFORT=high` to run on
+the model of the baselines.
+
 ## The noise floor
+The numbers in this section come from Sonnet 5. They are not a floor for another model.
+
 Graders that flip between runs of the same case, on the same plugin, are the noise
 floor. In the current baseline (go-2.17.0-39a29d2): one grader flips on Case A's
 review, two each on Cases B and E and on the centerpiece's, one on the mutation
@@ -61,7 +68,7 @@ This is the acceptance procedure for the language-neutral core extraction, whose
 promise is that the generated plugin behaves the same as the hand-written one:
 
 1. Run the cheap tier once and the medium tier once against the generated plugin,
-   same model, same graders, into a new run directory under `results/`.
+   same model, same effort level, same graders, into a new run directory under `results/`.
 2. Regrade both the baseline and the new run with the same graders if any grader
    changed in between.
 3. Per case, compare pass counts and, for the whole-repo review, the grader count.
@@ -91,11 +98,11 @@ Pick the narrow cases from the rule ids in the plugin text that changed. A case 
 
 If the newest baseline of a language predates the last release of its plugin, run the main arm too. Then compare two live arms, not an old baseline.
 
-Pin each arm before it runs. An arm is the plugin at one commit or tag and the eval suite at one commit of `weka/ldd-evals`. When one round measures several changes, put the arms in merge order and read each arm against the arm before it.
+Pin each arm before it runs. An arm is the plugin at one commit or tag and the eval suite at one commit of `weka/ldd-evals`, run with one model, one effort level and one version of the Claude Code CLI. Pass `MODEL` and `EFFORT` to every run, and give each arm its own `OUT`. A result with no recorded effort level is not a reference for a run at another level. When one round measures several changes, put the arms in merge order and read each arm against the arm before it.
 
 Run every arm with the tool versions that the fixtures pin ([the pinned tools](eval-fixture.md)). A linter of another version can fail a postcheck for a reason that does not come from the plugin.
 
-Write the scope and the result in the pull request: the commit of each arm, the cases, the run counts and the grader counts per arm.
+Write the scope and the result in the pull request: the commits, the model, the effort level and the CLI version of each arm, the cases, the run counts and the grader counts per arm.
 
 ## Comparing after a behavior change
 Each deliberate fix to the plugin names the cases it should flip. Re-run only those
@@ -103,8 +110,9 @@ cases, at their baseline run counts, and read the delta. One fix per pull reques
 so a flip has one cause and a regression elsewhere has one suspect.
 
 ## Cost
-Cheap tier about $66 for 23 runs; medium tier about $23 for 10 runs; a whole-repo
-review is the expensive cheap case at $7 to $15 per run. Sessions that spawn
+On Sonnet 5: cheap tier about $66 for 23 runs; medium tier about $23 for 10 runs; a whole-repo
+review is the expensive cheap case at $7 to $15 per run.
+On Sonnet 5.6 at `medium`, the whole-repo review costs about $3 per run. Sessions that spawn
 subagents in the background and then poll roughly double their cost; the
 `segments` field in each result marks them. Where the tokens of a run go, and the
 spend gate a cost-cutting change must pass beside the verdict comparison above, is

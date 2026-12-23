@@ -124,8 +124,8 @@ The manifest has three consumers, so a fact lives once:
    the god file, named in every report for other reasons — which gives it a grader of
    its own with that pattern), one cluster grader per declared cluster (the word "cluster" in
    any case, then on the same line the anchor or, for a dotted anchor, its last
-   segment alone; a plant may carry `cluster_match` when reports spell the cluster
-   in more than one way), and one precision grader per control (the report must not
+   segment alone; a plant may carry `cluster_names` when reports title the cluster
+   by its type or its package, or `cluster_match` to replace the whole pattern), and one precision grader per control (the report must not
    mention the control's `symbol`, unless `mention_ok: true` says a correct report
    legitimately names it, or `precision: finding` moves the line: the symbol may be
    named, and the grader fails only when one of the control's files is cited as a
@@ -133,7 +133,9 @@ The manifest has three consumers, so a fact lives once:
    that correct reports cite as the fix route takes this mode, and a row that leaves
    its rule id to the section header escapes it, so the mode is lenient by design;
    `precision: lead` fails only when a control file is the first location of such a
-   row, for a control that correct findings on other files cite as the owner).
+   row, for a control that correct findings on other files cite as the owner;
+   `precision_match` replaces the pattern with one that describes the false finding
+   itself, for a control that correct reports name for another finding).
    Never hand-edit the generated files; edit the manifest
    and regenerate. The evals repository's pull-request check fails when the
    committed graders differ from the manifest.
