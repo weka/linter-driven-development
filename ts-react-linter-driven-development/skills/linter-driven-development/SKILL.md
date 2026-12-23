@@ -265,7 +265,7 @@ bugs and the accepted findings of the full review and of round 1. After round 2,
 only the bugs that it reports: for each bug, one failing test and the minimum code that
 passes it (RED and GREEN of Phase 2). Do not invoke @refactoring for these bugs: its
 stopping criteria also change the design, and no review reads that change. Then run
-the tests and one lint-fixer pass, and do not review again. Do not route a design
+one lint-fixer pass, and run the tests after it. Do not review again. Do not route a design
 escalation of that pass: list its `file:line` in the ship summary under
 `LINT STATUS: escalations pending`, and never call the lint green. Each other finding
 that remains is open: write it to the ledger as a `finding` row that ends in
