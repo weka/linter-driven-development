@@ -276,8 +276,10 @@ or until the respawn ceiling ends it with that list.
 behavior, for one file, and for code that @refactoring already committed. Green tests,
 green lint and the `Stop check` block do not replace it: @refactoring checks its own
 moves, and the hunters read the slice with a fresh context. Skip the review only when
-the user, or the prompt that started this run, says to skip it. When the slice is
-already committed, give the review its range: `--base <the commit before the slice>`.
+the user, or the prompt that started this run, says to skip it. When a part of
+the slice is already committed, commit the rest of it first (the lint fixes of Phase 3),
+because a range holds only commits. Then give the review the range of the slice:
+`--base <the commit before the slice>`.
 
 Per completed vertical slice (multi-slice work reviews each slice as it completes),
 invoke @pre-commit-review — it orchestrates parallel rule hunters plus the
@@ -339,8 +341,8 @@ consequences of one design. Singleton findings route directly to @refactoring.
    reviews every comment in the diff against R9's three-test standard;
    @documentation applies the verdicts and re-critiques once — R3 routes from the
    critic go back through @refactoring like any R3 finding).
-2. Commit. When Phase 4 ran, tests (`npx vitest run`) and lint (Phase 3) are green and
-   the tree is dirty, commit the slice with the ship summary as the message. Call
+2. Commit. When Phase 4 ran, or the user or the prompt said to skip it, and tests
+   (`npx vitest run`) and lint (Phase 3) are green and the tree is dirty, commit the slice with the ship summary as the message. Call
    `ldd-ledger.sh show` one time, when you write the ship summary, also when no commit
    occurs (`<deferral_ledger>`); the commit message and the ship summary both use that
    output. A green slice left
@@ -401,8 +403,8 @@ ledger." Run `ldd-ledger.sh clear` only when the user asks for it.
 - [ ] Every behavior completed a RED → GREEN → REFACTOR cycle
 - [ ] Package-scoped lint + rule greps clean after each cycle
 - [ ] lint-fixer reported `LINT STATUS: green`; all escalations resolved via @refactoring
-- [ ] @pre-commit-review ran over the slice; its INCREMENTAL delta is clean, or each
-      remaining finding is a ledger row: the user said to defer it, or the round limit left it open
+- [ ] @pre-commit-review ran over the slice, or the ship summary names who said to skip
+      it; its INCREMENTAL delta is clean, or each remaining finding is a ledger row: the user said to defer it, or the round limit left it open
 - [ ] @documentation (FEATURE mode) done, except on `/tsr-ldd-quickfix` — docs wired into the network, R9 self-check
       clean, comment-critic critique loop applied and confirmed clean (or remainder
       reported); the green slice committed and the ship summary presented with its

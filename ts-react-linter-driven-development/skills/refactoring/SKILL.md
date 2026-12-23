@@ -208,8 +208,8 @@ they govern steps 2 to 6.
    message, `Phase 5 commits the slice`, or `tree clean, nothing to commit`.
 
 The six lines are the block. A standalone invocation puts the block in its report,
-adds the line `Review: not run — /tsr-ldd-review reviews this change` under it, and
-that report ends the turn. When the workflow or a command invoked this skill, the
+adds the line `Review: not run — run /tsr-ldd-review <each touched file>` under it,
+with the real paths, and that report ends the turn. When the workflow or a command invoked this skill, the
 report is not the end of the turn: go back to the caller's next step. The caller's
 ship summary carries the block and its BROADER CONTEXT lines verbatim, in the order
 that the summary sets. Prose narrating the steps in place of the six lines
@@ -241,7 +241,7 @@ BROADER CONTEXT
   [file.ts:NN — R3 Q1 — // eslint-disable-next-line on an eight-linter function this session never opened / none]
 
 STATUS: [linter green / still failing: N issues / escalated to @code-designing]
-Review: not run — /tsr-ldd-review reviews this change   (standalone invocation only)
+Review: not run — run /tsr-ldd-review [file.ts …]   (standalone invocation only)
 ```
 Every `Stop check` line renders, in this order, opening with its number and keyword
 exactly as shown — `1 gates` … `6 commit` — with its result on the same line; a missing

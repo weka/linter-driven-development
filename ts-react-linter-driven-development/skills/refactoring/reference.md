@@ -212,7 +212,7 @@ at the end.
 The six lines are the block, and the block goes where the user reads: a standalone
 invocation's report, the workflow's Phase 5 ship summary, quickfix's ship summary.
 Only the standalone report ends the turn, and it says that no review ran: `Review: not
-run — /tsr-ldd-review reviews this change`. When the workflow or a command invoked this
+run — run /tsr-ldd-review <each touched file>`, with the real paths. When the workflow or a command invoked this
 skill, its report is not the end of the turn: the caller's next step runs, and the
 turn ends with the caller's ship summary. A caller that
 summarises this skill's work carries the block verbatim, and the BROADER CONTEXT

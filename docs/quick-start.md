@@ -276,7 +276,7 @@ touches the other language. The consequences:
 - One expert at a time is fine: "use the code-designing skill for the payment
   types", "use the refactoring skill on the request handler", "use the testing skill
   to structure the tests for the client". The refactoring skill alone runs no review:
-  run `/go-ldd-review` after it. A request that names no skill, such as "make the
+  run `/go-ldd-review <the files it changed>` after it. A request that names no skill, such as "make the
   request handler readable", runs the whole workflow, with the review.
 - The ship summary has a line for the review. When you told the plugin to skip the
   review, that line says so.
