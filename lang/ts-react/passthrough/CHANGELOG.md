@@ -11,6 +11,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   the workflow and quickfix review the fixes two times at most. After the second round
   the agent fixes only the bugs that the round reports. Each other finding that remains
   is a ledger row that ends in `(open: round limit)`.
+- **A request for a refactor always gets the review.** "Make X readable" or "remove the
+  global" starts the full workflow, also when the refactoring skill gets the request
+  first. The refactoring skill runs alone only when you name it, and its report then
+  says that no review ran. The review runs for each slice that changed code, and the
+  ship summary has a line for it. Only you, or the prompt that starts the run, can skip it.
+- **The workflow has a test schedule.** One table says which tests run at each point. The
+  agent does not repeat a run when no file changed after the last green run.
+- **The agent checks the evidence of each review finding before it acts.** A finding that
+  the code does not show is a `Disproved:` line in the ship summary. An objection that
+  cites no evidence does not stop the work.
 
 ## [2.3.0] - 2026-12-18
 

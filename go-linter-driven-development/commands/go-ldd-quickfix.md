@@ -92,7 +92,8 @@ ROW
   a diff in several languages is split by file and each group reviewed by the plugin
   installed for its language, in one report with a section per language
 - Findings return categorized (Bugs / Design Debt / Readability Debt / Polish), all
-  advisory
+  advisory. Check the evidence of each finding before you act on it
+  (`<agent_verdicts>` in the skill)
 - 🔗 CLUSTER entries (≥2 rules converging on one anchor) are fixed design-first:
   @code-designing (cluster-scoped) produces one mini plan, @refactoring implements it —
   never member-by-member
@@ -116,11 +117,12 @@ build the documentation network here: that is `/wire-repo-brain`.
 
 **Phase 5 — SHIP**: tests and lint green and the tree dirty → commit, then the ship
 summary with the hash, the scope line, the lint-fixer's `FIXED:` / `ESCALATED:`
-tallies and — when @refactoring ran — its `Stop check` block verbatim, six labelled
-lines; without the block the refactoring did not finish and the summary is not final.
+tallies, the review line, the `Disproved:` lines and — when @refactoring ran — its
+`Stop check` block verbatim, six labelled lines; without the block the refactoring did not finish and the summary is not final.
 Call `ldd-ledger.sh show` one time, when you write the summary, also when no commit
 occurs (`<deferral_ledger>` in the skill). The summary puts its parts in this order: the hash, the scope line, the
-tallies, the `Outside the scope` heading, the `show` output, then the `Stop check`
+tallies, the review line with the counts of each round, the `Disproved:` lines, the
+`Outside the scope` heading, the `show` output, then the `Stop check`
 block last. Write nothing after the block. Never write that all items are closed while
 the ledger has rows.
 Never write that all items are closed while the summary names an open item, such as

@@ -2,14 +2,14 @@
 name: refactoring
 description: |
   BACKWARD view over rules/ — routes linter and review failures to the rule whose Fix pattern owns the repair.
-  Use when linter fails with complexity issues (cyclomatic, cognitive, maintainability) or when code feels hard to read/maintain.
-  Also the skill for removing a `{{.Nolint}}` directive or a package-level global (R8): "drop the suppression", "remove the global", "make the linter pass without suppressions" route here, one green step per commit.
+  Invoked by @linter-driven-development and the `/{{.CmdPrefix}}-*` commands, or by a user who names this skill. For any other request to refactor, clean up or simplify code, start @linter-driven-development: it invokes this skill, and it also runs the lint, review and ship phases.
+  Use when linter fails with complexity issues (cyclomatic, cognitive, maintainability), and to remove a `{{.Nolint}}` directive or a package-level global (R8), one green step per commit.
   Also runs PREPARATORY mode: reshape code an approved plan touches, before the first RED, so the feature lands add-only.
   Applies storifying, type extraction, function extraction, conditional-dispatch, mutation-discipline and error-invariant patterns via rules/R1-R8 and R10-R13.
 allowed-tools:
   - Skill({{.Plugin}}:code-designing)
   - Skill({{.Plugin}}:testing)
-  - Skill({{.Plugin}}:pre-commit-review)
+  - Skill({{.Plugin}}:linter-driven-development)
 ---
 
 <objective>
@@ -17,17 +17,29 @@ Fix code that already fails lint or review. A thin directional view: every fix p
 lives once in `../../rules/`; this protocol routes each failure to its owning rule and
 loops until green. Autonomous — no user confirmation between patterns or at the end:
 every invocation ends with the green tree committed and the `Stop check` block
-written; "ready for your review" is this skill failing, not finishing. A standalone
-invocation's report ends the turn. When a workflow command invoked this skill, its
-report does not end the turn: go back to the caller's next step. Each step's long form is in `reference.md` here, read by `sed` range inside
+written; "ready for your review" is this skill failing, not finishing. When a workflow
+invoked this skill, its report does not end the turn: go back to the caller's next
+step. Each step's long form is in `reference.md` here, read by `sed` range inside
 a Bash call the step already makes — the loop's first lint run, the Gates run of the
 exit — never the file whole and never a call of its own. Forward counterpart:
 @code-designing.
 </objective>
 
+<entry>
+Before the first linter run, find what started this skill for the current request:
+
+- **@linter-driven-development or a `/{{.CmdPrefix}}-*` command** → continue below.
+- **The user names this skill** ("use the refactoring skill on the request handler") → a
+  standalone invocation. Continue below. Its report ends the turn.
+- **All other requests** ("make X readable", "fix the design of", "remove the global",
+  "drop the suppression") → stop here. Invoke @linter-driven-development with the
+  request. It invokes this skill for the moves, then runs the full lint, the review and
+  the ship phase. This skill has none of these phases.
+</entry>
+
 <skill_invocation>
 "Invoke @skill-name" means call the **Skill tool** — `Skill({{.Plugin}}:code-designing)`,
-`Skill({{.Plugin}}:testing)`, `Skill({{.Plugin}}:pre-commit-review)` — never just mention
+`Skill({{.Plugin}}:testing)`, `Skill({{.Plugin}}:linter-driven-development)` — never just mention
 it. This skill runs in the thread that invoked it: its moves are never delegated to a
 general-purpose or any other subagent; the one agent it spawns is the comment critic
 of step 4 below.
@@ -63,7 +75,7 @@ mode is the one invoked, before any move: `sed -n '/^## Preparatory mode/,/^## S
 
 <iteration_loop>
 1. Receive the trigger (from @linter-driven-development, from the caller acting on
-   accepted @pre-commit-review findings, or manual).
+   accepted @pre-commit-review findings, or from the user who names this skill).
 2. Run the linter once over the scope, before any move, and print in that same Bash
    call the ranges `<pattern_index>` names: the pattern index always; file and package
    routing with its procedure when such a failure is routed; preparatory mode when
@@ -132,7 +144,8 @@ they govern steps 2 to 6.
    message, `Phase 5 commits the slice`, or `tree clean, nothing to commit`.
 
 The six lines are the block. A standalone invocation puts the block in its report,
-and that report ends the turn. When the workflow or a command invoked this skill, the
+adds the line `Review: not run — /{{.CmdPrefix}}-review reviews this change` under it, and
+that report ends the turn. When the workflow or a command invoked this skill, the
 report is not the end of the turn: go back to the caller's next step. The caller's
 ship summary carries the block and its BROADER CONTEXT lines verbatim, in the order
 that the summary sets. Prose narrating the steps in place of the six lines
@@ -164,6 +177,7 @@ BROADER CONTEXT
   [file{{.SrcExt}}:NN — R3 Q1 — {{.Nolint}} on an eight-linter function this session never opened / none]
 
 STATUS: [linter green / still failing: N issues / escalated to @code-designing]
+Review: not run — /{{.CmdPrefix}}-review reviews this change   (standalone invocation only)
 ```
 Every `Stop check` line renders, in this order, opening with its number and keyword
 exactly as shown — `1 gates` … `6 commit` — with its result on the same line; a missing
