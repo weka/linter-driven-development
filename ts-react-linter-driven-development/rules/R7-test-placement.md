@@ -10,7 +10,7 @@ integration-style tests that cover the seams between their real collaborators �
 overlap with leaf coverage is fine; leaf behavior tested *only* from above is not. On
 a leaf type, coverage is the floor and the mutation score is the claim: a leaf's
 tests must fail when its logic is changed, and a mutant that survives them is a
-missing row or dead logic. An I/O type reads or writes a data source: a database, a
+missing row, dead logic or an equivalent mutant. An I/O type reads or writes a data source: a database, a
 file, a server. It gets 100% coverage at the rung that adds its layer, error paths
 included, and no mutation run.
 
@@ -136,10 +136,13 @@ throw, and neither case body branches.
 - **Mutation score on leaf types only**: once a pure logic leaf's tests cover it, run
   the mutation tool over that leaf's package — never over orchestrators, the top rung or
   the whole module — and triage every survivor: a *missing row* (add the literal that
-  tells the mutant from the original), *dead logic* (the mutant is unreachable —
-  delete the code, not the mutant), or an *equivalent mutant* (the change is
-  behavior-preserving — note it in the test file, once, with the reason). No survivor
-  is left untriaged; scope the run to the leaf packages the change touched so it
+  tells the mutant from the original), *dead logic* (you can delete the mutated code
+  and no result changes — delete it), or an *equivalent mutant* (the code is
+  necessary, but the mutant gives the same result for every input — note it in the
+  test file, once, with the reason). An equivalent mutant stays alive, and that is a
+  correct end state. Never rewrite production code to remove it: the rewrite
+  changes good code for the tool, and the tests prove nothing more. No survivor is
+  left untriaged; scope the run to the leaf packages the change touched so it
   stays as fast as the tables it checks.
 - **Mutation mechanics**: `npx stryker run` (StrykerJS) with a `stryker.config.mjs`
   whose `mutate` lists the leaf modules only — `src/**/parse*.ts`, reducers, a pure
@@ -233,8 +236,9 @@ ROW
 - **Split Success and Error Tables**: one function asserting values, one asserting
   errors — complexity 1 in both.
 - **Kill the surviving mutant**: add the table row whose literal input distinguishes
-  the mutant from the original; when no input can, the mutated code was dead — delete
-  it; when the mutant is provably equivalent, record why beside the tests.
+  the mutant from the original. When no input can, delete the mutated code only if no
+  result changes without it: it was dead. In all other cases the mutant is
+  equivalent: leave the production code as it is, and record why beside the tests.
 - **Replace doubles with real collaborators**: delete the mock, wire the real
   dependency over fake data (`R6-test-only-interfaces.md`; @testing for harnesses).
 - **Replace sleep with synchronization**: an event, channel or wait primitive with a

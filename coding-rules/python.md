@@ -294,7 +294,7 @@ integration-style tests that cover the seams between their real collaborators 鈥
 overlap with leaf coverage is fine; leaf behavior tested *only* from above is not. On
 a leaf type, coverage is the floor and the mutation score is the claim: a leaf's
 tests must fail when its logic is changed, and a mutant that survives them is a
-missing row or dead logic. An I/O type reads or writes a data source: a database, a
+missing row, dead logic or an equivalent mutant. An I/O type reads or writes a data source: a database, a
 file, a server. It gets 100% coverage at the rung that adds its layer, error paths
 included, and no mutation run.
 
@@ -332,7 +332,8 @@ def test_parse_email_error(raw: str) -> None:
 > `Event.wait(timeout)`, `Queue.get(timeout)` or an awaited future. Orchestrators are
 > tested by wiring their real collaborators over `tmp_path`, an in-process fake
 > server or an embedded database. Leaf packages, and only they, are also listed under
-> `paths_to_mutate` for `mutmut`: a surviving mutant is a missing row or dead logic.
+> `paths_to_mutate` for `mutmut`: a surviving mutant is a missing row, dead
+> logic or an equivalent mutant, which you note beside the tests.
 
 **Moves:** Move the behavior down a rung 路 Split Success and Error Tables 路 Kill the surviving mutant 路 Replace doubles with real collaborators 路 Replace sleep with synchronization 路 Delete private-function tests
 

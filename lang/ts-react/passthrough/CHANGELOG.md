@@ -3,6 +3,15 @@
 All notable changes to the `ts-react-linter-driven-development` plugin are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **R7 leaves production code alone when a mutant is equivalent.** Some mutants give the
+  same result as the original for every input, so no test can kill them. The agent notes
+  such a mutant beside the tests, with the reason. It deletes code only when no result
+  changes without that code.
+
 ## [2.4.0] - 2026-12-24
 
 ### Changed

@@ -269,7 +269,7 @@ integration-style tests that cover the seams between their real collaborators â€
 overlap with leaf coverage is fine; leaf behavior tested *only* from above is not. On
 a leaf type, coverage is the floor and the mutation score is the claim: a leaf's
 tests must fail when its logic is changed, and a mutant that survives them is a
-missing row or dead logic. An I/O type reads or writes a data source: a database, a
+missing row, dead logic or an equivalent mutant. An I/O type reads or writes a data source: a database, a
 file, a server. It gets 100% coverage at the rung that adds its layer, error paths
 included, and no mutation run.
 
@@ -317,8 +317,8 @@ func TestParsePort_Error(t *testing.T) {
 > fields. No `time.Sleep`: synchronize on a channel or a `sync.WaitGroup`.
 > Orchestrators are tested by wiring their real collaborators over `httptest`, an
 > embedded database or a temp directory. Leaf packages, and only they, also run
-> under `gremlins unleash --timeout-coefficient 50`: a `LIVED` mutant is a missing row
-> or dead logic. After a `TIMED OUT` mutant, run the leaf again with
+> under `gremlins unleash --timeout-coefficient 50`: a `LIVED` mutant is a missing row,
+> dead logic or an equivalent mutant, which you note beside the tests. After a `TIMED OUT` mutant, run the leaf again with
 > `--timeout-coefficient 100`. A mutant that times out in both runs counts as killed
 > only in the condition or the post statement of a `for` header, where it makes the
 > loop run with no end. Anywhere else it is unresolved.

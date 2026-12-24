@@ -409,7 +409,7 @@ func Example_UserID_validation() {
 **Test Philosophy:**
 - Test only public API (`pkg_test` package)
 - Use real implementations, not mocks
-- Rung 0 (leaf types): 100% coverage, and no surviving mutant (gremlins, leaf packages only)
+- Rung 0 (leaf types): 100% coverage, and no untriaged survivor (gremlins, leaf packages only)
 - I/O types: 100% coverage with the integration tests (except a branch that no real fake can reach, with a comment that says why), and no mutation run
 - Higher rungs: cover each rung's delta (seams, emergent behaviors)
 

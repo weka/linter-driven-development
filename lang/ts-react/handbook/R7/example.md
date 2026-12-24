@@ -35,4 +35,5 @@ describe('parsePolicy', () => {
 > `vi.useFakeTimers` with `advanceTimersByTime`. Pages and hooks are tested through
 > `renderWithProviders` over the real hook, with MSW handlers answering the fetch.
 > Leaf modules, and only they, are the mutation targets where the repository
-> configures Stryker: a surviving mutant is a missing row or dead logic.
+> configures Stryker: a surviving mutant is a missing row, dead logic or an
+> equivalent mutant, which you note beside the tests.
