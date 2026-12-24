@@ -177,7 +177,8 @@ at the end.
 
 The six lines are the block, and the block goes where the user reads: a standalone
 invocation's report, the workflow's Phase 5 ship summary, quickfix's ship summary.
-Only the standalone report ends the turn. When the workflow or a command invoked this
+Only the standalone report ends the turn, and it says that no review ran: `Review: not
+run — run /{{.CmdPrefix}}-review <each touched file>`, with the real paths. When the workflow or a command invoked this
 skill, its report is not the end of the turn: the caller's next step runs, and the
 turn ends with the caller's ship summary. A caller that
 summarises this skill's work carries the block verbatim, and the BROADER CONTEXT
@@ -191,13 +192,11 @@ not finish.
 ## Integration
 
 **Invoked by**: @linter-driven-development (Phase 1.5 / RED friction → `<preparatory_mode>`;
-Phase 3, lint failures), or the caller acting
-on accepted @pre-commit-review findings (@linter-driven-development Phase 4 accepted
-findings, or the user) — @pre-commit-review reports only and never invokes fix skills.
-**Invokes**: @code-designing (new types/design needed), @testing (after every extraction
-— mandatory), @pre-commit-review (after lint passes). **Loop**: lint fails → @refactoring
-→ re-lint → @pre-commit-review → repeat until lint passes and the review is clean, or its
-round limit is reached (@linter-driven-development Phase 4).
+Phase 3, lint failures; Phase 4, accepted @pre-commit-review findings), or the user who
+names this skill. **Invokes**: @code-designing (new types/design needed), @testing (after
+every extraction — mandatory), @linter-driven-development (a request that reached this
+skill first: SKILL.md `<entry>`). It never invokes @pre-commit-review: the review belongs
+to Phase 4 of the caller, which starts after this skill's report.
 
 ## Multi-rule procedures
 

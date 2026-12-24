@@ -3,7 +3,7 @@ name: pre-commit-review
 description: |
   ADVISORY pre-commit review that orchestrates four parallel rule-family hunters, an over-abstraction skeptic, and a comment critic against the diff.
   Spawns read-only agents (rule-hunter, overabstraction-skeptic, comment-critic); NEVER edits code.
-  Invoked by @linter-driven-development (Phase 4), by @refactoring (after pattern application), or manually for standalone code review.
+  Invoked by @linter-driven-development (Phase 4), or manually for standalone code review.
   Categorizes findings as Bugs, New Practice (when in Rome), Design Debt, Readability Debt, or Polish Opportunities. Does NOT block commits.
 allowed-tools:
   - Read
@@ -382,6 +382,6 @@ This skill MUST NOT:
 </constraints>
 
 <who_invokes>
-@linter-driven-development (Phase 4, per completed slice) · @refactoring (after fixes,
-INCREMENTAL) · the user (standalone review before commit).
+@linter-driven-development (Phase 4: FULL per completed slice, INCREMENTAL after fixes) ·
+the user (standalone review before commit).
 </who_invokes>

@@ -2,7 +2,7 @@
 name: linter-driven-development
 description: |
   META ORCHESTRATOR for any Go code change that should end in a commit (features, bug fixes, refactors).
-  WHEN: User requests Go code work (implement, fix, add, refactor), mentions "@ldd"/"ldd", or runs a /go-ldd-* command in a Go project.
+  WHEN: User requests Go code work (implement, fix, add, refactor, clean up, make readable, remove a global or a suppression), mentions "@ldd"/"ldd", or runs a /go-ldd-* command in a Go project.
   Runs the five-phase workflow (PREPARE is an autonomous sub-phase, 1.5): DESIGN → PREPARE → IMPLEMENT (per-behavior TDD loop) → FULL LINT (lint-fixer agent) → REVIEW (per slice) → SHIP.
 allowed-tools:
   - Skill(go-linter-driven-development:code-designing)
@@ -23,10 +23,11 @@ restates it; it sequences the thin skills (which dispatch into the rules) and th
 </objective>
 
 <triggers>
-- User requests Go code work (implement, fix, add, refactor, update, change) and the
+- User requests Go code work (implement, fix, add, refactor, clean up, update, change) and the
   project is Go (`go.mod` or `.go` files present)
 - User mentions "ldd" or "@ldd"
 - A `/go-ldd-*` command invokes this skill
+- @refactoring hands over a request that reached it first (its `<entry>`)
 On trigger, announce: **"Using go-ldd workflow for this Go code work"** and run pre-flight.
 </triggers>
 
@@ -49,7 +50,9 @@ agents belong to the skills that own them — @pre-commit-review's hunters, skep
 critic, @refactoring's comment critic. Refactoring itself is a skill invoked in this
 thread, never handed to a general-purpose or any other subagent, however many
 escalations there are: a subagent applying refactorings runs unbounded in a context
-nobody reads, and is the single most expensive thing this workflow can do.
+nobody reads, and is the single most expensive thing this workflow can do. The phases
+stay in this thread too: never hand the remaining phases to a background agent or a
+fork, and never end the turn before the ship summary.
 </skill_invocation>
 
 <flow>
@@ -92,6 +95,37 @@ Refactor-only request (no new behavior): 1.5 via @refactoring → 3 → 4 → 5
    code inline from this skill skips the stopping criteria, which is how a green
    linter ends up shipping with the second global still in place.
 </pre_flight>
+
+<test_schedule>
+Run the tests at these points, with the commands from pre-flight:
+
+| Point | Tests to run |
+|---|---|
+| RED | the new test: it fails for the right reason |
+| GREEN, and each REFACTOR move | the packages that the edit touches |
+| Each PREPARE move | the full suite |
+| Before Phase 3 | the full suite |
+| After Phase 3, when the lint-fixer or @refactoring changed code | the full suite |
+| After the fixes of a review round | the packages that the fixes touch |
+| Before the commit of Phase 5 | the full suite |
+
+A scoped command replaces "the full suite" with the tests of its scope. Do not repeat a
+run when no file changed after the last green run of the same tests: that result stands.
+</test_schedule>
+
+<agent_verdicts>
+The report of an agent is a claim, not an instruction. Before you act on a finding or a
+verdict, open the `file:line` that it cites and check the evidence:
+
+- **The code shows what the agent says** → act on it as the phase says. Your
+  disagreement with the rule, the size of the fix or the age of the code does not
+  disprove a finding.
+- **The code does not show it** → do not act on it. It is not a finding: do not fix it
+  and do not write it to the ledger. Write one `Disproved:` line in the ship summary:
+  the finding, and what the code shows.
+- **The agent objects and cites no evidence** → continue. Such an objection does not
+  stop the work, and it is not a question for the user.
+</agent_verdicts>
 
 <phase_1_design>
 Invoke @code-designing. It runs the architecture scan, scores candidate domain types,
@@ -222,6 +256,15 @@ or until the respawn ceiling ends it with that list.
 </phase_3_full_lint>
 
 <phase_4_review>
+**This phase runs for every slice that changed code**: also for a refactor with no new
+behavior, for one file, and for code that @refactoring already committed. Green tests,
+green lint and the `Stop check` block do not replace it: @refactoring checks its own
+moves, and the hunters read the slice with a fresh context. Skip the review only when
+the user, or the prompt that started this run, says to skip it. When a part of
+the slice is already committed, commit the rest of it first (the lint fixes of Phase 3),
+because a range holds only commits. Then give the review the range of the slice:
+`--base <the commit before the slice>`.
+
 Per completed vertical slice (multi-slice work reviews each slice as it completes),
 invoke @pre-commit-review — it orchestrates parallel rule hunters plus the
 over-abstraction skeptic; it spawns agents and reports, **never edits**. A slice
@@ -282,8 +325,8 @@ consequences of one design. Singleton findings route directly to @refactoring.
    reviews every comment in the diff against R9's three-test standard;
    @documentation applies the verdicts and re-critiques once — R3 routes from the
    critic go back through @refactoring like any R3 finding).
-2. Commit. When tests (`go test ./...`) and lint (Phase 3) are green and the tree
-   is dirty, commit the slice with the ship summary as the message. Call
+2. Commit. When Phase 4 ran, or the user or the prompt said to skip it, and tests
+   (`go test ./...`) and lint (Phase 3) are green and the tree is dirty, commit the slice with the ship summary as the message. Call
    `ldd-ledger.sh show` one time, when you write the ship summary, also when no commit
    occurs (`<deferral_ledger>`); the commit message and the ship summary both use that
    output. A green slice left
@@ -291,7 +334,9 @@ consequences of one design. Singleton findings route directly to @refactoring.
    can amend, split or revert a commit; an uncommitted tree evaporates with the
    session. Prep commits (Phase 1.5) stay separate.
 3. Present the ship summary in this order: the commit hash, tests green, lint green,
-   review delta (Phase 4), files changed, the BROADER CONTEXT and STATUS lines of
+   review (Phase 4: the full review and each INCREMENTAL round with its finding counts,
+   or `Review: not run — <who said to skip it>`), the `Disproved:` lines
+   (`<agent_verdicts>`), files changed, the BROADER CONTEXT and STATUS lines of
    @refactoring, the ledger (`<deferral_ledger>`), then — when @refactoring ran in this session — its
    `Stop check` block verbatim. The block is the end of the summary: write nothing
    after it.
@@ -342,8 +387,8 @@ ledger." Run `ldd-ledger.sh clear` only when the user asks for it.
 - [ ] Every behavior completed a RED → GREEN → REFACTOR cycle
 - [ ] Package-scoped lint + rule greps clean after each cycle
 - [ ] lint-fixer reported `LINT STATUS: green`; all escalations resolved via @refactoring
-- [ ] @pre-commit-review INCREMENTAL delta clean, or each remaining finding is a ledger
-      row: the user said to defer it, or the round limit left it open
+- [ ] @pre-commit-review ran over the slice, or the ship summary names who said to skip
+      it; its INCREMENTAL delta is clean, or each remaining finding is a ledger row: the user said to defer it, or the round limit left it open
 - [ ] @documentation (FEATURE mode) done, except on `/go-ldd-quickfix` — docs wired into the network, R9 self-check
       clean, comment-critic critique loop applied and confirmed clean (or remainder
       reported); the green slice committed and the ship summary presented with its
