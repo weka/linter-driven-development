@@ -1,6 +1,6 @@
 {
   "name": "go-linter-driven-development",
-  "version": "2.18.0",
+  "version": "2.19.0",
   "description": "Rules-as-data linter-driven development workflow for Go: 13 single-source rule files, thin directional skills (design, TDD implementation, refactoring, testing, review, documentation), a hunter/skeptic/critic review architecture with up to four parallel rule-family reviewers, an over-abstraction skeptic, and a comment critic enforcing the Comment Value Toolbox, plus an OKF-conformant repo brain with a shippable CI conformance gate",
   "author": {
     "name": "Dan Mordechay",

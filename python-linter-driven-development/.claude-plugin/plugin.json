@@ -1,6 +1,6 @@
 {
   "name": "python-linter-driven-development",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Rules-as-data linter-driven development workflow for Python: the same 13 rules, thin directional skills (design, TDD implementation, refactoring, testing, review, documentation) and hunter/skeptic/critic review as the Go plugin, rendered with Python knowledge — ruff, ty and mypy routing, pytest, dataclasses and Protocols, threads and asyncio, docstrings; plus an OKF-conformant repo brain with a shippable CI conformance gate",
   "author": {
     "name": "Dan Mordechay",
