@@ -38,10 +38,10 @@ The cases, the fixtures, the runner and the baselines are in [weka/ldd-evals](ht
 
 | | Plugin | Version | For |
 |---|--------|---------|-----|
-| 🐹 | [`go-linter-driven-development`](go-linter-driven-development/README.md) | 2.19.0 | Go |
-| 🐍 | [`python-linter-driven-development`](python-linter-driven-development/README.md) | 0.8.0 | Python |
-| 🧩 | [`linter-driven-development`](linter-driven-development/README.md) | 0.9.0 | Any language without a binding — detects the language at run time |
-| ⚛️ | [`ts-react-linter-driven-development`](ts-react-linter-driven-development/README.md) | 2.4.0 | TypeScript + React |
+| 🐹 | [`go-linter-driven-development`](go-linter-driven-development/README.md) | 2.19.1 | Go |
+| 🐍 | [`python-linter-driven-development`](python-linter-driven-development/README.md) | 0.8.1 | Python |
+| 🧩 | [`linter-driven-development`](linter-driven-development/README.md) | 0.9.1 | Any language without a binding — detects the language at run time |
+| ⚛️ | [`ts-react-linter-driven-development`](ts-react-linter-driven-development/README.md) | 2.4.1 | TypeScript + React |
 | 🔎 | [`ldd-pr-review`](ldd-pr-review/README.md) | 1.0.0 | A composed review of a branch or a pull request, in any language |
 
 Plus the coding rules as a single document, for a project that does not use the plugin:
