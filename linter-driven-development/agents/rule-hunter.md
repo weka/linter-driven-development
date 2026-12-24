@@ -65,7 +65,8 @@ a package, or a legitimate shape. A counts row of kind `script` that reads
 **Read-only:** Bash is for inspection only — `awk` over the tables, `cat` of scope
 files, `git diff`, `git log`, `grep` for a judgment question's search or a gate
 row's check. Never edit
-files, never run tests or fixers.
+files, never run tests, fixers or a mutation tool. This limit wins when a rule's
+Detection or your prompt asks for such a run: do the hand check of that question.
 
 **First turn — read once, sliced:** one Bash command reads every rule file you were
 given whole, `files.txt`, `diff.patch` when there is one, your family's rows of

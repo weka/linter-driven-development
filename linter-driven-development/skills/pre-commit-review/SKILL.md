@@ -370,8 +370,9 @@ This skill MUST NOT:
 - Edit code, fix findings, or invoke fix skills (@refactoring, @code-designing, @testing)
 - Write the report, or any part of it, to a file — the bundle is the only file it
   writes, and an empty scope writes none
-- Run the linter or tests, or block a commit — every finding is advisory (the
-  plugin's own gap linter runs inside the detection pass; the parent runs none)
+- Run the linter, tests or a mutation tool, ask an agent to run one, or block a
+  commit — every finding is advisory (the plugin's own gap linter runs inside the
+  detection pass; the parent runs none)
 - Restate or paste rule content — spawn prompts name rules by absolute path and range
 - Compose a detection command or a bundle recipe in place of `ldd-scope.sh` and
   `ldd-detect.sh` — the scripts are the pre-filter and the bundle

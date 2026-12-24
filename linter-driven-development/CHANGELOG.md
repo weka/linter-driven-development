@@ -3,6 +3,15 @@
 All notable changes to the `linter-driven-development` plugin are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **A review never runs the mutation tool.** R7 question 7 now starts with the hand
+  check for a review: compare the boundaries in the code with the rows in the test
+  table. The reviewer flips no operator in the code. The agent runs the tool only when it
+  writes or fixes code.
+
 ## [0.9.1] - 2026-12-24
 
 ### Fixed

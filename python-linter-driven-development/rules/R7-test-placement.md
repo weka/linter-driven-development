@@ -302,14 +302,8 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
 
 7. **Does a mutant survive a leaf type's tests?**
    Detect-grep: `(<=?|>=?) *('.'|-?[0-9]+|[a-zA-Z_.]*len\b)|\blen\([^)]*\) *(<=?|>=?|==|!=)` exclude-path=(^|/)handlers/,(^|/)__main__\.py$,(^|/)main\.py$,(^|/)cli\.py$
-   Detection: for each new or changed leaf package, with `paths_to_mutate` under
-   `[tool.mutmut]` naming that package only, `mutmut run` then `mutmut results`;
-   skip orchestrators, the top rung and any module that does I/O. Judge a private type
-   inside such a module with Q4. Do not skip it. A private function there gets no run and no finding. Code that does I/O gets no
-   mutation run, no `did not execute` line and no finding. `mutmut` not installed: the run did
-   not execute; take the hand check below, and name `/py-ldd-setup` for the
-   install. No survivors from a run that did not execute is not a pass. In a read-only review,
-   where no tests may run, take the hand check instead: list the leaf's comparisons
+   Detection: in a review, never run the mutation tool, also when it is installed. A
+   review runs no tests. Do the hand check: list the leaf's comparisons
    and boolean conditions, check the parametrize table for a row at each boundary
    value and on each side of each condition, and name the row that is missing. Open
    the leaf's test file for this, also when the file is outside the review's scope.
@@ -317,6 +311,13 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
    only where a hit row points. An assertion that matches only a word all the
    leaf's errors share (`match="tenant"`) cannot tell one error path from another, so
    a removed check or a changed message survives.
+   Outside a review, run the tool for each new or changed leaf package, with `paths_to_mutate` under
+   `[tool.mutmut]` naming that package only, `mutmut run` then `mutmut results`;
+   skip orchestrators, the top rung and any module that does I/O. Judge a private type
+   inside such a module with Q4. Do not skip it. A private function there gets no run and no finding. Code that does I/O gets no
+   mutation run, no `did not execute` line and no finding. `mutmut` not installed: the run did
+   not execute; do the hand check, and name `/py-ldd-setup` for the
+   install. No survivors from a run that did not execute is not a pass.
    When the tool run did not execute for a leaf, the receipt says so on its own line:
    `R7 Q7: mutation run did not execute — <leaf>`. A hand check does not replace the tool: when the
    language has a mutation tool and it did not run, the line and the
