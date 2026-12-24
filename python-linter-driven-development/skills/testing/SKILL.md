@@ -64,6 +64,9 @@ Ready after tests? Run linter: `ruff check --fix . && ruff format . && ty check`
   mutation tool runs over the leaf's package, when the leaf is pure logic with no I/O
   (`../../rules/R7-test-placement.md`,
   Mutation score on leaf types only) — coverage is the floor, the mutation score the claim.
+  A mutant that gives the same result for every input is equivalent. Note it beside the
+  tests with the reason, and leave the production code as it is, also when the request
+  says that no mutant may survive.
   When the mutation tool is not installed, never install it, not even to reach this
   bar: `/py-ldd-setup` is the one place that recommends the install. Do the
   hand check R7's mutation mechanics describe instead (a row at each boundary and one
