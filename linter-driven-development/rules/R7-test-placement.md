@@ -262,16 +262,19 @@ Test files are the ones the repository's test runner picks up (`*<test-file suff
 
 7. **Does a mutant survive a leaf type's tests?**
    Detect-grep: `(<=?|>=?) *('.'|-?[0-9]+)|\b[Ll]en\([^)]*\) *(<=?|>=?|==|!=)`
-   Detection: for each new or changed leaf type, run the repository's mutation
+   Detection: in a review, never run the mutation tool, also when it is installed. A
+   review runs no tests. Do the hand check: list the leaf's comparisons and
+   boolean conditions, check the table for a row at each boundary value and on each
+   side of each condition, and name the row that is missing. Flip no operator.
+   Outside a review, for each new or changed leaf type, run the repository's mutation
    testing tool over that leaf's package only (the mechanics bullet names the tool
    and the command) and read its list of survivors; skip orchestrators, the top
    rung and any package that does I/O. Judge a private type inside such a package
    with Q4. Do not skip it. A private function there gets no run and no finding. Code that does I/O gets no
    mutation run, no `did not execute` line and no finding. A tool the language has but the machine
    lacks is not installed and not proposed: the run did not execute, the hand check
-   below applies, and the finding names `/ldd-setup` for the install. Without any tool, list the leaf's comparisons
-   and boolean conditions, check the table for a row at each boundary value and on
-   each side of each condition, and hand-flip any operator whose rows are missing
+   applies, and the finding names `/ldd-setup` for the install. Outside a review without any tool, do the
+   same hand check, and hand-flip any operator whose rows are missing
    (`<` to `<=`, `>` to `>=`, a condition negated), run the leaf's tests, revert.
    When the tool run did not execute for a leaf, the receipt says so on its own line:
    `R7 Q7: mutation run did not execute — <leaf>`. A hand check does not replace the tool: when the

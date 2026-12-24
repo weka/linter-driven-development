@@ -79,7 +79,15 @@
 
 7. **Does a mutant survive a leaf type's tests?**
    Detect-grep: `(<=?|>=?) *('.'|-?[0-9]+|[a-zA-Z_.]*\.length\b)|\.length *(<=?|>=?|===|!==)` exclude-path=\.tsx$,(^|/)components/,(^|/)hooks/,(^|/)context/
-   Detection: for each new or changed leaf module, `npx stryker run` with a
+   Detection: in a review, never run the mutation tool, also when it is installed. A
+   review runs no tests. Do the hand check: list the leaf's comparisons and boolean
+   conditions, check the `it.each` table for a row at each boundary value and on
+   each side of each condition, and name the row that is missing. Open the leaf's
+   test file for this, also when the file is outside the review's scope. Then read
+   each error assertion. An assertion that matches only a word all the leaf's errors
+   share (`toThrow('tenant')`) cannot tell one error path from another, so a removed
+   check or a changed message survives.
+   Outside a review, run the tool for each new or changed leaf module: `npx stryker run` with a
    `stryker.config.mjs` whose `mutate` lists that module only (`.ts` leaves —
    parsers, reducers, a pure hook's helpers — never `.tsx` components, whose mutants
    die only through slow render tests), `--incremental` between fixes; Stryker runs
@@ -90,15 +98,8 @@
    inside such a module with Q4. Do not skip it. A private function there gets no run and no finding. Code that does I/O gets no
    mutation run, no `did not execute` line and no finding. Stryker
    not installed (`@stryker-mutator/core` absent from `devDependencies`): the run
-   did not execute; take the hand check below, and name `/{{.CmdPrefix}}-setup` for
-   the install. No survivors from a run that did not execute is not a pass. In a read-only review, where no tests
-   may run, take the hand check instead: list the leaf's comparisons and boolean
-   conditions, check the `it.each` table for a row at each boundary value and on
-   each side of each condition, and name the row that is missing. Open the leaf's
-   test file for this, also when the file is outside the review's scope. Then read
-   each error assertion. An assertion that matches only a word all the leaf's errors
-   share (`toThrow('tenant')`) cannot tell one error path from another, so a removed
-   check or a changed message survives.
+   did not execute; do the hand check, and name `/{{.CmdPrefix}}-setup` for
+   the install. No survivors from a run that did not execute is not a pass.
    When the tool run did not execute for a leaf, the receipt says so on its own line:
    `R7 Q7: mutation run did not execute — <leaf>`. A hand check does not replace the tool: when the
    language has a mutation tool and it did not run, the line and the

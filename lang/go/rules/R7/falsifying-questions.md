@@ -61,12 +61,16 @@
 
 7. **Does a mutant survive a leaf type's tests?**
    Detect-grep: `(<=?|>=?) *('.'|-?[0-9]+|[a-zA-Z_.]*[Ll]en\b)|\b[Ll]en\([^)]*\) *(<=?|>=?|==|!=)` exclude-path=(^|/)cmd/,(^|/)main\.go$,(^|/)handlers/
-   Detection: for each new or changed leaf package,
+   Detection: in a review, never run the mutation tool, also when it is installed. A
+   review runs no tests. Do the hand check: list the leaf's comparisons and
+   boolean conditions, check the table for a row at each boundary value and on each
+   side of each condition, and name the row that is missing.
+   Outside a review, run the tool for each new or changed leaf package:
    `gremlins unleash --timeout-coefficient 50 ./path/to/leaf | grep -E '^[[:space:]]*(LIVED|NOT COVERED|TIMED OUT)|Killed:|Not covered:|Timed out:'`;
    skip orchestrators, the top rung and any package that does I/O. Judge a private type
    inside such a package with Q4. Do not skip it. A private function there gets no run and no finding. Code that does I/O gets no
    mutation run, no `did not execute` line and no finding. `gremlins` not on `PATH`: the run
-   did not execute; take the hand check below, and name `/{{.CmdPrefix}}-setup` for the
+   did not execute; do the hand check, and name `/{{.CmdPrefix}}-setup` for the
    install. An empty `LIVED` list from a run that did not execute is not a pass. A `Timed out:` count above 0 makes the run
    inconclusive: run the leaf once more as the mechanics bullet says, and read each
    `TIMED OUT` mutant from the two runs as it says. A
@@ -74,11 +78,7 @@
    The run did not execute only when there is no summary line, when every count
    (`Killed:`, `Lived:`, `Timed out:`, `Not covered:`) is 0, or when neither run
    killed a mutant and every mutant that ran timed out in both runs. A mutant that
-   times out in both runs outside a `for` header is unresolved, not killed. In a
-   read-only review, where no tests may run, take the hand check instead: list the
-   leaf's comparisons and boolean conditions, check the table for a row at each
-   boundary value and on each side of each condition, and name the row that is
-   missing.
+   times out in both runs outside a `for` header is unresolved, not killed.
    When the tool run did not execute for a leaf, the receipt says so on its own line:
    `R7 Q7: mutation run did not execute — <leaf>`. A hand check does not replace the tool: when the
    language has a mutation tool and it did not run, the line and the
