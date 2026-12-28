@@ -341,12 +341,18 @@ consequences of one design. Singleton findings route directly to @refactoring.
    session. Prep commits (Phase 1.5) stay separate.
 3. Present the ship summary in this order: the commit hash, tests green, lint green,
    review (Phase 4: the full review and each INCREMENTAL round with its finding counts,
-   or `Review: not run — <who said to skip it>`), the `Disproved:` lines
-   (`<agent_verdicts>`), files changed, the BROADER CONTEXT and STATUS lines of
+   or `Review: not run — <who said to skip it>`), the `Documentation:` line, except on
+   `/py-ldd-quickfix`, the `Disproved:` lines (`<agent_verdicts>`), files changed, the BROADER CONTEXT and STATUS lines of
    @refactoring, the ledger (`<deferral_ledger>`), then — when @refactoring ran in this session — its
    `Stop check` block verbatim. The block is the end of the summary: write nothing
    after it.
-   The block is six labelled lines (`1 gates` … `6 commit`), not a prose account of
+   The `Documentation:` line has one of these forms:
+   - `Documentation: <the doc files that @documentation wrote or changed>`
+   - `Documentation: no doc change — <why no doc needs a change>`, when
+     @documentation ran and changed no doc file
+   - `Documentation: not run — <the reason>`, when you did not invoke @documentation
+
+   The `Stop check` block is six labelled lines (`1 gates` … `6 commit`), not a prose account of
    them. The block is a precondition of the summary, not an ornament: no block, or
    fewer than six lines, means the refactoring did not finish — run its
    `<stopping_criteria>` now, render the block, then present. The ship summary is the
@@ -398,6 +404,6 @@ ledger." Run `ldd-ledger.sh clear` only when the user asks for it.
 - [ ] @documentation (FEATURE mode) done, except on `/py-ldd-quickfix` — docs wired into the network, R9 self-check
       clean, comment-critic critique loop applied and confirmed clean (or remainder
       reported); the green slice committed and the ship summary presented with its
-      hash, the `ldd-ledger.sh show` output from one call, and the `Stop check`
+      hash, the `Documentation:` line (except on `/py-ldd-quickfix`), the `ldd-ledger.sh show` output from one call, and the `Stop check`
       block last when @refactoring ran
 </success_criteria>
