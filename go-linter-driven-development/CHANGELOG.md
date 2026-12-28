@@ -3,6 +3,14 @@
 All notable changes to the `go-linter-driven-development` plugin are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **The ship summary has a `Documentation:` line.** The line names the doc files that
+  changed. When no doc file changed, or the documentation step did not run, the line
+  gives the reason. Quickfix has no documentation step, so its summary has no such line.
+
 ## [2.19.2] - 2026-12-25
 
 ### Fixed

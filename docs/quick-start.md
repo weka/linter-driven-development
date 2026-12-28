@@ -280,3 +280,6 @@ touches the other language. The consequences:
   request handler readable", runs the whole workflow, with the review.
 - The ship summary has a line for the review. When you told the plugin to skip the
   review, that line says so.
+- The ship summary also has a line for the documentation. It names the doc files that
+  changed, or it gives the reason why no doc file changed. Quickfix has no
+  documentation step, so its summary has no such line.
