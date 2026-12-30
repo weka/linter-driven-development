@@ -56,13 +56,13 @@ in the plugin's R1 rule.
 
 **Moves:** {{moves "rules/R3-storifying.md"}}
 
-### R4 — Helper Placement
+### R4 — Code Placement
 
-{{section "rules/R4-helper-placement.md" "Principle"}}
+{{section "rules/R4-code-placement.md" "Principle"}}
 
 {{include "handbook/R4/example.md"}}
 
-**Moves:** {{moves "rules/R4-helper-placement.md"}}
+**Moves:** {{moves "rules/R4-code-placement.md"}}
 
 ### R5 — Vertical Slice
 

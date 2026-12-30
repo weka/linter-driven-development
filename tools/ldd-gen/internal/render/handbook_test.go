@@ -14,7 +14,7 @@ const ruleR1 = `# R1 — Primitive Obsession
 
 ## Principle
 
-Domain concepts in {{.Lang}} never travel raw; placement is ` + "`R4-helper-placement.md`" + `.
+Domain concepts in {{.Lang}} never travel raw; placement is ` + "`R4-code-placement.md`" + `.
 
 ## Fix pattern
 

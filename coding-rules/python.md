@@ -176,7 +176,7 @@ def upsert_iface_addr_host(self, iface: Interface) -> None:
 
 **Moves:** Extract Function named after the comment · Extract Leaf Type · Replace Nesting with Early Returns · Split Phase · Honest Rename
 
-### R4 — Helper Placement
+### R4 — Code Placement
 
 Every extraction raises a second question: where does the helper live? Two axes
 decide the answer. One is juiciness: the scorecard in R1

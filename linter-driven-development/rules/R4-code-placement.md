@@ -1,23 +1,23 @@
-# R4 — Helper Visibility & Placement
+# R4 — Code Placement
 
 ## Principle
 
 Every extraction raises a second question: where does the helper live? Two axes
 decide the answer. One is juiciness: the scorecard in `R1-primitive-obsession.md`
 (cite it, never re-derive it). The other is scope: does a second package import it?
-There are three rungs: unexported in place, a sub-package nested under the
+There are three rungs: internal in place, a sub-package nested under the
 feature, and a shared domain package when a second package imports it. Never test
 privates, and never export a helper into its parent package just so a test can reach
 it. The ladder places helper types: types the feature would otherwise keep
-unexported. A private function is fine where it is, juicy or not: its tests go
+internal. A private function is fine where it is, juicy or not: its tests go
 through the parent's public API. A
 type that is part of the feature package's public API stays in that package, whatever
 its R1 score.
 A type is part of the API when the public entry takes or returns it. A function that
 builds and returns an API type is that type's constructor, not a helper. It stays
 beside the type in the feature package. It is public, so its tests call it directly.
-A juicy constructor that nothing public on its type calls is never unexported. A
-unexported constructor that a public factory of the same type calls is covered
+A juicy constructor that nothing public on its type calls is never internal. A
+internal constructor that a public factory of the same type calls is covered
 through that factory, so it is not a finding. A juicy helper type that the constructor
 uses follows the ladder; a private function that it calls stays where it is.
 
@@ -25,7 +25,7 @@ uses follows the ladder; a private function that it calls stays where it is.
 
 Wrong placement rots in both directions. Helpers exported into the parent package for
 testability pollute its API — callers see symbols that exist only for tests, and the
-package's real surface becomes unreadable. Juicy helper types buried as unexported code
+package's real surface becomes unreadable. Juicy helper types buried as internal code
 either go untested or push the team into testing privates, breaking the
 public-API-only discipline (`R7-test-placement.md`). And role-named dumping grounds
 (`util`, `helpers`, `common`) accrete unrelated code that nobody can find, name, or
@@ -35,16 +35,14 @@ unit tests against a legitimate public API.
 ## Canonical example
 
 From the Port case (`R1-primitive-obsession.md` carries the full three-stage study).
-After extraction, `Port`/`Ports`/`FirstNamed`/`First` say nothing about Kubernetes or
+After extraction, `Port`/`Ports`/`firstNamed`/`first` say nothing about Kubernetes or
 Weka: juicy (range validation, collection queries), domain-generic, and imported by a
-second feature → rung 3, `internal/pkg/networking`. The feature keeps a four-line
+second feature → rung 3, a shared `networking` package. The feature keeps a two-line
 storified policy method:
 
-```go
-func (s kubeService) managementPort() (networking.Port, bool) {
-    if p, ok := s.ports.FirstNamed(kubeWekaAPIPort); ok { return p, true }
-    return s.ports.First()
-}
+```text
+kubeService.managementPort():
+    return self.ports.firstNamed(managementPortName) or self.ports.first()
 ```
 
 Only the domain-generic parts were promoted: the `"weka-api"` constant is feature
@@ -53,16 +51,13 @@ is not shared vocabulary — it is leaked policy.
 
 The rung-1 contrast — a trivial helper that stays put:
 
-```go
-// Trivial: one caller, no domain vocabulary, no rules of its own.
-// Stays unexported; covered through the parent's public API.
-func parseK3SArgument(arg string) (key, value string, ok bool) {
-    parts := strings.SplitN(arg, "=", 2)
-    if len(parts) != 2 {
-        return "", "", false
-    }
-    return parts[0], parts[1], true
-}
+```text
+# Trivial: one caller, no domain vocabulary, no rules of its own.
+# Stays internal; covered through the parent's public API.
+parseArgument(arg):
+    key, sep, value = arg.partition("=")
+    if sep is empty: return absent
+    return (key, value)
 ```
 
 Its R1 score is 0–3, so it stays at rung 1, and its tests go through the public API
@@ -73,11 +68,11 @@ signal, below).
 
 ### The placement ladder
 
-1. **Trivial helper** (R1 score 0–3) → unexported, same package, tested only
+1. **Trivial helper** (R1 score 0–3) → internal, same package, tested only
    through the parent's public API.
 2. **A juicy helper type, and no second package imports it** → a package nested under the feature
-   package, with exported names. A file of the feature package is not enough: each
-   exported name in it is part of the feature's API. The feature needs no minimum
+   package, or a module inside the feature package. Its names are public there, and
+   the feature's public surface does not expose them. The feature needs no minimum
    size for it. See `R5-vertical-slice.md`.
    The constructor of an API type is not a helper and does not move.
 3. **A juicy helper type, and a second package imports it** → a top-level shared package. Extend
@@ -85,8 +80,8 @@ signal, below).
    Granularity: a package is a domain *vocabulary* (`networking`), not a single noun
    (`kubeport`), never a role (`util`/`helpers`/`common`).
 
-The rung paths in Go: rung 2 is `internal/<feature>/<leaf>`. Rung 3 is
-`internal/pkg/<domain>` (default) or `pkg/<domain>` when another repository could use it.
+The rung paths: rung 2 is a sub-package, sub-module or namespace under the feature,
+with public names that the feature's public surface does not expose. Rung 3 is a shared package under the source root.
 
 In a repository with a layered layout, a rung-3 package goes to the shared folder
 that the repository uses, unless the architecture doc records another decision
@@ -103,7 +98,7 @@ only home.
 **The urge to unit-test a helper directly is a signal to score the helper.** Never
 act on that urge by testing privates, and never by exporting the helper into the
 parent. The R1 score decides the home. With a score of 0–3, the helper stays
-unexported at rung 1, and its tests go through the parent's public API. With a
+internal at rung 1, and its tests go through the parent's public API. With a
 score of 4 or more, with or without the urge, the helper deserves its own package: a
 real home where a test can call its exported API with literal inputs. This is for a
 helper type; a private function stays at rung 1 at any score. Use rung 2 by
@@ -130,16 +125,16 @@ package nested under its feature can hold a single type.
 - **Demote (rung 1)**: a helper exported from its parent only so tests can reach it →
   unexport it, delete the direct tests, cover it through the parent's public API.
 - **Promote to feature sub-package (rung 2)**: a juicy helper type that no second package
-  imports, with or without a test above it → move it into a nested rung-2
-  package, export it there, test its exported API directly.
+  imports, with or without a test above it → move it into a rung-2 package or
+  module, export it there, test its public API directly.
 - **Split the pure leaf out of an I/O package**: a juicy pure private type sits in
   a package that does I/O (network, files, environment variables). Only tests through
-  that I/O reach it. Move it to a nested rung-2 package and export it there. Give
+  that I/O reach it. Move it to a rung-2 package or module and export it there. Give
   it leaf unit tests (rung 0 of `R7-test-placement.md`) with 100% coverage and a
   mutation run. Move only that type and the code it calls. A private function that
   only the I/O code calls is not part of the leaf: it stays private in the parent.
   The I/O code stays in the parent and calls the leaf. This applies also
-  when the leaf is unexported.
+  when the leaf is internal.
 - **Promote to domain package (rung 3)**: a juicy helper type that a second package
   imports → create or extend the shared domain package; move the generic types; leave feature policy home as a thin
   storified method (see Stage 2 of `R1-primitive-obsession.md`'s canonical example).
@@ -178,24 +173,25 @@ package nested under its feature can hold a single type.
 
 Answer each with evidence (`file:line`, command output) — never a bare verdict.
 
-1. **Is a symbol exported only so tests can reach it?**
-   Detect: judgment
-   Detection: for each newly exported func/type,
-   `grep -rn '<Symbol>' --include='*.go' . | grep -v _test.go` — count non-test
-   references outside its defining file.
-   Violation: zero production call sites outside the package while `*_test.go`
-   references exist — it was exported for tests; demote (rung 1) or promote
-   (rung 2/3). An exported helper of the feature package that no code outside the
-   package calls is the same finding, with or without test references. Score it: 4
-   or more → a nested package (rung 2); 0–3 → unexport it (rung 1). A constructor
-   of an API type, a function that builds and returns it, is not a helper.
+Build each search over the language's source files (`detected-language source`); "test files"
+means the files the repository's test runner picks up (`*<test-file suffix>`, a `tests/`
+directory, or whatever the repository uses).
 
-2. **Are unexported helpers tested directly?**
-   Detect-grep: `^package [a-z][a-z0-9]*$` files=test
-   Detection: a test file whose package line lacks the `_test` suffix is an internal
-   test package; grep those files for calls to lowercase functions
-   defined in the package. An `export_test.go` file with a `var X = x` alias of a
-   private name is a direct test of a private name too.
+1. **Is a symbol public only so tests can reach it?**
+   Detect: judgment
+   Detection: for each newly public function/type, search the non-test source files
+   for references outside its defining file — count them.
+   Violation: zero production call sites outside the package or module while test
+   references exist — it was made public for tests; demote (rung 1) or promote
+   (rung 2/3).
+   A function that builds and returns an API type is that type's constructor, not a
+   helper. Do not report it.
+
+2. **Are internal helpers tested directly?**
+   Detect: judgment
+   Detection: find test files that can reach non-public symbols (an in-package test,
+   an import of a private module, a test that reaches past the public surface), then
+   search those files for calls to the package's non-public functions.
    Violation: any direct test of a private helper. The urge is a signal to score
    the helper on R1's scorecard. A score of 0–3 keeps it private: delete the direct
    test and cover the helper through the parent's public API (rung 1). A
@@ -203,13 +199,14 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
    private at any score: delete the direct test and cover it through the parent's public API.
 
 3. **Does a new shared package have a role name?**
-   Detect-path: `(^|/)(internal/)?pkg/(util|utils|helpers|helper|common|shared|misc)/`
-   Detection: any scope path inside a role-named shared package.
+   Detect-path: `(^|/)(util|utils|helpers|helper|common|shared|misc)(/|\.[a-z]+$)`
+   Detection: list the shared-library directories and match their names against
+   `util`, `utils`, `helpers`, `helper`, `common`, `shared`, `misc`.
    Violation: any hit — packages are named for a domain vocabulary, never a role.
 
 4. **Is a new shared package a single noun rather than a vocabulary?**
    Detect: judgment
-   Detection: `grep -c '^type [A-Z]' internal/pkg/<name>/*.go` and ask whether
+   Detection: count the public types the new package declares and ask whether
    plausible domain siblings exist under the name.
    Violation: a package named after its one type (`kubeport`) with no room for
    siblings — fold into a vocabulary package (`networking`) or keep at rung 1/2.
@@ -217,8 +214,8 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
 
 5. **Did feature policy leak into a shared package?**
    Detect: judgment
-   Detection: grep the shared package for feature-owned literals and constants, e.g.
-   `grep -rn '"weka-' internal/pkg/`.
+   Detection: search the shared package for feature-owned literals and constants
+   (a product or feature name inside a string literal, say `"weka-`).
    Violation: any feature-specific literal or preference decision inside a
    domain-generic package — policy stays in the feature (Stage 2 of
    `R1-primitive-obsession.md`).
@@ -226,10 +223,10 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
 6. **Does a changed function envy another type's data?**
    Detect: judgment
    Detection: for each changed function/method, count field/method accesses per
-   value: `grep -o '<recv>\.[a-zA-Z]*' <func body> | sort | uniq -c` versus the same
-   count for its most-touched parameter or field. A parameter that is a map or
-   slice is accessed by `[`, comma-ok lookup, `len(` and `range` rather than by
-   field; count those the same way.
+   value (occurrences of `<receiver>.` versus occurrences of `<parameter>.` in the
+   body), for the receiver and for its most-touched parameter or field. A parameter
+   that is a built-in container is accessed by index, lookup, membership test and
+   loop rather than by field; count those the same way.
    Violation: accesses on one foreign value outnumber accesses on the receiver (or
    on all local data, for a free function) and the foreign type is yours to extend —
    Move Method to the Envied Type, then re-place via the ladder. A function that

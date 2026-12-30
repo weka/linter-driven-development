@@ -117,7 +117,7 @@ validity back in-band.
 `Port`, `Ports`, `FirstNamed`, `First` say nothing about Kubernetes or Weka — they
 are generic networking vocabulary, and a second feature imports them, so they move
 to `internal/pkg/networking`
-(rung 3 of `R4-helper-placement.md`). The wire adapter `ParsePorts` knows the K8s
+(rung 3 of `R4-code-placement.md`). The wire adapter `ParsePorts` knows the K8s
 DTO, so it stays with the feature. The feature policy stays home as a four-line
 storified method:
 
@@ -171,5 +171,5 @@ func (c ReplicaCount) Int() int { return int(c) }
 Score it against the scorecard below: no validation (+0), no meaningful methods (+0),
 one call site (+0) → Score 0. Keep the `int`; if you want a name, a well-named
 variable or an unexported helper in the same package is the whole answer
-(`R4-helper-placement.md`, rung 1). Deep worked rejection with the cheaper
+(`R4-code-placement.md`, rung 1). Deep worked rejection with the cheaper
 alternatives: `../examples/overabstraction-cidr.md`.

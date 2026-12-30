@@ -61,7 +61,7 @@ result, an exception, an optional type — follows the repository's language.
 `Port`, `Ports`, `firstNamed` and `first` say nothing about Kubernetes or Weka — they
 are generic networking vocabulary, and a second feature imports them, so they move
 to a shared `networking` package
-(rung 3 of `R4-helper-placement.md`). The wire adapter `parsePorts` knows the DTO, so
+(rung 3 of `R4-code-placement.md`). The wire adapter `parsePorts` knows the DTO, so
 it stays with the feature. The feature policy stays home as a two-line storified
 method: `management()` becomes `firstNamed(managementPortName) or first()` on the
 service, with the `"weka-api"` constant beside it.
@@ -88,4 +88,4 @@ ReplicaCount                 # ❌ ceremony, not a type: no rule, no behavior �
 Score it against the scorecard below: no validation (+0), no meaningful methods (+0),
 one call site (+0) → Score 0. Keep the plain integer; if you want a name, a
 well-named variable or an {{.Unexported}} helper in the same package is the whole
-answer (`R4-helper-placement.md`, rung 1).
+answer (`R4-code-placement.md`, rung 1).

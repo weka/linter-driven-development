@@ -1,23 +1,23 @@
-# R4 — Helper Visibility & Placement
+# R4 — Code Placement
 
 ## Principle
 
 Every extraction raises a second question: where does the helper live? Two axes
 decide the answer. One is juiciness: the scorecard in `R1-primitive-obsession.md`
 (cite it, never re-derive it). The other is scope: does a second package import it?
-There are three rungs: underscore-prefixed in place, a sub-package nested under the
+There are three rungs: internal in place, a sub-package nested under the
 feature, and a shared domain package when a second package imports it. Never test
 privates, and never export a helper into its parent package just so a test can reach
 it. The ladder places helper types: types the feature would otherwise keep
-underscore-prefixed. A private function is fine where it is, juicy or not: its tests go
+internal. A private function is fine where it is, juicy or not: its tests go
 through the parent's public API. A
 type that is part of the feature package's public API stays in that package, whatever
 its R1 score.
 A type is part of the API when the public entry takes or returns it. A function that
 builds and returns an API type is that type's constructor, not a helper. It stays
 beside the type in the feature package. It is public, so its tests call it directly.
-A juicy constructor that nothing public on its type calls is never underscore-prefixed. A
-underscore-prefixed constructor that a public factory of the same type calls is covered
+A juicy constructor that nothing public on its type calls is never internal. A
+internal constructor that a public factory of the same type calls is covered
 through that factory, so it is not a finding. A juicy helper type that the constructor
 uses follows the ladder; a private function that it calls stays where it is.
 
@@ -25,7 +25,7 @@ uses follows the ladder; a private function that it calls stays where it is.
 
 Wrong placement rots in both directions. Helpers exported into the parent package for
 testability pollute its API — callers see symbols that exist only for tests, and the
-package's real surface becomes unreadable. Juicy helper types buried as underscore-prefixed code
+package's real surface becomes unreadable. Juicy helper types buried as internal code
 either go untested or push the team into testing privates, breaking the
 public-API-only discipline (`R7-test-placement.md`). And role-named dumping grounds
 (`util`, `helpers`, `common`) accrete unrelated code that nobody can find, name, or
@@ -35,57 +35,65 @@ unit tests against a legitimate public API.
 ## Canonical example
 
 From the Port case (`R1-primitive-obsession.md` carries the full three-stage study).
-After extraction, `Port`/`Ports`/`first_named`/`first` say nothing about Kubernetes
+After extraction, `Port`/`Ports`/`firstNamed`/`first` say nothing about Kubernetes
 or Weka: juicy (range validation, collection queries), domain-generic, and imported
-by a second feature → rung 3, a shared `networking` package. The feature keeps a
-two-line storified policy method:
+by a second page → rung 3, a shared `src/networking/` module. The feature keeps a
+two-line storified policy function:
 
-```python
-def management_port(self) -> networking.Port | None:
-    return self.ports.first_named(WEKA_API_PORT) or self.ports.first()
+```typescript
+const WEKA_API_PORT = 'weka-api'
+
+export function managementPort(ports: Ports): Port | undefined {
+  return ports.firstNamed(WEKA_API_PORT) ?? ports.first()
+}
 ```
 
 Only the domain-generic parts were promoted: the `WEKA_API_PORT` constant is feature
-policy and stays in the feature. A shared package that knows one feature's port names
+policy and stays in the feature. A shared module that knows one feature's port names
 is not shared vocabulary — it is leaked policy.
 
 The rung-1 contrast — a trivial helper that stays put:
 
-```python
-def _parse_k3s_argument(arg: str) -> tuple[str, str] | None:
-    """One caller, no domain vocabulary, no rules of its own: stays private."""
-    key, sep, value = arg.partition("=")
-    return (key, value) if sep else None
+```typescript
+// One caller, no domain vocabulary, no rules of its own: stays non-exported.
+function parseK3sArgument(arg: string): readonly [key: string, value: string] | undefined {
+  const [key, ...rest] = arg.split('=')
+  return rest.length === 0 ? undefined : [key, rest.join('=')]
+}
 ```
 
 Its R1 score is 0–3, so it stays at rung 1, and its tests go through the public API
 that calls it. An urge to test it directly does not change that (the promotion
-signal, below). The rungs in Python: rung 1 is a leading-underscore name
-in the same module, covered through the module's public API; rung 2 is a sub-package
-(a folder with `__init__.py`) nested in the feature package, with public names
-(`alerts/vectorenv/__init__.py`); rung 3 is a top-level package under the project's
-source root, named for a domain vocabulary, when a second package imports it.
-There is no `internal/` convention — the underscore and `__all__` carry visibility.
+signal, below). The rungs in TypeScript: rung 1 is a non-exported
+function at module scope beside its only caller (never inside the component body,
+where it is re-created every render), covered through the module's exports; rung 2
+is the page folder's own module named for its vocabulary
+(`pages/Cluster/managementPort.ts`, `pages/Cluster/hooks/`), imported by relative
+path; rung 3 is a shared `src/<domain>/` module named for a vocabulary, reached
+through the path alias, when a second page imports it. There is no `internal/`
+convention — `export` is the wall, and a barrel `index.ts` that re-exports a
+module's private names tears it down.
+Extract Function (here, a custom hook) climbs the same ladder: beside its only
+caller, then the page's `hooks/`, then `src/hooks/` only when two pages share it.
 
 ## Design guidance
 
 ### The placement ladder
 
-1. **Trivial helper** (R1 score 0–3) → underscore-prefixed, same package, tested only
+1. **Trivial helper** (R1 score 0–3) → internal, same package, tested only
    through the parent's public API.
-2. **A juicy helper type, and no second package imports it** → a sub-package (a folder with
-   `__init__.py`) nested in the feature package, with public names. The feature
-   needs no minimum size for it. See `R5-vertical-slice.md`.
+2. **A juicy helper type, and no second package imports it** → a package nested under the feature
+   package, or a module inside the feature package. Its names are public there, and
+   the feature's public surface does not expose them. The feature needs no minimum
+   size for it. See `R5-vertical-slice.md`.
    The constructor of an API type is not a helper and does not move.
 3. **A juicy helper type, and a second package imports it** → a top-level shared package. Extend
    the domain package that fits it, or create one.
    Granularity: a package is a domain *vocabulary* (`networking`), not a single noun
    (`kubeport`), never a role (`util`/`helpers`/`common`).
 
-The rung paths in Python: rung 2 is a sub-package (a folder with `__init__.py`)
-nested in the feature package, with public names (`alerts/vectorenv/__init__.py`).
-Rung 3 is a top-level package under the source root, only when a second package
-imports the helper. It is never a separate distributable package.
+The rung paths in TypeScript: rung 2 is a module in the page folder, with exported
+names that the folder's `index.ts` does not re-export (`pages/Cluster/managementPort.ts`). Rung 3 is a shared `src/<domain>/` module.
 
 In a repository with a layered layout, a rung-3 package goes to the shared folder
 that the repository uses, unless the architecture doc records another decision
@@ -102,7 +110,7 @@ only home.
 **The urge to unit-test a helper directly is a signal to score the helper.** Never
 act on that urge by testing privates, and never by exporting the helper into the
 parent. The R1 score decides the home. With a score of 0–3, the helper stays
-underscore-prefixed at rung 1, and its tests go through the parent's public API. With a
+internal at rung 1, and its tests go through the parent's public API. With a
 score of 4 or more, with or without the urge, the helper deserves its own package: a
 real home where a test can call its exported API with literal inputs. This is for a
 helper type; a private function stays at rung 1 at any score. Use rung 2 by
@@ -129,16 +137,16 @@ package nested under its feature can hold a single type.
 - **Demote (rung 1)**: a helper exported from its parent only so tests can reach it →
   unexport it, delete the direct tests, cover it through the parent's public API.
 - **Promote to feature sub-package (rung 2)**: a juicy helper type that no second package
-  imports, with or without a test above it → move it into a rung-2
-  sub-package, export it there, test its public API directly.
+  imports, with or without a test above it → move it into a rung-2 package or
+  module, export it there, test its public API directly.
 - **Split the pure leaf out of an I/O package**: a juicy pure private type sits in
   a package that does I/O (network, files, environment variables). Only tests through
-  that I/O reach it. Move it to a rung-2 sub-package and export it there. Give
+  that I/O reach it. Move it to a rung-2 package or module and export it there. Give
   it leaf unit tests (rung 0 of `R7-test-placement.md`) with 100% coverage and a
   mutation run. Move only that type and the code it calls. A private function that
   only the I/O code calls is not part of the leaf: it stays private in the parent.
   The I/O code stays in the parent and calls the leaf. This applies also
-  when the leaf is underscore-prefixed.
+  when the leaf is internal.
 - **Promote to domain package (rung 3)**: a juicy helper type that a second package
   imports → create or extend the shared domain package; move the generic types; leave feature policy home as a thin
   storified method (see Stage 2 of `R1-primitive-obsession.md`'s canonical example).
@@ -177,61 +185,72 @@ package nested under its feature can hold a single type.
 
 Answer each with evidence (`file:line`, command output) — never a bare verdict.
 
-1. **Is a symbol public only so tests can reach it?**
+1. **Is a symbol exported only so tests can reach it?**
    Detect: judgment
-   Detection: for each newly public function/class (no leading underscore, or newly
-   listed in `__all__`),
-   `grep -rn '<Symbol>' --include='*.py' . | grep -v 'test_\|_test.py\|conftest'` —
-   count non-test references outside its defining module.
-   Violation: zero production call sites outside its defining module while test
-   files reference it — it was made public for tests; demote (rung 1) or promote
-   (rung 2/3).
+   Detection: for each newly `export`ed function, hook or type
+   (`grep -rn "export " <file>` lists the candidates),
+   `grep -rln "import .*\b<Symbol>\b.* from '" --include='*.ts' --include='*.tsx' --exclude-dir=node_modules . | grep -v '\.test\.'`
+   — count non-test importers outside its defining module.
+   Violation: zero production importers while `*.test.ts`/`*.test.tsx` files import
+   it — it was exported for tests; demote (rung 1) or promote (rung 2/3).
+   `export function parseRetention` whose only importer is `parseRetention.test.ts`
+   is the shape.
    A function that builds and returns an API type is that type's constructor, not a
    helper. Do not report it.
 
-2. **Are `_private` helpers tested directly?**
-   Detect-grep: `import _[a-z]|from [a-z_.]+ import .*\b_[a-z_]+|\._[a-z_]+\(` files=test
-   Detection: an import of a `_private` name, or a call through `obj._helper(...)` in a test
-   body. `monkeypatch.setattr(mod, "_helper", ...)` is the same reach with a
-   different verb.
+2. **Are module-private helpers tested directly?**
+   Detect-grep: `__test|for test|@internal|^export \{|vi\.spyOn\(` files=all
+   Detection: a non-exported name cannot be imported, so the reach leaves a trace:
+   a re-export or a `__testing` bag added at the bottom of the module, a barrel
+   `index.ts` that re-exports what the module kept private, and a `vi.spyOn` in a
+   test on a module's internals through its namespace import — read what each
+   `export {` block and each spy names.
    Violation: any direct test of a private helper. The urge is a signal to score
    the helper on R1's scorecard. A score of 0–3 keeps it private: delete the direct
    test and cover the helper through the parent's public API (rung 1). A
-   score of 4 or more gives a helper type its own package: a sub-package of the feature
-   (rung 2), or a top-level package (rung 3). A private function stays
-   private at any score: delete the direct test and cover it through the parent's public API. The underscore is a convention, not a
-   wall: the test runs, and that is why the question is asked.
+   score of 4 or more gives a helper type its own module (rung 2 or 3). A private function stays
+   private at any score: delete the direct test and cover it through the parent's public API. The re-export is
+   a convention the test runs through, and that is why the question is asked.
 
-3. **Does a new shared package have a role name?**
-   Detect-path: `(^|/)(util|utils|helpers|helper|common|shared|misc)(\.py|/__init__\.py)$`
-   Detection: any scope path that is a role-named module or package.
-   Violation: any hit — `utils.py` and `common.py` are the Python spelling of the
-   role-named package; modules are named for a domain vocabulary, never a role.
+3. **Does a new shared module have a role name?**
+   Detect-path: `(^|/)(util[^/]*|helpers|helper|common|shared|misc|lib)/|(^|/)(utils|helpers|common|constants)\.tsx?$`
+   Detection: any scope path under a role-named directory, or a module of that
+   name; a barrel `hooks/index.ts` that collects every hook is the same dumping
+   ground with an `index` and is read by hand.
+   Violation: any hit — `utils/strings.ts`, `utils/time.ts` and `common/constants.ts`
+   are the TypeScript spelling of the role-named package; modules are named for a
+   domain vocabulary, never a role.
 
-4. **Is a new shared package a single noun rather than a vocabulary?**
+4. **Is a new shared module a single noun rather than a vocabulary?**
    Detect: judgment
-   Detection: `grep -cE '^class [A-Z]' <package>/*.py` and ask whether plausible
-   domain siblings exist under the name.
-   Violation: a package named after its one type (`kubeport/`) with no room for
-   siblings — fold into a vocabulary package (`networking/`) or keep at rung 1/2.
-   A rung-2 sub-package nested under its feature is not judged by this question.
+   Detection: `grep -cE '^export (interface|type|class|function|const) ' src/<name>/*.ts`
+   and ask whether plausible domain siblings exist under the name.
+   Violation: a module named after its one type (`src/kubeport/`) with no room for
+   siblings — fold into a vocabulary module (`src/networking/`) or keep at rung 1/2.
+   A rung-2 module nested under its feature is not judged by this question.
 
-5. **Did feature policy leak into a shared package?**
+5. **Did feature policy leak into a shared module?**
    Detect: judgment
-   Detection: grep the shared package for feature-owned literals and constants, e.g.
-   `grep -rn '"weka-' <shared package>/`.
+   Detection: grep the shared module for feature-owned literals and constants, e.g.
+   `grep -rn "'weka-" <shared module>/`; a feature literal in a shared constants
+   module (`common/constants.ts` holding `SNAPSHOTS_PAGE_SIZE`) is the same leak.
    Violation: any feature-specific literal or preference decision inside a
-   domain-generic package — policy stays in the feature (Stage 2 of
+   domain-generic module — policy stays in the feature (Stage 2 of
    `R1-primitive-obsession.md`).
 
 6. **Does a changed function envy another type's data?**
    Detect: judgment
-   Detection: for each changed function/method, count attribute accesses per value:
-   `grep -oE '\bself\.[a-zA-Z_]+' <func body> | sort | uniq -c` versus the same
-   count for its most-touched parameter (`grep -oE '\b<param>\.[a-zA-Z_]+'`). A
-   parameter that is a `dict`, `list` or `tuple` is accessed by `[`, `.get(`, `in`,
-   `len(` and `for … in` rather than by attribute; count those the same way.
-   Violation: accesses on one foreign value outnumber accesses on `self` (or on all
-   local data, for a free function) and the foreign type is yours to extend — Move
-   Method to the Envied Type, then re-place via the ladder. A function that merely
-   *reads* a foreign DTO once to adapt it at a boundary is not envy.
+   Detection: for each changed function or component, count property accesses per
+   value: `grep -oE '\b<param>\.[a-zA-Z_]+' <function body> | sort | uniq -c` for its
+   most-touched parameter or prop versus the same count for its own data (its
+   state, its module's types). A parameter that is a `Record`, an array or a `Map`
+   is accessed by `[`, `.get(`, `in`, `.length` and `for … of` rather than by
+   property; count those the same way. A component reaching into another page's
+   data shape — `pages/Alerts/AlertRow.tsx` walking
+   `device.network.interfaces[0].addresses` from the Devices page's type — is the
+   React form.
+   Violation: accesses on one foreign value outnumber accesses on the function's
+   own data and the foreign type is yours to extend — Move Method to the Envied
+   Type (a function beside that type, or a selector on its hook), then re-place via
+   the ladder. A component that merely *reads* a DTO once to render it at the
+   boundary is not envy.

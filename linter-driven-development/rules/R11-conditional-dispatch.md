@@ -178,7 +178,7 @@ with a shared base, or a dispatch table from name to variant object.
   no `default`, the linter's exhaustiveness check enforcing completeness. This is the rule's
   sanctioned form — record it as the decision, not a TODO.
 - New types this creates must pass R1's juiciness scorecard, land per
-  `R4-helper-placement.md`, and never become test-only interfaces
+  `R4-code-placement.md`, and never become test-only interfaces
   (`R6-test-only-interfaces.md`). Rejection case law — juiciness (the switch stays,
   goes exhaustive): `../examples/anti-if-dispatch.md`; dependency direction (the
   move is unavailable across the package boundary):

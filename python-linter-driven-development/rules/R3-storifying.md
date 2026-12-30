@@ -94,7 +94,7 @@ payoff: `../examples/storify-leaf-type.md`.
 - **Extracted steps want owners.** When an extracted step operates on data it could
   own, don't leave it a free function — make it a method on a type (a leaf,
   `R1-primitive-obsession.md`); where that type then lives is
-  `R4-helper-placement.md`. Storifying is how leaf types are discovered.
+  `R4-code-placement.md`. Storifying is how leaf types are discovered.
 - **Boolean flags tracking loop state** (`addrIP4Added`, `isClusterCIDRSet`) signal a
   collection or domain type waiting to absorb the loop.
 - **A loop that filters a container and extracts** — walk the entries, keep the one

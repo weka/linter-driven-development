@@ -16,7 +16,7 @@ construct whatever large object happens to hold the primitive. A domain type giv
 rule one owner (the constructor — see `R2-self-validating-types.md`), gives the
 behavior a name, makes invalid values unrepresentable downstream, and turns the logic
 into a leaf that unit-tests with literals. Where the extracted type then lives is
-`R4-helper-placement.md`.
+`R4-code-placement.md`.
 
 ## Canonical example
 
@@ -139,7 +139,7 @@ validity back in-band.
 `Port`, `Ports`, `FirstNamed`, `First` say nothing about Kubernetes or Weka — they
 are generic networking vocabulary, and a second feature imports them, so they move
 to `internal/pkg/networking`
-(rung 3 of `R4-helper-placement.md`). The wire adapter `ParsePorts` knows the K8s
+(rung 3 of `R4-code-placement.md`). The wire adapter `ParsePorts` knows the K8s
 DTO, so it stays with the feature. The feature policy stays home as a four-line
 storified method:
 
@@ -193,7 +193,7 @@ func (c ReplicaCount) Int() int { return int(c) }
 Score it against the scorecard below: no validation (+0), no meaningful methods (+0),
 one call site (+0) → Score 0. Keep the `int`; if you want a name, a well-named
 variable or an unexported helper in the same package is the whole answer
-(`R4-helper-placement.md`, rung 1). Deep worked rejection with the cheaper
+(`R4-code-placement.md`, rung 1). Deep worked rejection with the cheaper
 alternatives: `../examples/overabstraction-cidr.md`.
 
 ## Design guidance
@@ -299,7 +299,7 @@ it like any type: the receivers' operations are its methods and earn the scoreca
 
 A juicy helper type must also land in the right package — nested under its feature, or
 shared when a second package imports it. A type of the feature's public API stays in
-the feature package. That decision is `R4-helper-placement.md`;
+the feature package. That decision is `R4-code-placement.md`;
 the canonical example's Stage 2 shows it applied.
 
 ## Fix pattern

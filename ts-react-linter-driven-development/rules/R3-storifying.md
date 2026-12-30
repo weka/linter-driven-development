@@ -112,7 +112,7 @@ study, including the leaf type and the test payoff:
 - **Extracted steps want owners.** When an extracted step operates on data it could
   own, don't leave it a free function — make it a method on a type (a leaf,
   `R1-primitive-obsession.md`); where that type then lives is
-  `R4-helper-placement.md`. Storifying is how leaf types are discovered.
+  `R4-code-placement.md`. Storifying is how leaf types are discovered.
 - **Boolean flags tracking loop state** (`addrIP4Added`, `isClusterCIDRSet`) signal a
   collection or domain type waiting to absorb the loop.
 - **A loop that filters a container and extracts** — walk the entries, keep the one
@@ -194,7 +194,7 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
    skips those); `// --- filters ---` and `{/* header */}` in a render tree count.
    Violation: a comment naming what the next block does — each is a candidate
    extraction point; the fix is a function, or in a render tree a component, named
-   after the comment (placed per `R4-helper-placement.md`). Quote each comment's
+   after the comment (placed per `R4-code-placement.md`). Quote each comment's
    text with its line: the comment is the evidence and the function's name.
 
 4. **Do boolean flags track state across a loop?**

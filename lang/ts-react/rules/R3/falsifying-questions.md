@@ -37,7 +37,7 @@
    skips those); `// --- filters ---` and `{/* header */}` in a render tree count.
    Violation: a comment naming what the next block does — each is a candidate
    extraction point; the fix is a function, or in a render tree a component, named
-   after the comment (placed per `R4-helper-placement.md`). Quote each comment's
+   after the comment (placed per `R4-code-placement.md`). Quote each comment's
    text with its line: the comment is the evidence and the function's name.
 
 4. **Do boolean flags track state across a loop?**

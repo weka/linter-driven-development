@@ -1,4 +1,4 @@
-# R4 — Helper Visibility & Placement
+# R4 — Code Placement
 
 ## Principle
 

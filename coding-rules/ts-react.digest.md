@@ -45,7 +45,7 @@ Write each top-level function as a short list of named steps at one level of abs
 - **Moves:** Extract Function named after the comment · Extract Leaf Type · Replace Nesting with Early Returns · Split Phase · Honest Rename
 - **Ask:** Does one body mix abstraction levels? · Does any function name lie about side effects?
 
-### R4 — Helper Placement
+### R4 — Code Placement
 
 Test a private function through its public caller, and give a juicy helper type its own package with direct tests.
 

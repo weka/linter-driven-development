@@ -69,7 +69,7 @@ read.
 - **Flatcase**: `wekatrace`, never `wekaTrace` or `weka_trace`.
 - **Domain vocabulary, not a single noun**: a package name should have room for
   siblings — `networking` can grow ports, addresses, CIDRs; `kubeport` is a
-  vocabulary of one. (This is rung 3 of `R4-helper-placement.md`; the placement ladder
+  vocabulary of one. (This is rung 3 of `R4-code-placement.md`; the placement ladder
   lives there — cite it, don't re-derive it.)
 - **Never a role name**: `util`, `utils`, `helpers`, `common`, `shared`, `misc`,
   `domain`, `services` — a role describes no domain and becomes a dumping ground.
@@ -83,7 +83,7 @@ read.
 Separate by role and responsibility within the feature package: `parser.ts`,
 `handler.ts`, `repository.ts`. Each type of the feature's API with logic gets its own file
 named after the type. A juicy helper that the feature keeps out of its API goes to
-rung 2 of `R4-helper-placement.md`. When a second package imports a concern, the
+rung 2 of `R4-code-placement.md`. When a second package imports a concern, the
 concern moves to a shared domain package (rung 3) — placement is R4's decision.
 
 ### Migration template
@@ -120,7 +120,7 @@ imports, delete the emptied layer files. **Never mix**: `rotator/service.ts` and
 Architecture findings advise, they don't block: a team may accept horizontal
 layering for real reasons (time constraints, an agreed convention). The finding's
 job is evidence and a migration path, not a veto. Role-named packages, by contrast,
-are never acceptable (`R4-helper-placement.md`).
+are never acceptable (`R4-code-placement.md`).
 
 ## Fix pattern
 
@@ -130,7 +130,7 @@ are never acceptable (`R4-helper-placement.md`).
   `service.ts`; the package name now carries the feature.
 - **Split a generic package by owner**: for each symbol in a `util`/`common`
   package, find its real feature or domain vocabulary and move it there
-  (`R4-helper-placement.md` decides which rung).
+  (`R4-code-placement.md` decides which rung).
 - Forward design of a new slice's packages and types: @code-designing.
 
 ## Falsifying questions
