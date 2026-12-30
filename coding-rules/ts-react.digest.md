@@ -47,10 +47,10 @@ Write each top-level function as a short list of named steps at one level of abs
 
 ### R4 — Code Placement
 
-Test a private function through its public caller, and give a juicy helper type its own package with direct tests.
+Put code where a reader of the file name expects it. Test a private function through its public caller, and give a juicy helper type its own package with direct tests.
 
-- **Moves:** Demote (rung 1) · Promote to feature sub-package (rung 2) · Split the pure leaf out of an I/O package · Promote to domain package (rung 3) · Split policy from vocabulary during promotion · Move Method to the Envied Type
-- **Ask:** Is a symbol exported only so tests can reach it? · Did feature policy leak into a shared module? · Does a changed function envy another type's data?
+- **Moves:** Move to the Owner · Rename the Container · Split the Container · Demote (rung 1) · Promote to feature sub-package (rung 2) · Split the pure leaf out of an I/O package · Promote to domain package (rung 3) · Split policy from vocabulary during promotion · Move Method to the Envied Type
+- **Ask:** Does added code fit its function, type, file and package name?
 
 ### R5 — Vertical Slice
 

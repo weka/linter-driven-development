@@ -81,7 +81,7 @@ Isolated contexts matter: the `lint-fixer` loop's token noise stays out of your 
 | R1 | [`rules/R1-primitive-obsession.md`](rules/R1-primitive-obsession.md) | Domain concepts as types, not raw primitives (incl. juiciness scoring) |
 | R2 | [`rules/R2-self-validating-types.md`](rules/R2-self-validating-types.md) | Validate in the constructor; no invalid states, nil not a value |
 | R3 | [`rules/R3-storifying.md`](rules/R3-storifying.md) | One abstraction level per function; extract named steps |
-| R4 | [`rules/R4-code-placement.md`](rules/R4-code-placement.md) | Helper visibility/placement on the placement ladder |
+| R4 | [`rules/R4-code-placement.md`](rules/R4-code-placement.md) | Code fits the name of its function, type, file and package; helpers sit on the placement ladder |
 | R5 | [`rules/R5-vertical-slice.md`](rules/R5-vertical-slice.md) | Group by feature, not layer; file-per-type |
 | R6 | [`rules/R6-test-only-interfaces.md`](rules/R6-test-only-interfaces.md) | No interface whose only second implementer is a test double |
 | R7 | [`rules/R7-test-placement.md`](rules/R7-test-placement.md) | `pkg_test` only, no wantErr conditionals, right-rung tests, no sleeps |

@@ -2,15 +2,20 @@
 
 ## Principle
 
-Every extraction raises a second question: where does the helper live? Two axes
-decide the answer. One is juiciness: the scorecard in `R1-primitive-obsession.md`
-(cite it, never re-derive it). The other is scope: does a second package import it?
+Code lives in a function, the function in a type or a file, and the file in a package.
+Each of these is a container, and its name states its subject. Code that does not fit
+the name is in the wrong place, or the name is wrong. Ask at each level, from the
+inside out: **would a reader who sees only this name expect this code here?**
+
+The subject picks the container. The placement ladder then picks the package for a
+helper type. Two axes decide the rung. One is juiciness: the scorecard in
+`R1-primitive-obsession.md` (cite it, never re-derive it). The other is scope: does a second package import it?
 There are three rungs: internal in place, a sub-package nested under the
 feature, and a shared domain package when a second package imports it. Never test
 privates, and never export a helper into its parent package just so a test can reach
 it. The ladder places helper types: types the feature would otherwise keep
-internal. A private function is fine where it is, juicy or not: its tests go
-through the parent's public API. A
+internal. A private function that fits its file stays there, juicy or not: its
+tests go through the parent's public API. A
 type that is part of the feature package's public API stays in that package, whatever
 its R1 score.
 A type is part of the API when the public entry takes or returns it. A function that
@@ -23,7 +28,12 @@ uses follows the ladder; a private function that it calls stays where it is.
 
 ## Why
 
-Wrong placement rots in both directions. Helpers exported into the parent package for
+A reader finds code by name. When a build module holds the length limit of a ticket,
+a reader who changes the ticket format does not look there. The limit then gets a
+second copy, and the build module changes for reasons that are not about builds. The
+file where the work started is the easy place for new code, and it is often wrong.
+
+Wrong visibility rots in both directions. Helpers exported into the parent package for
 testability pollute its API — callers see symbols that exist only for tests, and the
 package's real surface becomes unreadable. Juicy helper types buried as internal code
 either go untested or push the team into testing privates, breaking the
@@ -64,7 +74,68 @@ Its R1 score is 0–3, so it stays at rung 1, and its tests go through the publi
 that calls it. An urge to test it directly does not change that (the promotion
 signal, below).
 
+The subject test: a build module gets the summary line of a ticket.
+
+```text
+# file "build": ❌ the limit and the format are about tickets
+ticketSummaryMax = 255
+
+BuildError:
+    target, reason
+    ticketSummary():
+        return cut("build failed: " + target, ticketSummaryMax)
+```
+
+The file name says builds, so a reader does not expect the length limit of a ticket
+there. The text changes when the ticket format changes, so the ticket file owns it:
+
+```text
+# file "build": ✅ only builds
+BuildError:
+    target, reason
+
+# file "tickets": beside the limit that it already has
+buildFailureSummary(error):
+    return cut("build failed: " + error.target, summaryMax)
+```
+
 ## Design guidance
+
+### The subject test
+
+Do this test before you write the code, for each function, type, constant, field and
+import. Start at the innermost container and go out:
+
+the function, the type or namespace that holds it, the file, the package or module,
+and the library.
+
+1. Say the subject of the code in one noun.
+2. Read the name of the container, and nothing else. Would a reader expect this
+   subject here?
+3. Yes → go to the next level. No → use one of the three moves in the Fix pattern:
+   Move to the Owner, Rename the Container, Split the Container.
+
+A name that cannot answer the question is itself the finding: `process`, `manager`,
+`of`, a name with "and" in it.
+
+**Code with two subjects** goes to the subject whose change would change the code. A
+function writes the ticket summary for a build failure. It changes when the ticket
+format changes, so it is ticket code. It reads the build error; the build error does
+not know about tickets.
+
+**Limits**:
+
+- Use the smallest container that fits: a new file before a new package. The ladder
+  below decides when a helper type gets a package.
+- A private helper with no subject of its own (it trims a string, or walks a list)
+  stays beside its caller. A limit, a format, a route or a name that another
+  subject owns is a subject, however short the helper is.
+- An entry point, or an adapter named for the two sides it connects, has the
+  connection as its subject. Code that connects them fits there.
+- When the right file is over the length limit, put the new code in its own file
+  beside it. Propose the split of the old file as a separate change.
+- A layer or role name (`services`, `utils`) is the question of
+  `R5-vertical-slice.md`. In a layered layout, ask about the file name.
 
 ### The placement ladder
 
@@ -122,6 +193,16 @@ package nested under its feature can hold a single type.
 
 ## Fix pattern
 
+- **Move to the Owner**: the code is wrong for the name → move it to the container
+  that owns its subject. When none exists, create one named for the subject. The code
+  that only the moved part uses goes with it: its constants, imports and tests. When
+  the owner already has the rule, call that and delete the copy.
+- **Rename the Container**: the name is wrong for the code → give the container the
+  name that covers all that it holds. For a function, this is Honest Rename
+  (`R3-storifying.md`).
+- **Split the Container**: no honest name covers all → give each subject its own
+  container. For a function, this is Extract Function (`R3-storifying.md`). For a
+  package, use the names from `R5-vertical-slice.md`.
 - **Demote (rung 1)**: a helper exported from its parent only so tests can reach it →
   unexport it, delete the direct tests, cover it through the parent's public API.
 - **Promote to feature sub-package (rung 2)**: a juicy helper type that no second package
@@ -231,3 +312,20 @@ directory, or whatever the repository uses).
    on all local data, for a free function) and the foreign type is yours to extend —
    Move Method to the Envied Type, then re-place via the ladder. A function that
    merely *reads* a foreign DTO once to adapt it at a boundary is not envy.
+
+7. **Does added code fit its function, type, file and package name?**
+   Detect: judgment
+   Detection: list each function, type, constant, field and import that the diff
+   adds. In a whole-repository review, list the names that each file declares. For
+   each one, say its subject in one noun, then read the names of its function,
+   type, file and package. Ask at each level: would a reader who sees only this name
+   expect this code here? Strong leads: a name that
+   contains the noun of another file (`ticketSummaryMax` in `build`), a constant that
+   copies a limit of another file, an import that only the added code uses.
+   Violation: "no" at one level, and you can name the better place or the better name.
+   Give the container's name, the code that does not fit, and that better place or
+   name: the fix is Move to the Owner, Rename the Container or Split the Container.
+   With no better place or name there is no finding. Report code of one subject in one
+   file once, with all its lines. A private helper with no subject of its own is not a
+   finding, and code that connects two sides in an entry point or in an adapter named
+   for them is not one. A layer or role name is Q3's finding or R5 Q1's.

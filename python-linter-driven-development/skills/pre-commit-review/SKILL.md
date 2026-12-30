@@ -213,10 +213,9 @@ narrative ("Hunter output", read above).
 <step_3_skeptic_pass>
 Collect every finding whose fix is a new type or package — R1's Replace Primitive
 with Domain Type, Introduce Parameter Object, Name the Container and Name enum
-strings, R4's promotion to a
-package, R10's Extract Synchronized Owner when it names the owner type, R11's
-Interface Dispatch and Strategy Map — and no other. Never an R2 construction
-mechanic (a validating constructor, underscore-prefixed fields, an options type and its
+strings, any R4 move that creates a package, R10's Extract Synchronized Owner when it
+names the owner type, R11's Interface Dispatch and Strategy Map — and no other. Never
+an R2 construction mechanic (a validating constructor, underscore-prefixed fields, an options type and its
 `With*` functions, a Null Object default), never an R10 fix that is a lock taken or a
 write moved under one, never a fix that is a rename, a deletion or a test: those
 propose no type, and they go straight to the report. Spawn one

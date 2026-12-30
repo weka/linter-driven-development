@@ -67,3 +67,21 @@
    Type (a function beside that type, or a selector on its hook), then re-place via
    the ladder. A component that merely *reads* a DTO once to render it at the
    boundary is not envy.
+
+7. **Does added code fit its function, type, file and package name?**
+   Detect: judgment
+   Detection: list each function, hook, component, type, constant and import that the diff
+   adds. In a whole-repository review, list the names that each file declares. For
+   each one, say its subject in one noun, then read the names of its function,
+   component, module and feature folder. Ask at each level: would a reader who sees only this name
+   expect this code here? Strong leads: a name that
+   contains the noun of another module (`TICKET_SUMMARY_MAX` in `build.ts`), a
+   constant that copies a limit of another module, a prop or field that only another
+   module's output reads, an import that only the added code uses.
+   Violation: "no" at one level, and you can name the better place or the better name.
+   Give the container's name, the code that does not fit, and that better place or
+   name: the fix is Move to the Owner, Rename the Container or Split the Container.
+   With no better place or name there is no finding. Report code of one subject in one
+   file once, with all its lines. A private helper with no subject of its own is not a
+   finding, and code that connects two sides in an entry point or in an adapter named
+   for them is not one. A layer or role name is Q3's finding or R5 Q1's.

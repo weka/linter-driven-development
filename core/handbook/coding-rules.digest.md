@@ -50,7 +50,7 @@ questions to answer before review.
 {{include "handbook/R4/digest.md"}}
 
 - **Moves:** {{moves "rules/R4-code-placement.md"}}
-- **Ask:** {{questions "rules/R4/falsifying-questions.md" 1 5 6}}
+- **Ask:** {{questions "rules/R4/falsifying-questions.md" 7}}
 
 ### R5 — Vertical Slice
 

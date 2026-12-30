@@ -149,15 +149,20 @@ Handler.heartbeat(raw):
 
 ### R4 — Code Placement
 
-Every extraction raises a second question: where does the helper live? Two axes
-decide the answer. One is juiciness: the scorecard in R1
-(cite it, never re-derive it). The other is scope: does a second package import it?
+Code lives in a function, the function in a type or a file, and the file in a package.
+Each of these is a container, and its name states its subject. Code that does not fit
+the name is in the wrong place, or the name is wrong. Ask at each level, from the
+inside out: **would a reader who sees only this name expect this code here?**
+
+The subject picks the container. The placement ladder then picks the package for a
+helper type. Two axes decide the rung. One is juiciness: the scorecard in
+R1 (cite it, never re-derive it). The other is scope: does a second package import it?
 There are three rungs: internal in place, a sub-package nested under the
 feature, and a shared domain package when a second package imports it. Never test
 privates, and never export a helper into its parent package just so a test can reach
 it. The ladder places helper types: types the feature would otherwise keep
-internal. A private function is fine where it is, juicy or not: its tests go
-through the parent's public API. A
+internal. A private function that fits its file stays there, juicy or not: its
+tests go through the parent's public API. A
 type that is part of the feature package's public API stays in that package, whatever
 its R1 score.
 A type is part of the API when the public entry takes or returns it. A function that
@@ -190,7 +195,7 @@ public networking.parsePrefixes(raw)  # with the Prefixes type beside it
 > `"weka-api"` port name is feature policy and stays in the feature; `Port`, `Ports`
 > and `firstNamed` are networking vocabulary and move.
 
-**Moves:** Demote (rung 1) · Promote to feature sub-package (rung 2) · Split the pure leaf out of an I/O package · Promote to domain package (rung 3) · Split policy from vocabulary during promotion · Move Method to the Envied Type
+**Moves:** Move to the Owner · Rename the Container · Split the Container · Demote (rung 1) · Promote to feature sub-package (rung 2) · Split the pure leaf out of an I/O package · Promote to domain package (rung 3) · Split policy from vocabulary during promotion · Move Method to the Envied Type
 
 ### R5 — Vertical Slice
 
@@ -566,7 +571,7 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R1** Does the diff validate a primitive inline instead of constructing a type? · Is the same predicate enforced in more than one place? · Does any function return a sentinel to mean "not found / invalid"? · Does a flat container of primitives cross a function boundary?
 - **R2** Can the type exist in an invalid state? · Does anything return or accept the missing value as a value?
 - **R3** Does one body mix abstraction levels? · Do block comments narrate sections inside a function body?
-- **R4** Are internal helpers tested directly? · Does a new shared package have a role name?
+- **R4** Are internal helpers tested directly? · Does a new shared package have a role name? · Does added code fit its function, type, file and package name?
 - **R5** Is any package or module named after a layer or role? · Is one feature's code spread across ≥2 layer directories? · Is any file over the file-length limit?
 - **R6** Is the only other implementer a test double? · Does the diff justify a new interface with "for testing" or "import cycle"?
 - **R7** Does any test case body contain a conditional? · Does any test reach past the public surface? · Does any test sleep to synchronize?

@@ -27,3 +27,28 @@ parseArgument(arg):
 Its R1 score is 0–3, so it stays at rung 1, and its tests go through the public API
 that calls it. An urge to test it directly does not change that (the promotion
 signal, below).
+
+The subject test: a build module gets the summary line of a ticket.
+
+```text
+# file "build": ❌ the limit and the format are about tickets
+ticketSummaryMax = 255
+
+BuildError:
+    target, reason
+    ticketSummary():
+        return cut("build failed: " + target, ticketSummaryMax)
+```
+
+The file name says builds, so a reader does not expect the length limit of a ticket
+there. The text changes when the ticket format changes, so the ticket file owns it:
+
+```text
+# file "build": ✅ only builds
+BuildError:
+    target, reason
+
+# file "tickets": beside the limit that it already has
+buildFailureSummary(error):
+    return cut("build failed: " + error.target, summaryMax)
+```

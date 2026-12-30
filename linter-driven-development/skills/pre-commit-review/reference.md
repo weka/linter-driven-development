@@ -21,7 +21,7 @@ critic):
 | R1 | types | `../../rules/R1-primitive-obsession.md` | domain concepts as raw primitives; sentinel returns; ceremony wrappers (inverse) |
 | R2 | types | `../../rules/R2-self-validating-types.md` | invalid-state construction; defensive re-checks; the missing value returned where a real value is expected |
 | R3 | structure | `../../rules/R3-storifying.md` | mixed abstraction levels; comments naming unextracted blocks |
-| R4 | structure | `../../rules/R4-code-placement.md` | helper visibility/placement off the placement ladder |
+| R4 | structure | `../../rules/R4-code-placement.md` | code that does not fit the name of its function, type, file or package; helper visibility off the placement ladder |
 | R5 | structure | `../../rules/R5-vertical-slice.md` | horizontal layering; role-named packages; files over the length limit, directories over the file-count limit |
 | R6 | tests and dependencies | `../../rules/R6-test-only-interfaces.md` | interfaces whose only second implementer is a test double |
 | R7 | tests and dependencies | `../../rules/R7-test-placement.md` | tests reaching privates; success-or-error flag conditionals; wrong-rung tests; sleeps; untriaged mutation survivors on a leaf type |

@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ## [Unreleased]
 
+### Changed
+
+- **R4 is Code Placement.** Code must fit the name of each container around it: the
+  function, the type, the file and the package. The new question 7 finds code of another
+  subject, for example the length limit of a ticket in a build file. The fix moves the
+  code to the owner of the subject, renames the container or splits it.
+- **The design plan and the refactoring name the file.** Each placement line gives the
+  target file and its subject. A refactoring checks the file name before it writes an
+  extraction.
+
 ### Fixed
 
 - **The review names the source files that it skips.** The scope script prints the path
