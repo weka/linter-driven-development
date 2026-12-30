@@ -2917,6 +2917,13 @@ run_lint file-length
 expect_exit 0 && expect_has "src/kept$FX_EXT:" && expect_not "build/out$FX_EXT:" && ok
 finish
 
+begin "in a git repository a tracked file under build/ is measured"
+write_src "build/kept$FX_EXT" $((MAX_LINES + 1))
+(cd "$REPO" && git init -q && git add -A)
+run_lint file-length
+expect_exit 0 && expect_has "build/kept$FX_EXT:" && ok
+finish
+
 begin "a path that starts with a dash is measured, never read as an option"
 fill_dir "-pkg" "$MAX_FILES"; write_src "-src/over$FX_EXT" $((MAX_LINES + 1))
 run_lint package-size; first="$OUT"

@@ -176,6 +176,10 @@ script excluded renders as its heading and the script's reason. Clusters never
 cross a group: a Go type and a Python class are different anchors. `BROADER CONTEXT`
 and the closing `Caller decides` line come once, after the last group.
 
+**Skipped files:** when the scope script skipped source files, the `Scope:` line of
+the group gives their count and folders — `Scope: --base main · 6 files · 2 skipped
+(node_modules/lib)`. No agent read them, so the report never says that they are clean.
+
 Render *every* cluster the pass finds, one `🔗 CLUSTER: <anchor> — <rules>` line per converged
 anchor: two findings or twenty, the largest and the smallest alike. The title names the
 anchor itself — the type, field, function or package name the findings share

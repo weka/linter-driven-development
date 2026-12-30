@@ -3,6 +3,14 @@
 All notable changes to the `go-linter-driven-development` plugin are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **The review names the source files that it skips.** The scope script prints the path
+  and the reason of the first 20 files, and `skipped.txt` in the bundle names them all.
+  The report gives the count.
+
 ## [2.20.0] - 2026-12-29
 
 ### Added

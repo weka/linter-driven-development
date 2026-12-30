@@ -156,6 +156,8 @@ fi
 
 {{include "scripts/ldd-lang.sh"}}
 
+{{include "scripts/ldd-skipped.sh"}}
+
 # ---------- a scope split by language: one run per group ----------
 if (( ! PLAN )) && [[ -f "$BUNDLE/groups.txt" ]]; then
   failed=0
@@ -286,8 +288,9 @@ fi
 # ---------- the scope ----------
 # files.txt lines are "path" or "path (not bundled: <reason>)"; a not-bundled
 # file still exists for grep unless it was deleted. Only the scope language's
-# source files count, excluded directories are dropped, order is fixed for
+# source files count, skipped paths are dropped, order is fixed for
 # identical tables across runs.
+load_git_ignored < <(sed -e 's/ (not bundled:.*$//' -e 's|^\./||' "$FILES_LIST")
 SRC_FILES=()
 TEST_FILES=()
 ALL_FILES=()
@@ -299,7 +302,7 @@ while IFS= read -r line; do
   [[ -f "$f" ]] || continue
   n_present=$((n_present + 1))
   [[ "$(lang_of_path "$f")" == "$LANG_ID" ]] || continue
-  printf '%s\n' "$f" | grep -qE -- "$LANG_EXCLUDE_RE" && continue
+  skip_reason "$f" >/dev/null && continue
   ALL_FILES+=("$f")
 done < <(LC_ALL=C sort -u "$FILES_LIST")
 for f in ${ALL_FILES[@]+"${ALL_FILES[@]}"}; do

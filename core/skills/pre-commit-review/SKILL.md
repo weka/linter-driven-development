@@ -62,6 +62,10 @@ nothing for the working tree against `HEAD` with untracked files. The scope scri
 prints one summary line — files bundled, files listed with a not-bundled reason, the
 diff's size, the comment lines found — whose last word is the bundle path `B`; when
 it prints `ldd-scope: nothing to review` instead, the review ends with that report.
+A line `ldd-scope: skipped <path> (<reason>)` names a source file that is out of the
+scope, and the summary line then counts them (`<s> skipped`). `skipped.txt` in the bundle
+names them all. The report's `Scope:` line, or the nothing-to-review report, gives that
+count and the folders.
 When the scope spans several languages it prints one such line per **language
 group** first — `ldd-scope[d]: …`, `ldd-scope[go via <the Go plugin>]: …`, or `ldd-scope[<id>]: <n> files excluded: no language block matched (.<ext>)` for
 a language no installed plugin reviews — and a last line `ldd-scope: <g> language

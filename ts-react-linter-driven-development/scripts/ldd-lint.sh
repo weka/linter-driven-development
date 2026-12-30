@@ -625,7 +625,9 @@ plugin_absence_reason() { _plugin_lookup "$1" | awk -F'\t' '$1 == "why" { print 
 #   lang_configure <id> sets the variables below for that id; "custom" is the
 #                       --glob override, reviewed with this block's defaults;
 #                       exit 2 for an id this block has no row for
-#   LANG_EXCLUDE_RE     ERE over a relative path: directories never in scope
+#   LANG_EXCLUDE_RE     ERE over a relative path: never reviewed
+#   LANG_OUTPUT_RE      ERE over a relative path: build output unless git keeps the
+#                       file; empty when the language has no such folder
 #   LANG_SUPPRESS_RE    ERE: a lint-suppression directive on a source line
 #   LANG_COMMENT_RE     ERE: a source line that carries a comment
 #                       (bracket expressions, no backslashes: the driver hands it to
@@ -636,13 +638,15 @@ plugin_absence_reason() { _plugin_lookup "$1" | awk -F'\t' '$1 == "why" { print 
 #
 # The table sends `.ts` and `.tsx` here as typescript and `.js`, `.jsx`, `.mjs`
 # and `.cjs` as javascript; both are reviewed with the same row. Declaration
-# files, the `*.generated.ts(x)` modules a code generator writes, and build
-# output are dropped by the exclude pattern.
+# files, the `*.generated.ts(x)` modules a code generator writes, and `dist/`
+# are dropped by the exclude pattern: some repositories commit their `dist/`
+# bundles, so git cannot tell them from source.
 LANG_NATIVE="typescript javascript custom"
 
 lang_configure() {
   case "$1" in typescript|javascript|custom) ;; *) return 2 ;; esac
-  LANG_EXCLUDE_RE='(^|/)(node_modules|dist|build|\.next|coverage|\.git|storybook-static)/|\.d\.ts$|\.generated\.[jt]sx?$'
+  LANG_EXCLUDE_RE='(^|/)(node_modules|dist|\.next|coverage|\.git|storybook-static)/|\.d\.ts$|\.generated\.[jt]sx?$'
+  LANG_OUTPUT_RE='(^|/)build/'
   LANG_SUPPRESS_RE='eslint-disable(-next-line|-line)?|@ts-(expect-error|ignore|nocheck)|prettier-ignore'
   LANG_COMMENT_RE='//|/[*]|^[[:space:]]*[*]'
   LANG_DIRECTIVE_RE='eslint-(disable|enable)|@ts-(expect-error|ignore|nocheck|check)|prettier-ignore|/// <reference|@vitest-environment|istanbul ignore|c8 ignore|biome-ignore'
@@ -661,6 +665,41 @@ lang_is_test() {
   return 1
 }
 # =================== end language block: ts-react ===================
+
+# ==================== skipped paths ====================
+# Which source files are never reviewed or measured, and why. The same in every
+# plugin's scripts. LANG_EXCLUDE_RE names paths that are never the
+# repository's own code. LANG_OUTPUT_RE names folders that hold build output in
+# many repositories and source in others, so git decides: a file that git tracks
+# or does not ignore is source.
+#
+#   load_git_ignored    reads paths on stdin, once, before the first skip_reason;
+#                       one git call answers for all of them
+#   skip_reason <path>  prints why the path is skipped; exit 1, and no text,
+#                       when it is not
+ASK_GIT=0
+GIT_IGNORED=""
+load_git_ignored() {
+  ASK_GIT=0; GIT_IGNORED=""
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  ASK_GIT=1
+  GIT_IGNORED=$(git -c core.quotepath=off check-ignore --stdin 2>/dev/null)
+  return 0
+}
+
+skip_reason() {
+  if [[ "$1" =~ $LANG_EXCLUDE_RE ]]; then
+    printf 'a dependency, tool or generated path: %s' "$(printf '%s' "${BASH_REMATCH[0]}" | sed 's|^/||; s|/$||')"
+    return 0
+  fi
+  [[ -n "$LANG_OUTPUT_RE" && "$1" =~ $LANG_OUTPUT_RE ]] || return 1
+  if (( ! ASK_GIT )); then printf 'build output folder, no git to ask'; return 0; fi
+  case $'\n'"$GIT_IGNORED"$'\n' in
+    *$'\n'"$1"$'\n'*) printf 'build output that git ignores'; return 0 ;;
+  esac
+  return 1
+}
+# ================== end skipped paths ==================
 
 # ==================== linter table ====================
 # What the gap linter needs to know per language id: how a comment is written,
@@ -2289,6 +2328,7 @@ else
   list_candidates | by_language > "$SCOPE"
   if [[ -n "$FILES_LIST" ]]; then list_repo | by_language > "$INVENTORY"; else cp "$SCOPE" "$INVENTORY"; fi
 fi
+load_git_ignored < <(cat "$SCOPE" "$INVENTORY" | cut -f2)
 
 # dir_of <path> — the directory part of a relative path, "." for a file at
 # the root. A function, because bash 3.2 misreads a case pattern's ")" inside
@@ -2300,13 +2340,13 @@ dir_of() {
   esac
 }
 
-# measured <path> — exit 0 when the file counts for this language: not under
-# an excluded directory, not a test, not generated. Every path the script
+# measured <path> — exit 0 when the file counts for this language: not a
+# skipped path, not a test, not generated. Every path the script
 # hands to find, head or awk starts with "./", and a directory is cut from a
 # path by parameter expansion, so a name that starts with "-" is never read as
 # an option.
 measured() {
-  printf '%s\n' "$1" | grep -qE -- "$LANG_EXCLUDE_RE" && return 1
+  skip_reason "$1" >/dev/null && return 1
   lang_is_test "$1" && return 1
   head -20 "./$1" 2>/dev/null | grep -qE -- "$LANG_GENERATED_RE" && return 1
   return 0

@@ -421,6 +421,8 @@ ROOT=$(pwd)
 
 {{include "scripts/ldd-lang.sh"}}
 
+{{include "scripts/ldd-skipped.sh"}}
+
 {{include "scripts/ldd-lint-langs.sh"}}
 
 # ---------- output ----------
@@ -805,6 +807,7 @@ else
   list_candidates | by_language > "$SCOPE"
   if [[ -n "$FILES_LIST" ]]; then list_repo | by_language > "$INVENTORY"; else cp "$SCOPE" "$INVENTORY"; fi
 fi
+load_git_ignored < <(cat "$SCOPE" "$INVENTORY" | cut -f2)
 
 # dir_of <path> — the directory part of a relative path, "." for a file at
 # the root. A function, because bash 3.2 misreads a case pattern's ")" inside
@@ -816,13 +819,13 @@ dir_of() {
   esac
 }
 
-# measured <path> — exit 0 when the file counts for this language: not under
-# an excluded directory, not a test, not generated. Every path the script
+# measured <path> — exit 0 when the file counts for this language: not a
+# skipped path, not a test, not generated. Every path the script
 # hands to find, head or awk starts with "./", and a directory is cut from a
 # path by parameter expansion, so a name that starts with "-" is never read as
 # an option.
 measured() {
-  printf '%s\n' "$1" | grep -qE -- "$LANG_EXCLUDE_RE" && return 1
+  skip_reason "$1" >/dev/null && return 1
   lang_is_test "$1" && return 1
   head -20 "./$1" 2>/dev/null | grep -qE -- "$LANG_GENERATED_RE" && return 1
   return 0

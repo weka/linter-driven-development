@@ -3,6 +3,19 @@
 All notable changes to the `linter-driven-development` plugin are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **The review reads source files under `build/` or `dist/`.** The scope, the detection pass
+  and the gap linter ask git: a file that git tracks or does not ignore is source.
+  They skip such a file only when git ignores it, or when there is no git repository.
+  TypeScript and JavaScript files under `dist/` stay out of the scope, because some
+  repositories commit their bundles.
+- **The review names the source files that it skips.** The scope script prints the path
+  and the reason of the first 20 files, and `skipped.txt` in the bundle names them all.
+  The report gives the count.
+
 ## [0.10.0] - 2026-12-29
 
 ### Added

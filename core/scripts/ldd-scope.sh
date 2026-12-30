@@ -59,8 +59,11 @@
 #   files.txt      the scope, one relative path per line. A file left out of
 #                  scope/ keeps its line with the reason: (not bundled: deleted),
 #                  (not bundled: binary), (not bundled: <n> lines) over the
-#                  limit, (not bundled: generated) by the language's markers.
-#                  Nothing else is filtered.
+#                  limit, (not bundled: generated) by the language's markers
+#   skipped.txt    the source files of the group that are out of scope,
+#                  "<path> TAB <reason>": a dependency or generated path, or a
+#                  build output folder whose file git ignores; no file when
+#                  nothing is skipped
 #   diff.patch     on a scoped rung, git's unified diff over the scope's source
 #                  files, paths relative to --root (git diff --relative); untracked files have no diff and appear under scope/
 #                  only; --all writes none
@@ -83,6 +86,8 @@
 #
 # Summary lines (stdout, last word of the last line the path for ldd-detect.sh):
 #   ldd-scope: <n> files bundled, <m> listed not bundled, diff <k> lines, <c> comment lines → <bundle>
+#   with "<s> skipped, " after "not bundled, " when files are skipped; stderr
+#   names the first 20: "ldd-scope: skipped <path> (<reason>)"
 #   and with several groups, one line per group first:
 #   ldd-scope[<id> via <plugin>]: <n> files bundled, … → <bundle>
 #   ldd-scope[<id>]: <n> files excluded: no language block matched (.<ext>)
@@ -153,6 +158,8 @@ ROOT=$(pwd)
 
 {{include "scripts/ldd-lang.sh"}}
 
+{{include "scripts/ldd-skipped.sh"}}
+
 is_native() { case " $LANG_NATIVE " in *" $1 "*) return 0 ;; esac; return 1; }
 if [[ -n "$OPT_LANG" ]]; then
   is_native "$OPT_LANG" || die "this plugin has no language block for $OPT_LANG"
@@ -165,7 +172,7 @@ need_git() { in_git || die "not a git repository: $ROOT (pass files, or --all)";
 # Every file the rung names, before any language is told; deleted files stay,
 # they are listed with their reason.
 CANDIDATES=$(mktemp)
-trap 'rm -f "$CANDIDATES" "${CLASSIFIED:-}"' EXIT
+trap 'rm -f "$CANDIDATES" "${CLASSIFIED:-}" "${SKIPPED:-}"' EXIT
 DIFF_ARGS=()
 case "$RUNG" in
   explicit)
@@ -373,12 +380,17 @@ write_bundle() {
   COMMENT_N=$(wc -l < "$OUT/comments.txt" | tr -d ' ')
 }
 
-summary_body() { printf '%s files bundled, %s listed not bundled, diff %s lines, %s comment lines → %s' "$BUNDLED_N" "$LISTED_N" "$DIFF_LINES" "$COMMENT_N" "$1"; }
+summary_body() { printf '%s files bundled, %s listed not bundled, %sdiff %s lines, %s comment lines → %s' "$BUNDLED_N" "$LISTED_N" "$SKIPPED_NOTE" "$DIFF_LINES" "$COMMENT_N" "$1"; }
 
-# group_files <id> — the group's paths, one per line, the block's exclusions applied
-group_files() {
-  awk -F'\t' -v id="$1" '$1 == id { print $2 }' "$CLASSIFIED" | LC_ALL=C grep -vE -- "$LANG_EXCLUDE_RE"
-  return 0
+# group_files <id> — the group's paths, one per line
+group_files() { awk -F'\t' -v id="$1" '$1 == id { print $2 }' "$CLASSIFIED"; }
+
+# name_skipped — the skipped files on stderr, the first 20 by name
+MAX_SKIPPED_NAMES=20
+name_skipped() {
+  awk -F'\t' -v me="$SCRIPT_NAME" -v max="$MAX_SKIPPED_NAMES" '
+    NR <= max { printf "%s: skipped %s (%s)\n", me, $1, $2 }
+    END { if (NR > max) printf "%s: skipped %d more file(s)\n", me, NR - max }' "$SKIPPED" >&2
 }
 
 # bundle_here <id> <out> — the group reviewed by this plugin; exit 1 when the
@@ -386,11 +398,26 @@ group_files() {
 bundle_here() {
   GROUP_ID="$1"
   lang_configure "$1" || return 2
-  local files=()
-  while IFS= read -r f; do [[ -n "$f" ]] && files+=("$f"); done < <(group_files "$1")
+  local files=() f reason n_skipped=0
+  : > "$SKIPPED"
+  while IFS= read -r f; do
+    if reason=$(skip_reason "$f"); then
+      printf '%s\t%s\n' "$f" "$reason" >> "$SKIPPED"
+      n_skipped=$((n_skipped + 1))
+    else
+      files+=("$f")
+    fi
+  done < <(group_files "$1")
+  name_skipped
   (( ${#files[@]} > 0 )) || return 1
+  SKIPPED_NOTE=""
+  (( n_skipped > 0 )) && SKIPPED_NOTE="$n_skipped skipped, "
   write_bundle "$2" "${files[@]}"
+  (( n_skipped == 0 )) || cp "$SKIPPED" "$2/skipped.txt"
 }
+
+SKIPPED=$(mktemp)
+load_git_ignored < <(cut -f2 "$CLASSIFIED")
 
 # ---------- one group reviewed here: the flat bundle ----------
 # reviewed_here <id> — this plugin reviews the group without asking another:
@@ -426,12 +453,16 @@ pass_args=(--root "$ROOT" --max-lines "$MAX_LINES")
 [[ -n "$OPT_TEST_RE" ]] && pass_args+=(--test-re "$OPT_TEST_RE")
 
 # route_to <plugin dir> <id> <out> — the group's bundle written by that
-# plugin's ldd-scope.sh. Prints its summary body; exit 1 when it found nothing
-# to review, 2 when it could not run.
+# plugin's ldd-scope.sh. Prints its summary body, and passes on the skipped
+# files it names; exit 1 when it found nothing to review, 2 when it could not run.
 route_to() {
-  local dir="$1" id="$2" out="$3" line
+  local dir="$1" id="$2" out="$3" line err code
   [[ -f "$dir/scripts/ldd-scope.sh" ]] || return 2
-  line=$(bash "$dir/scripts/ldd-scope.sh" "${pass_args[@]}" --out "$out" --lang "$id" ${rung_args[@]+"${rung_args[@]}"} 2>/dev/null) || return 2
+  err=$(mktemp)
+  line=$(bash "$dir/scripts/ldd-scope.sh" "${pass_args[@]}" --out "$out" --lang "$id" ${rung_args[@]+"${rung_args[@]}"} 2>"$err"); code=$?
+  grep "^$SCRIPT_NAME: skipped " "$err" >&2
+  rm -f "$err"
+  (( code == 0 )) || return 2
   case "$line" in
     *'nothing to review') return 1 ;;
     "$SCRIPT_NAME: "*) printf '%s' "${line#"$SCRIPT_NAME: "}"; return 0 ;;

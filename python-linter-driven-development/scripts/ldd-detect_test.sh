@@ -578,6 +578,12 @@ have_sibling() { case " $SIBLINGS " in *" $1 "*) return 0 ;; esac; return 1; }
 # ========================= cases =========================
 run_row_cases() { # runs every case against the current row
 
+begin "a tracked file under build/ is in the detection pass"
+mk_repo; mkdir -p "$REPO/build"; (cd "$REPO" && mv "$FX_SRC_FILE" "build/${FX_SRC_FILE##*/}"); git_commit_repo; write_scope
+run_detect
+expect_exit 0 && expect_not "over 0 source" && ok
+finish
+
 begin "every detect line parses and the plan carries one row per question"
 run_plan
 want=$(questions_in_rules)
