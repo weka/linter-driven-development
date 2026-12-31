@@ -292,8 +292,9 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
    type.
 
 5. **Does anything return or accept nil as a value?**
-   Detect-grep: `return nil$|return nil, nil`
-   Detection: exempt `return nil, err` and `return val, nil`.
+   Detect-grep: `return nil$|return nil, nil|return ([[:alnum:]_.]+[{][}]|nil|""|0), false$`
+   Detection: exempt `return nil, err` and `return val, nil`. A zero value with `false`
+   is a lead for the check of the callers below, not a finding on its own.
    Also read the callers of each function that builds or classifies a value from its
    argument and returns `nil` or `false` when the argument does not qualify. One caller
    skips the `false` and another caller turns it into an error: this is a finding, even

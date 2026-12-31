@@ -61,6 +61,18 @@ begin "a long file that gets shorter and stays over the limit passes"
 lines 11 > "long$EXT"
 run main 10 "*$EXT"; expect 0
 
+begin "a comment marker inside a JavaScript regular expression hides no code"
+{ echo 'const marker = /[/*]/;'; echo "const quote = text.split(/[\"'\`]/);"; lines 10; } > long.ts
+git add -A; git commit -qm regex; git branch -f main
+echo "new = 1" >> long.ts
+run main 10 '*.ts'; expect 1 "long.ts: 13 code lines, was 12 (limit 10)"
+
+begin "a comment after a division is still a comment"
+{ echo 'const half = total / 2; /* a note'; echo 'that / runs on */'; echo 'const r = (a + b) / c /* one'; echo 'two */'; lines 10; } > long.ts
+git add -A; git commit -qm division; git branch -f main
+echo "new = 1" >> long.ts
+run main 10 '*.ts'; expect 1 "long.ts: 13 code lines, was 12 (limit 10)"
+
 begin "a blank line in a long file is no growth"
 { lines 6; echo; echo "   "; lines 6; } > "long$EXT"
 run main 10 "*$EXT"; expect 0

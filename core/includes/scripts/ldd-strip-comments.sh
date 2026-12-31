@@ -1,9 +1,26 @@
 # LINT_STRIP_AWK walks each line one character at a time. A quote opens a
 # string that a comment marker cannot end; single and double quotes close at
 # the end of the line, a backtick string (c and d) and a triple-quoted string
-# (hash) run on. A block comment may open after code and run on. The awk uses
-# substr and string compares only, so mawk, gawk and BSD awk read it alike.
+# (hash) run on. A block comment may open after code and run on. In the styles c
+# and d, a slash where a value starts opens a regular expression literal of
+# JavaScript when a closing slash is on the same line: a comment marker or a
+# quote inside it opens nothing. A slash after an operand is a division.
 LINT_STRIP_AWK='
+function starts_value(before) {
+  sub(/[ \t]+$/, "", before)
+  return before == "" || before ~ /[(,=:[!&|?{;~^%]$/ || before ~ /=>$/ ||
+    before ~ /(^|[^A-Za-z0-9_$.])(return|typeof|case|in|of|do|else|void|delete|throw|yield|await)$/
+}
+function regex_end(line, i, n,    j, c, in_class) {
+  for (j = i + 1; j <= n; j++) {
+    c = substr(line, j, 1)
+    if (c == "\\") j++
+    else if (c == "[") in_class = 1
+    else if (c == "]") in_class = 0
+    else if (c == "/" && !in_class) return j
+  }
+  return 0
+}
 BEGIN { bq = sprintf("%c", 96); sq = sprintf("%c", 39); dq = "\"" }
 {
   line = $0; out = ""; n = length(line); i = 1
@@ -29,6 +46,7 @@ BEGIN { bq = sprintf("%c", 96); sq = sprintf("%c", 39); dq = "\"" }
       two = substr(line, i, 2)
       if (two == "//") break
       if (two == "/*" || (style == "d" && two == "/+")) { inblock = 1; closer = (two == "/+") ? "+/" : "*/"; out = out " "; i += 2; continue }
+      if (ch == "/" && starts_value(out) && (end = regex_end(line, i, n))) { out = out substr(line, i, end - i + 1); i = end + 1; continue }
       if (ch == bq) { q = bq; out = out ch; i++; continue }
     }
     if (ch == dq || ch == sq) { q = ch; out = out ch; i++; continue }
