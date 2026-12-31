@@ -473,6 +473,9 @@ of an interface (or entries in a dispatch map), chosen once at the boundary, so
 downstream code *tells* the value what to do instead of asking what it is. One
 well-placed, exhaustive switch is not a defect; a duplicated one always is.
 
+A variant holds only the answers that are its own. An answer that another module owns
+stays in that module, in one table from variant to answer.
+
 ```python
 # ❌ the same discriminator in send.py, validate.py and retry.py
 match a.channel:
@@ -505,7 +508,7 @@ def parse_channel(raw: str) -> Channel:
 > second, `functools.singledispatch` third. A boolean parameter that selects a branch
 > is a Split Flag Argument candidate (P1).
 
-**Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
+**Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Move the Answer to Its Owner · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
 
 ### R12 — Mutation Discipline
 
@@ -680,7 +683,7 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R8** Does any module declare mutable state at module level? · Does deep code read a global config?
 - **R9** Does a docstring on a public symbol state WHAT instead of WHY? · Did behavior change silently under an existing doc?
 - **R10** Does every thread or task started in the diff have a provable exit path? · Does production code sleep?
-- **R11** Is the same discriminator inspected in more than one place? · Does a `case _:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors?
+- **R11** Is the same discriminator inspected in more than one place? · Does a `case _:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors? · Do the variants hold an answer that another module owns?
 - **R12** Does a method return an internal list, dict or set by reference? · Can a validated type be mutated around its constructor?
 - **R13** Can an error's text cross a trust boundary? · Does code above an adapter inspect an infrastructure error? · Is an error both logged and passed on, swallowed, or cancellation logged as a failure? · Is an error inspected by its text?
 - **House rules** Did the diff add a `# noqa`, `# ty: ignore` or `# type: ignore`, or edit `[tool.ruff]`, `[tool.ty]` or `[tool.mypy]`? · Does any `except` catch `Exception`, `BaseException` or nothing at all away from the process boundary, re-raise without `from`, or both log and raise? · Is any `bool` parameter positional? · Is any default a mutable literal or a call, or a `None` a method later guards? · Does any test import a `_private` name? · Does any fixture return the literal a test is about? · Does any public signature carry an unexplained `Any`, an `object`- or `Any`-valued container, or lack an annotation?

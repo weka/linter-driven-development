@@ -188,6 +188,12 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
    Violation: a module over the limit standing in for the whole slice, or a
    `# pylint: disable=too-many-lines` silencing the limit (the suppression row
    carries directives) — split it by role inside the package.
+   Report first a long file that the diff adds a function, a type or a constant to, also
+   when the file was long before the diff. Name the added code. When it is about another
+   subject, the finding is R4 Q7's: cite it there, and the file does not grow. When it
+   fits, the fix is Split the Container (`R4-code-placement.md`, The size check). List the groups
+   that the file holds, give the package its name and each file its name, and say which
+   file gets the added code. A change inside an existing function is not an addition.
 
 7. **Is any package over the file-count limit?**
    Detect-script: ldd-lint package-size --over-limit

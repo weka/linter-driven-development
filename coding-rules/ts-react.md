@@ -574,6 +574,9 @@ of an interface (or entries in a dispatch map), chosen once at the boundary, so
 downstream code *tells* the value what to do instead of asking what it is. One
 well-placed, exhaustive switch is not a defect; a duplicated one always is.
 
+A variant holds only the answers that are its own. An answer that another module owns
+stays in that module, in one table from variant to answer.
+
 ```tsx
 // ❌ the same discriminator in NotifyPanel.tsx, validateChannel.ts and alertsApi.ts
 function send(alert: Alert): Promise<void> {
@@ -623,7 +626,7 @@ function channelIcon(channel: Channel): ReactNode {
 > `isLoading`/`isError`/`isEmpty` triplets become a status union, and three or more
 > boolean props on one component is a Split Flag Argument candidate.
 
-**Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
+**Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Move the Answer to Its Owner · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
 
 ### R12 — Mutation Discipline
 
@@ -819,7 +822,7 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R8** Does any module declare mutable state at module level? · Does deep code read a global config?
 - **R9** Does a JSDoc on an exported symbol state WHAT instead of WHY? · Did behavior change silently under an existing doc?
 - **R10** Does every timer, subscription or fetch started in the diff have a provable exit path? · Does production code sleep?
-- **R11** Is the same discriminator inspected in more than one place? · Does a `default:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors?
+- **R11** Is the same discriminator inspected in more than one place? · Does a `default:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors? · Do the variants hold an answer that another module owns?
 - **R12** Does a method return an internal array, Map or Set by reference? · Can a validated type be mutated around its constructor?
 - **R13** Can an error's text cross a trust boundary? · Does code above an adapter inspect an infrastructure error? · Is an error both logged and passed on, swallowed, or cancellation logged as a failure? · Is an error inspected by its text?
 - **House rules** Did the diff add an `eslint-disable`, `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck` or `prettier-ignore`, or edit `eslint.config.*`, `tsconfig*.json` or `.prettierrc*`? · Does any `catch` swallow the error, both `console.error` and rethrow, or throw without its `cause`? · Does any public signature carry an `any`, an `as` or `!` outside the boundary parser, or an `object`- or `unknown`-valued container? · Is any props type, returned array or table mutable? · Is any component an arrow, a second component in a file, or defined inside another component's body? · Does any test `vi.mock` a module the repository owns, or reach for a test id where a role or a label would do? · Does any effect start a timer, subscription or fetch without a cleanup, fetch where a query hook would do, or disable `react-hooks/exhaustive-deps`?

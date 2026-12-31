@@ -94,3 +94,23 @@ switches the caller sets and the component unpicks — Split Flag Argument into 
 components, or one `variant: 'compact' | 'inline' | 'full'` union when the flags
 exclude each other. Full worked study including the strategy-map variant and the
 rejection counter-case: `../examples/anti-if-dispatch.md`.
+
+Who owns the answer: a ticket module opens one ticket for each build failure, and the
+queue depends on the failure.
+
+```typescript
+// build.ts: ❌ each failure names a queue of the ticket system
+const cacheFailure = { kind: 'cache', ticketQueue: 'infra' } as const
+const compileFailure = { kind: 'compile', ticketQueue: 'builds' } as const
+
+// tickets.ts: ✅ the owner keeps one table; the failures do not know about tickets
+const QUEUE_BY_FAILURE: Record<BuildFailure['kind'], string> = {
+  cache: 'infra',
+  compile: 'builds',
+}
+```
+
+A new queue name changes the ticket process, not the build, so the table belongs in
+`tickets.ts`. `retryPolicy` is the opposite case: it changes with the channel, so it
+stays on the variant. For a component, the owner of a color or a label is the view:
+keep the `Record` beside the component, not on the domain object.

@@ -436,6 +436,9 @@ of an interface (or entries in a dispatch map), chosen once at the boundary, so
 downstream code *tells* the value what to do instead of asking what it is. One
 well-placed, exhaustive switch is not a defect; a duplicated one always is.
 
+A variant holds only the answers that are its own. An answer that another module owns
+stays in that module, in one table from variant to answer.
+
 ```go
 // ❌ the same discriminator in send.go, validate.go and retry.go
 switch a.Channel {
@@ -461,7 +464,7 @@ func (k Kind) Channel() Channel          // the one switch, over Kind, closed by
 > linter, not by a `default` that returns "unknown kind" from deep inside the logic.
 > A boolean parameter that selects a branch is a Split Flag Argument candidate.
 
-**Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
+**Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Move the Answer to Its Owner · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
 
 ### R12 — Mutation Discipline
 
@@ -629,7 +632,7 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R8** Does any package declare mutable state at package level? · Does deep code read a global config?
 - **R9** Does a doc comment on an exported symbol state WHAT instead of WHY? · Did behavior change silently under an existing doc?
 - **R10** Does every goroutine started in the diff have a provable exit path? · Does production code sleep?
-- **R11** Is the same discriminator inspected in more than one place? · Does a `default:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors?
+- **R11** Is the same discriminator inspected in more than one place? · Does a `default:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors? · Do the variants hold an answer that another module owns?
 - **R12** Does a method return an internal slice or map by reference? · Can a validated type be mutated around its constructor?
 - **R13** Can an error's text cross a trust boundary? · Does code above an adapter inspect an infrastructure error? · Is an error both logged and passed on, swallowed, or cancellation logged as a failure? · Is an error inspected by its text?
 - **House rules** Did the diff add a `//nolint` or edit `.golangci.yaml`? · Is any error both logged and returned, or wrapped in a second style? · Does any package name collide with the standard library or a common import? · Does any exported name repeat its package? · Does every exported constructor have an `Example`? · Is any suite wrapping tests that share no setup? · Does any `defer` body branch? · Is the tree lint-green through the project's task, not a bare command?

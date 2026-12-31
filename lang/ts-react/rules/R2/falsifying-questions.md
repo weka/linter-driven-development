@@ -54,16 +54,22 @@
 5. **Does anything return or accept `undefined` or `null` as a value?**
    Detect-grep: `return (undefined|null)\s*(//.*)?$|^\s+return$`
    Detection: a bare `return` in a function with a return type counts; read each
-   hit's signature and the branch it sits in. Three verdicts:
+   hit's signature and the branch it sits in. Four verdicts:
    - the signature says `: X` and the body returns `null` or `undefined`: `tsc`
      rejects it under `strict`, so the hit arrives silenced — `as X`, a `!`, a
      `@ts-expect-error` — or as `-1`/`''`/`0`: R1 Q4's sentinel, cite it there;
    - the signature says `: X | undefined` and the `undefined` branch is a normal
      absence a caller expects — a `Map.get`, the first match of a `find`, an
-     optional property — and every caller narrows it: not a finding. `undefined` is
+     optional property — and every caller narrows it: not a finding,
+     unless the next verdict applies. `undefined` is
      TypeScript's declared absence, checked by `strict` at each call site; `null` is
      the wire's absence and stops at the boundary, where the parser maps it to
      `undefined` or to a domain value;
+   - the signature says `: X | undefined`, the function builds or classifies a value
+     from its argument, and its callers disagree: one skips `undefined` (a `filter`),
+     another throws on it. Name both callers. Separate Failure from Absence: a type
+     guard for the caller that skips, and a function that takes the narrowed type, or
+     throws, for the caller that needs the value. A lookup in stored data is exempt;
    - the signature says `: X | undefined` (or `| null`) and the branch is a failure
      — malformed input, a broken invariant, a `catch` that returns `null` and turns
      a network error into "not found" — or callers stack `?.`, `??` and `if (!x)`
@@ -74,7 +80,8 @@
    `.find`, and a component returning `null` to render nothing. `[X, boolean]` is
    never the fix: it is a comma-ok idiom with a TypeScript spelling.
    Violation: `null`/`undefined` returned where the signature promises a value;
-   `undefined` standing in for a failure; or a function guarding a parameter against
+   `undefined` standing in for a failure; one `undefined` that a caller skips and
+   another caller rejects; or a function guarding a parameter against
    `undefined` instead of the value being guaranteed by construction and by its type.
 
 6. **Does any call site pass `undefined` or `null` as a non-error argument?**

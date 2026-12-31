@@ -76,3 +76,22 @@ same constructor and `z.infer` its type; inside the domain the factory is enough
 `data as DeviceApiResponse`, `apiClient.get<Device>()` taken on faith and
 `as unknown as Device` are paths around the constructor: an assertion is not
 validation.
+
+One absence with two meanings: a report groups the build errors that are outages.
+
+```typescript
+// ❌ undefined means "skip it" for one caller and "a bug" for the other
+function outageKeyOf(e: BuildError): OutageKey | undefined
+
+const keys = errors.map(outageKeyOf).filter((k) => k !== undefined) // groupOutages
+
+const key = outageKeyOf(e) // createOutageReport
+if (key === undefined) throw new Error('not an outage')
+
+// ✅ the question is a type guard; the value needs the narrowed type
+function isOutage(e: BuildError): e is OutageError // the only home of the rule
+function outageKey(e: OutageError): OutageKey
+```
+
+`groupOutages` filters with `isOutage`. `createOutageReport` takes an `OutageError`, so
+`tsc` rejects any other error and no run-time check is necessary.

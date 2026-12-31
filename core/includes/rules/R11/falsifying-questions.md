@@ -22,8 +22,8 @@ Build each search over the language's source files (`{{.SrcGlob}}`).
    construction, and interface satisfaction gives the completeness proof a
    switch can't. The boundary exemption applies only when the output format
    belongs to a *different* package than the cased types — there, the finding is
-   limited to shrinking the switch to pure dispatch. Error-type matching and
-   decode/unmarshal of foreign types are not this pattern.
+   limited to shrinking the switch to pure dispatch, or to one value per case.
+   Error-type matching and decode/unmarshal of foreign types are not this pattern.
 
 3. **Does a default branch (or trailing `else`) handle "unknown kind" away from the boundary?**
    Detect: judgment
@@ -48,3 +48,20 @@ Build each search over the language's source files (`{{.SrcGlob}}`).
    score it (R1 scorecard); if LOW, the finding is the *extraction*, and the fix is
    Keep the Single Exhaustive Switch. An interface whose second implementation exists
    only in tests is an R6 violation, not a dispatch win.
+
+6. **Do the variants hold an answer that another module owns?**
+   Detect: judgment
+   Detection: for each type family in the scope (types that share a base, an interface
+   or a union, error types too), list the fields, properties and methods that two or more
+   variants set to different answers. A default on the base counts as one. For each,
+   find the readers and ask: whose change would change this answer? Strong leads: the
+   name contains the noun of another module (`ticketQueue` on a build failure),
+   all readers are in one other file or package, or an import exists only for this member.
+   Violation: another module's rules decide the answer, and you can name that module.
+   The fix is Move the Answer to Its Owner. Report the family once, with all its lines.
+   An answer that changes with the variant is not a finding, also when only another
+   module reads it. A finding of Q1 or Q2 must pass the same test: never propose a
+   member that this question would report. One table over a closed type in the owner's
+   module, with the default that the owner chose, is not a finding of Q1, Q2 or Q3.
+   Two or more sites that inspect a raw string or number stay one Q1 finding: list
+   every site, and parse the value once at the boundary.

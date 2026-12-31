@@ -165,7 +165,7 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R8** {{questions "rules/R8/falsifying-questions.md" 1 5}}
 - **R9** {{questions "rules/R9/falsifying-questions.md" 4 6}}
 - **R10** {{questions "rules/R10/falsifying-questions.md" 1 5}}
-- **R11** {{questions "rules/R11/falsifying-questions.md" 1 3 4}}
+- **R11** {{questions "rules/R11/falsifying-questions.md" 1 3 4 6}}
 - **R12** {{questions "rules/R12/falsifying-questions.md" 1 4}}
 - **R13** {{questions "rules/R13/falsifying-questions.md" 2 3 5 6}}
 - **House rules** {{reviews "handbook/H1/spelling.md"}} · {{reviews "handbook/H2/spelling.md"}} · {{reviews "handbook/house-rules.md"}}

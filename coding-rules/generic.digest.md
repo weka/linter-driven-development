@@ -47,7 +47,7 @@ Write each top-level function as a short list of named steps at one level of abs
 
 ### R4 — Code Placement
 
-Put code where a reader of the file name expects it. Test a private function through its public caller, and give a juicy helper type its own package with direct tests.
+Put code where the file name says, never in a file over the length limit. Test a private function through its caller. Give a juicy helper type its own package with direct tests.
 
 - **Moves:** Move to the Owner · Rename the Container · Split the Container · Demote (rung 1) · Promote to feature sub-package (rung 2) · Split the pure leaf out of an I/O package · Promote to domain package (rung 3) · Split policy from vocabulary during promotion · Move Method to the Envied Type
 - **Ask:** Does added code fit its function, type, file and package name?
@@ -96,10 +96,10 @@ Give each concurrent task an owner that stops it and waits for it, and guard sha
 
 ### R11 — Conditional Dispatch (Anti-IF)
 
-Switch on a value's kind at most once, exhaustively. A second switch on the same kind wants a polymorphic type, unless a consumer owns the output: then keep the switch as pure dispatch.
+Switch on a value's kind at most once, exhaustively. A second switch wants a polymorphic type. An answer that another module owns stays there, in one table from variant to value.
 
-- **Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
-- **Ask:** Is the same discriminator inspected in more than one place? · Does a default branch (or trailing `else`) handle "unknown kind" away from the boundary? · Inverse — is a NEW dispatch abstraction in the diff unearned?
+- **Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Move the Answer to Its Owner · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
+- **Ask:** Is the same discriminator inspected in more than one place? · Inverse — is a NEW dispatch abstraction in the diff unearned? · Do the variants hold an answer that another module owns?
 
 ### R12 — Mutation Discipline
 

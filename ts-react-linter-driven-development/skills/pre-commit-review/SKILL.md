@@ -325,7 +325,8 @@ once, now. The contract it spells out, kept whatever the scope:
   `Name enum strings`, `Extract Leaf Type` — and the skeptic's verdict and score follow
   the move in the same cell: `Introduce Parameter Object: Endpoint — skeptic REFUTED
   (score 1) → rename dial to Client.dial`. A verdict never replaces the move name with
-  its alternative, and a REFUTED finding keeps its own line under its category — the
+  its alternative. A split or a move keeps every file name the hunter gave, on that same
+  line. A REFUTED finding keeps its own line under its category — the
   hunter's evidence in the question's words, the move, the verdict — while its
   cheaper alternative ships as a second line under 🟢 Polish; a Polish line alone is
   a finding dropped, and the `Hunters:` count does not count it. A

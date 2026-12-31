@@ -423,6 +423,8 @@ ROOT=$(pwd)
 
 {{include "scripts/ldd-skipped.sh"}}
 
+{{include "scripts/ldd-strip-comments.sh"}}
+
 {{include "scripts/ldd-lint-langs.sh"}}
 
 # ---------- output ----------

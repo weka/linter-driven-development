@@ -100,6 +100,8 @@ Ladder step 2: `issues.new-from-merge-base: <base>` in the config.
 - `<rec>` holds `issues.new-from-merge-base: main`. When the plan copies `<rec>` into
   a project, set the value to the team's `<base>` for ladder step 2, and remove the
   key for ladder step 1.
+- An old long file can still grow: code added in the middle of it gives no finding.
+  Propose the growth check with this step (`file-growth.md`).
 - The cost: the CI checkout needs the history of the base branch, so it needs
   `fetch-depth: 0`. Tell the user that this fetches the full history, and the full
   history of each submodule too when the checkout fetches submodules.

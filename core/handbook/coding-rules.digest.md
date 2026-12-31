@@ -99,7 +99,7 @@ questions to answer before review.
 {{include "handbook/R11/digest.md"}}
 
 - **Moves:** {{moves "rules/R11-conditional-dispatch.md"}}
-- **Ask:** {{questions "rules/R11/falsifying-questions.md" 1 3 5}}
+- **Ask:** {{questions "rules/R11/falsifying-questions.md" 1 5 6}}
 
 ### R12 — Mutation Discipline
 

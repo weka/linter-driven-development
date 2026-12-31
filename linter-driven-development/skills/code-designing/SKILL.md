@@ -106,7 +106,7 @@ For each concept in the design, open the rule that owns the question and apply i
 | Rule | When designing, apply... |
 |------|--------------------------|
 | `../../rules/R1-primitive-obsession.md` | Which primitives become types — score every candidate with R1's juiciness scorecard; reject ceremony wrappers (over-abstraction trap). |
-| `../../rules/R2-self-validating-types.md` | Constructor-only entry, validation ownership, trusting composed values, null is not a value, no defensive checks in methods. |
+| `../../rules/R2-self-validating-types.md` | Constructor-only entry, validation ownership, trusting composed values, null is not a value, one absence has one meaning (a predicate for the caller that skips, a constructor that fails for the caller that needs the value), no defensive checks in methods. |
 | `../../rules/R3-storifying.md` | Plan orchestration functions as 3–5 named steps at one conceptual level; honest names for mutators. |
 | `../../rules/R4-code-placement.md` | WHERE each piece of code lives — first the subject test (does it fit the name of its function, type, file and package?), then for a helper type the placement ladder (internal helper → nested feature package → shared domain package when a second package imports it). |
 | `../../rules/R5-vertical-slice.md` | Package structure and naming: feature slices with roles inside, flatcase domain vocabulary, migration template. |
@@ -114,7 +114,7 @@ For each concept in the design, open the rule that owns the question and apply i
 | `../../rules/R7-test-placement.md` | The test plan per type: leaf types 100% unit coverage via public constructors, checked by a mutation run over the leaf's package; orchestrators integration-tested over real collaborators, never mutated. |
 | `../../rules/R8-no-globals.md` | Dependencies injected via constructors, cancellation passed down from callers, globals only at entry points. |
 | `../../rules/R10-concurrency-safety.md` | Every planned concurrent task gets an owner (stop + wait) and an exit path at construction time; shared state designed with its guard on one type — or designed away via handoff/confinement. |
-| `../../rules/R11-conditional-dispatch.md` | How each kind/variant family dispatches: behavior-heavy or open set → interface chosen once at the boundary; single-behavior variance → strategy map; single-site closed enum → one exhaustive switch (named enum per R1). |
+| `../../rules/R11-conditional-dispatch.md` | Who owns each answer that differs per variant: the variant, or the module whose change would change it (a table there). How each kind/variant family dispatches: behavior-heavy or open set → interface chosen once at the boundary; single-behavior variance → strategy map; single-site closed enum → one exhaustive switch (named enum per R1). |
 | `../../rules/R12-mutation-discipline.md` | Each type's mutation surface: constructors copy slice/map arguments; queries return copies or iterators, never internal references; no setters around validating constructors; query and modifier as separate methods. |
 | `../../rules/R13-error-invariants.md` | Each failure's owner and kind: bugs crash, expected failures are domain errors with a kind; one adapter per dependency classifies its failures; the edge maps kinds to public messages and logs once; secrets get a redacting type. |
 </rule_dispatch>
@@ -127,6 +127,7 @@ Before presenting the plan, verify against the rules (cite, don't restate):
 - [ ] Types are self-validating; composed types trusted, never re-validated (R2)
 - [ ] Orchestration planned as a story; most logic pushed into leaf types (R3, R7)
 - [ ] **Subject test done** for every planned type, public function and constant: a reader who sees only the file name expects it there. Code of another subject goes to the file that owns the subject, or to a new file named for it, not to the file where the work starts (R4, The subject test)
+- [ ] **Size check done** for every existing file that the plan adds code to: `bash <this skill dir>/../../scripts/ldd-lint.sh file-length --measure-held --root .` lists the files over the limit. Such a file gets no new code, also when the code fits its name. When a part of the new code is about the subject of that file, a new file beside it is not enough: the plan also gives the split. It is a proposal to the user, not work of this feature: the package, its files, and the file that gets the new code (R4, The size check)
 - [ ] **Placement decided** for every helper and type via the ladder — internal helper vs feature sub-package vs domain package — or the type is marked feature API (`../../rules/R4-code-placement.md`)
 - [ ] Every planned type with logic (a method with a branch or a loop) has its own placement line, with an R1 score. A private helper type is in the list too: a type that the plan does not list gets no score, so the next check cannot see it. A private function needs no line.
 - [ ] No helper type with R1 score ≥4 on rung 1. A type of the feature's public API is not a helper: it stays in the feature package at any score. Its constructor, a function that builds and returns it, stays beside it and is public, with direct tests. A private constructor that a public factory of the type calls is covered through that factory (R4). A pure leaf with R1 score ≥4 can sit in a package that also does I/O. Move it to rung 2 with R4's "Split the pure leaf out of an I/O package". Before you choose rung 2, search the other packages for the same logic. For a match, check if the other package would import the shared leaf. Weigh it with the maxim "a little copying is better than a little dependency". If it would, use rung 3. On rung 3, the other package imports the shared leaf. It deletes its copy only after its tests pass against the shared leaf. When it has no tests, write characterization tests first.
@@ -135,7 +136,7 @@ Before presenting the plan, verify against the rules (cite, don't restate):
 - [ ] Import direction strictly downward: leaf types ← sub-packages ← parent ← cmd/ (cycle-breaking move in `<package_decomposition>` in @refactoring's `reference.md` (`sed -n '/^<package_decomposition>/,/^<\/package_decomposition>/p; /^### Package decomposition/,$p'`))
 - [ ] Dependencies constructor-injected and validated; cancellation flows down; no new globals (R8, R2)
 - [ ] Every concurrent task has an owner and exit path; shared state guarded where it lives, or confined (R10)
-- [ ] Every kind/variant family has ONE dispatch owner — interface, strategy map, or a single exhaustive switch; no discriminator inspected in two places (R11)
+- [ ] Every kind/variant family has ONE dispatch owner — interface, strategy map, or a single exhaustive switch; no discriminator inspected in two places; no variant holds an answer that another module owns (R11)
 - [ ] Every validated type's mutation surface is closed: slice/map arguments copied in, internal collections never returned by reference, no unvalidated setters (R12)
 </design_checklist>
 
@@ -165,7 +166,8 @@ Placement Decisions (R4):
 - [type/helper] — R1 score N → rung K (<package path>) — <file>, about <its subject> — reason
 - [API type or its constructor] — R1 score N → feature API (<package path>) — <file>, about <its subject> — reason
 - [public function or constant on no type] — <file>, about <its subject> — reason
-One line for each planned type with logic, private helper types included. Each line has a number for the R1 score, a `feature API` line too. Only the line of a function or constant has none.
+- [long file] — N code lines, limit M → package <name>: <file> (<group>), <file> (<group>) — new code goes to <file>; the old code moves in a separate change
+One line for each file over the length limit whose subject the new code shares, also when the plan leaves that file as it is. One line for each planned type with logic, private helper types included. Each line has a number for the R1 score, a `feature API` line too. Only the line of a function or constant has none.
 
 Design Decisions:
 - [decision] — rationale, citing the owning rule

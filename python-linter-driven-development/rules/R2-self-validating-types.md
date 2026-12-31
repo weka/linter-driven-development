@@ -84,6 +84,36 @@ At a boundary that already uses pydantic, a `BaseModel` with `frozen=True` and f
 validators is the same type; inside the domain the dataclass is enough, and
 `model_construct()` anywhere outside a test is a path around the constructor.
 
+One absence with two meanings: a report groups the build errors that are outages.
+
+```python
+# ❌ None means "skip it" for one caller and "a bug" for the other
+def outage_key(error: BuildError) -> OutageKey | None: ...
+
+def group_outages(errors: list[BuildError]) -> dict[OutageKey, list[BuildError]]:
+    ...  # if (key := outage_key(e)) is not None: groups[key].append(e)
+
+class OutageReport:
+    def __init__(self, error: BuildError) -> None:
+        key = outage_key(error)
+        if key is None:
+            raise ValueError("not an outage")
+
+
+# ✅ the question and the value have their own functions
+def is_outage(error: BuildError) -> bool: ...  # the only home of the rule
+
+class OutageKey:
+    @classmethod
+    def of(cls, error: BuildError) -> "OutageKey":
+        if not is_outage(error):
+            raise ValueError(f"{error.target}: not an outage")
+        return cls(error.host)
+```
+
+`group_outages` filters with `is_outage`. `OutageReport` calls `OutageKey.of` and has
+no check of its own.
+
 ## Design guidance
 
 - **Constructors are the only entry.** `ParseX(raw)` for values built from
@@ -146,6 +176,16 @@ validators is the same type; inside the domain the dataclass is enough, and
   return an error instead. A failure result carries the error, not a value, so that
   position is exempt. Never pass None into a function; then functions do not
   check parameters for None.
+
+- **One absence has one meaning.** A function builds a value from its argument, and
+  gives no value when the argument does not qualify. One caller skips that argument.
+  Another caller reports an error, because there the argument must qualify. One result
+  then answers two questions: "does it qualify?" and "give me the value". Give each
+  question its own function. The predicate holds the rule. The constructor uses the
+  predicate and fails, so no caller writes that check. When the caller that skips also
+  calls the other one, pass it the value that it already has.
+  A lookup in stored data is different: the same argument can be there or not, so each
+  caller decides what a missing entry means.
 
 - **Absence is a value too.** An *optional* collaborator — a logger, a metrics sink,
   an event writer, a clock — is not a field that may be None with a guard in every
@@ -235,7 +275,9 @@ validators is the same type; inside the domain the dataclass is enough, and
   to fail.
 - **Separate Failure from Absence**: an error for failure, an explicit absence result
   for a missing value — never None standing in for either; see the sentinel move in
-  `R1-primitive-obsession.md`.
+  `R1-primitive-obsession.md`. When one caller skips the absent result and another
+  caller rejects it, split the function: a predicate for the first, a constructor that
+  fails for the second.
 - Forward design of new types: @code-designing. The primitive extraction that usually
   precedes this rule: `R1-primitive-obsession.md`.
 
@@ -292,14 +334,21 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
 5. **Does anything return or accept `None` as a value?**
    Detect-grep: `return None\s*(#.*)?$|^\s+return$`
    Detection: a bare `return` in a function that returns a value counts; read each
-   hit's signature and the branch it sits in. Three verdicts:
+   hit's signature and the branch it sits in. Four verdicts:
    - the signature says `-> X` and the body returns `None`: R1 Q4's sentinel, cite
      it there;
    - the signature says `-> X | None` and the `None` branch is a normal absence a
      caller expects — a lookup by key, the first match of a filter, a blank line in
-     a parser — and every caller narrows it: not a finding. `dict.get` versus
+     a parser — and every caller narrows it: not a finding,
+     unless the next verdict applies. `dict.get` versus
      `dict[k]` is the model; `X | None` is Python's declared absence, checked by
      ty at each call site;
+   - the signature says `-> X | None`, the function builds or classifies a value from
+     its argument, and its callers disagree: one skips `None` (a filter, an `if key :=
+     ...`), another raises on it or rejects it (`if key is None: raise`, `None in
+     keys`). Name both callers. Separate Failure from Absence: a predicate for the
+     caller that skips, and a constructor that raises for the caller that needs the
+     value. A lookup in stored data is exempt;
    - the signature says `-> X | None` and the `None` branch is a failure —
      malformed input, a broken invariant, an `except ...: return None` that turns an
      I/O error into "not found" — or callers stack `is None` guards because the
@@ -309,8 +358,9 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
    Exempt: `-> None` procedures, and the `None` result of a well-typed `.get`.
    `tuple[X, bool]` is never the fix: it is the Go idiom with a Python spelling.
    Violation: `None` returned where the signature promises a value; `None` standing
-   in for a failure; or a function `None`-checking a parameter instead of the value
-   being guaranteed by construction and by its annotation.
+   in for a failure; one `None` that a caller skips and another caller rejects; or a
+   function `None`-checking a parameter instead of the value being guaranteed by
+   construction and by its annotation.
 
 6. **Does any call site pass `None` as a non-error argument?**
    Detect-grep: `\(None[,)]|, None[,)]|=None[,)]`

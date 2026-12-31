@@ -47,6 +47,16 @@ entered, carrying context, instead of deep in an unrelated call stack.
   position is exempt. Never pass {{.Nil}} into a function; then functions do not
   check parameters for {{.Nil}}.
 
+- **One absence has one meaning.** A function builds a value from its argument, and
+  gives no value when the argument does not qualify. One caller skips that argument.
+  Another caller reports an error, because there the argument must qualify. One result
+  then answers two questions: "does it qualify?" and "give me the value". Give each
+  question its own function. The predicate holds the rule. The constructor uses the
+  predicate and fails, so no caller writes that check. When the caller that skips also
+  calls the other one, pass it the value that it already has.
+  A lookup in stored data is different: the same argument can be there or not, so each
+  caller decides what a missing entry means.
+
 - **Absence is a value too.** An *optional* collaborator — a logger, a metrics sink,
   an event writer, a clock — is not a field that may be {{.Nil}} with a guard in every
   method. The default is a named do-nothing value the constructor supplies, the field
@@ -99,7 +109,9 @@ entered, carrying context, instead of deep in an unrelated call stack.
   to fail.
 - **Separate Failure from Absence**: an error for failure, an explicit absence result
   for a missing value — never {{.Nil}} standing in for either; see the sentinel move in
-  `R1-primitive-obsession.md`.
+  `R1-primitive-obsession.md`. When one caller skips the absent result and another
+  caller rejects it, split the function: a predicate for the first, a constructor that
+  fails for the second.
 - Forward design of new types: @code-designing. The primitive extraction that usually
   precedes this rule: `R1-primitive-obsession.md`.
 

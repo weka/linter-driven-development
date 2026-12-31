@@ -116,6 +116,8 @@ fill_dir() {
 
 {{include "scripts/ldd-fixture.sh"}}
 
+{{include "scripts/ldd-strip-comments.sh"}}
+
 {{include "scripts/ldd-lint-langs.sh"}}
 
 {{include "scripts/ldd-lint-fakes.sh"}}

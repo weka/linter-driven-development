@@ -63,3 +63,19 @@ past the boundary. Adding SMS is one new type plus one case in `parseChannel` �
 existing files untouched, and each channel's behavior unit-tests as a leaf with
 literals. In a language without interfaces the same move is a class per variant
 with a shared base, or a dispatch table from name to variant object.
+
+Who owns the answer: a ticket module opens one ticket for each build failure, and the
+queue depends on the failure.
+
+```text
+# file "build": ❌ each failure names a queue of the ticket system
+CacheFailure:    ticketQueue = "infra"
+CompileFailure:  ticketQueue = "builds"
+
+# file "tickets": ✅ the owner keeps one table; the failures do not know about tickets
+queueOf = {CacheFailure: "infra", CompileFailure: "builds"}
+```
+
+A new queue name changes the ticket process, not the build, so the table belongs in
+`tickets`. The retry delay of a channel is the opposite case: it changes with the
+channel, so it stays on the variant.

@@ -411,6 +411,9 @@ of an interface (or entries in a dispatch map), chosen once at the boundary, so
 downstream code *tells* the value what to do instead of asking what it is. One
 well-placed, exhaustive switch is not a defect; a duplicated one always is.
 
+A variant holds only the answers that are its own. An answer that another module owns
+stays in that module, in one table from variant to answer.
+
 ```text
 # ❌ the same discriminator in send, validate and retry
 send(alert):
@@ -440,7 +443,7 @@ parseChannel(raw):                 # the ONE place the raw string is inspected
 > shared base. A boolean parameter that selects a branch is a Split Flag Argument
 > candidate.
 
-**Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
+**Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Move the Answer to Its Owner · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
 
 ### R12 — Mutation Discipline
 
@@ -578,7 +581,7 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R8** Does any package declare mutable state at package level? · Does deep code read a global config?
 - **R9** Does a doc comment on a public symbol state WHAT instead of WHY? · Did behavior change silently under an existing doc?
 - **R10** Does every concurrent task started in the diff have a provable exit path? · Does production code sleep?
-- **R11** Is the same discriminator inspected in more than one place? · Does a default branch (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors?
+- **R11** Is the same discriminator inspected in more than one place? · Does a default branch (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors? · Do the variants hold an answer that another module owns?
 - **R12** Does a method return an internal list or map by reference? · Can a validated type be mutated around its constructor?
 - **R13** Can an error's text cross a trust boundary? · Does code above an adapter inspect an infrastructure error? · Is an error both logged and passed on, swallowed, or cancellation logged as a failure? · Is an error inspected by its text?
 - **House rules** Did the diff add a suppression or edit the linter's configuration? · Is any error both logged and passed on, or caught broadly? · Does the diff add a tool, dependency or configuration file the repository did not already use? · Does the diff spell a fix in another language's idiom where this one has its own form?

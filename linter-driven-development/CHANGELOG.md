@@ -14,6 +14,26 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 - **The design plan and the refactoring name the file.** Each placement line gives the
   target file and its subject. A refactoring checks the file name before it writes an
   extraction.
+- **A long file gets no new code.** The design measures each file that the plan adds code
+  to. A file over the length limit gets a split plan: its name becomes a package, and
+  each group of its code becomes a file. The new code goes to the file of its group.
+  R5 question 6 reports a diff that adds code to such a file.
+- **The setup recommends a growth check for long files.** `check-file-growth.sh` fails when
+  a file over the length limit gets longer than on the base branch. The setup copies it into
+  the project, with a task and a CI step. A linter that reports new issues only misses this
+  growth.
+- **The recommended config checks tables and `return nil, nil`.** `exhaustive` also reports a
+  map that misses an enum value, and `nilnil` reports a function that returns no value and no
+  error.
+- **The setup recommends mypy's `exhaustive-match`** in a project that uses mypy. It reports a
+  `match` that misses an enum value.
+- **R11 asks who owns the answer.** A variant holds only the answers that change with
+  it. The new question 6 finds an answer that another module owns, for example a ticket
+  queue on a build error. The fix moves it to one table in the module that owns it. A
+  dispatch fix never adds such a member to a variant.
+- **R2 finds one absent result with two meanings.** A function builds a value from its
+  argument. One caller skips the absent result, and another caller reports an error for
+  it. Question 5 reports it, and the fix is a predicate and a constructor that fails.
 
 ### Fixed
 

@@ -19,16 +19,16 @@ critic):
 | Rule | Family | File | Hunt focus |
 |------|--------|------|------------|
 | R1 | types | `../../rules/R1-primitive-obsession.md` | domain concepts as raw primitives; sentinel returns; ceremony wrappers (inverse) |
-| R2 | types | `../../rules/R2-self-validating-types.md` | invalid-state construction; defensive re-checks; the missing value returned where a real value is expected |
+| R2 | types | `../../rules/R2-self-validating-types.md` | invalid-state construction; defensive re-checks; the missing value returned where a real value is expected; one absent result that a caller skips and another caller rejects |
 | R3 | structure | `../../rules/R3-storifying.md` | mixed abstraction levels; comments naming unextracted blocks |
 | R4 | structure | `../../rules/R4-code-placement.md` | code that does not fit the name of its function, type, file or package; helper visibility off the placement ladder |
-| R5 | structure | `../../rules/R5-vertical-slice.md` | horizontal layering; role-named packages; files over the length limit, directories over the file-count limit |
+| R5 | structure | `../../rules/R5-vertical-slice.md` | horizontal layering; role-named packages; files over the length limit, first the ones that the diff adds code to; directories over the file-count limit |
 | R6 | tests and dependencies | `../../rules/R6-test-only-interfaces.md` | interfaces whose only second implementer is a test double |
 | R7 | tests and dependencies | `../../rules/R7-test-placement.md` | tests reaching privates; success-or-error flag conditionals; wrong-rung tests; sleeps; untriaged mutation survivors on a leaf type |
 | R8 | tests and dependencies | `../../rules/R8-no-globals.md` | package-level state; library code manufacturing its own root cancellation |
 | R9 | documentation | `../../rules/R9-repo-brain.md` | orphan docs; broken doc edges (both directions); WHAT-comments on exported API; unwired root; bundle-contract breaks (missing frontmatter, index timestamps, log.md) |
 | R10 | tests and dependencies | `../../rules/R10-concurrency-safety.md` | async tasks without exit paths or owners; unguarded shared-state writes; production sleeps; decorative mutexes |
-| R11 | types | `../../rules/R11-conditional-dispatch.md` | one discriminator switched in ≥2 places; type switches in domain logic; unknown-kind defaults away from the boundary; flag arguments; unearned dispatch abstractions (inverse) |
+| R11 | types | `../../rules/R11-conditional-dispatch.md` | one discriminator switched in ≥2 places; type switches in domain logic; unknown-kind defaults away from the boundary; flag arguments; unearned dispatch abstractions (inverse); variants that hold an answer of another module |
 | R12 | types | `../../rules/R12-mutation-discipline.md` | internal slices/maps returned by reference; constructors aliasing caller collections; query/modifier hybrids; setters around validating constructors; ceremony copies (inverse) |
 | R13 | tests and dependencies | `../../rules/R13-error-invariants.md` | bugs returned as errors; error text crossing a trust boundary; infrastructure errors inspected above the adapter; secrets in error text or logs; log-and-return; branches on an error's text; untested translations (inverse: unearned kinds) |
 
@@ -251,6 +251,10 @@ finding on those lines and takes that finding's effort), as the report example b
   (`Introduce Parameter Object`, `Name the Container`, `Name enum strings`,
   `Extract Leaf Type`, `Introduce Null Object`); a paraphrase of the move belongs in the evidence, never in
   its place. The skeptic's verdict and score follow the move when one applies.
+- A move to another place keeps every name the hunter gave: the destination file, and for
+  a split the package, each of its files, and the file that gets the added code —
+  `Split the Container: build/ → labels, flags, query, errors; the new failure code goes
+  to build/errors now; the old code moves in a separate change, if you agree`. "Split it into a package" without the names is a finding cut short.
 - Effort carries over from the hunter (S/M/L).
 
 A count is never a finding. `R9 (46 findings)` or `R1 (8 findings): highlights …`

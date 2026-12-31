@@ -32,7 +32,8 @@ linters:
     - nestif            # R3 storifying: nesting depth
     - maintidx          # R3 storifying, R1 types: maintainability index
     - dupl              # R1 types: duplicated logic; a duplicated switch is R11
-    - exhaustive        # R11 conditional dispatch: missing enum cases
+    - exhaustive        # R11 conditional dispatch: missing enum cases, in a switch or a map
+    - nilnil            # R2 types: `return nil, nil` does not say what the absence means
     - gochecknoglobals  # R8 no globals
     - gochecknoinits    # R8 no globals
     - ireturn           # R6 test-only interfaces: a constructor that returns an interface
@@ -61,6 +62,10 @@ linters:
     dupl:
       threshold: 100
     exhaustive:
+      # A table with one entry per enum value is checked too: a new value without an
+      # entry fails.
+      # A golangci-lint that rejects mapliteral takes the older name, map.
+      check: [switch, mapliteral]
       # A default branch does not count as handling a case: every new case is
       # handled where the switch is.
       default-signifies-exhaustive: false

@@ -132,10 +132,33 @@ not know about tickets.
   subject owns is a subject, however short the helper is.
 - An entry point, or an adapter named for the two sides it connects, has the
   connection as its subject. Code that connects them fits there.
-- When the right file is over the length limit, put the new code in its own file
-  beside it. Propose the split of the old file as a separate change.
 - A layer or role name (`services`, `utils`) is the question of
   `R5-vertical-slice.md`. In a layered layout, ask about the file name.
+
+### The size check
+
+Before you add a function, a type or a constant to a file, compare the length of the
+file with the file-length limit (`R5-vertical-slice.md`, question 6). A file over the
+limit gets no new code, also when the new code fits its name. So does a file that the
+new code takes over the limit. Stop and design the split:
+
+1. Do the subject test. Code of another subject goes to its owner, and the long file
+   does not grow.
+2. The code fits the name → the subject is too large for one file. List what the file
+   holds, and group it by concern. Give each group one noun.
+3. The name of the file becomes the name of a package, and each group becomes a file in
+   it. A long `build` file becomes the package `build` with the files `errors`, `query`
+   and `flags`. A group that is itself over the limit becomes a sub-package. A file that
+   already has a package of its subject gives its groups to that package.
+4. Put the new code in the file of its group. Show the user the full list of files. The
+   old code moves in a separate change, and only when the user agrees.
+
+When the user does not agree to the package now, or cannot answer, make a new file beside
+the long one. Its name has the subject and the group, such as `build_errors`. A later
+split moves this file as it is.
+
+When the list has one group only, the file holds one large type or long functions. Use
+@refactoring: its routing for a long file has the steps.
 
 ### The placement ladder
 
@@ -202,7 +225,8 @@ package nested under its feature can hold a single type.
   (`R3-storifying.md`).
 - **Split the Container**: no honest name covers all → give each subject its own
   container. For a function, this is Extract Function (`R3-storifying.md`). For a
-  package, use the names from `R5-vertical-slice.md`.
+  package, use the names from `R5-vertical-slice.md`. A file over the length limit gets
+  the same move, although its name is honest: the size check gives the steps.
 - **Demote (rung 1)**: a helper exported from its parent only so tests can reach it →
   unexport it, delete the direct tests, cover it through the parent's public API.
 - **Promote to feature sub-package (rung 2)**: a juicy helper type that no second package

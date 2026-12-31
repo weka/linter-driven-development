@@ -51,3 +51,29 @@ func (s *UserService) CreateUser(ctx context.Context, u User) error {
     return s.repo.Save(ctx, u) // no checks — an invalid service cannot exist
 }
 ```
+
+One absence with two meanings: a report groups the build errors that are outages.
+
+```go
+// ❌ false means "skip it" for one caller and "a bug" for the other
+func OutageKeyOf(e BuildError) (OutageKey, bool)
+
+if key, ok := OutageKeyOf(e); ok { groups[key] = append(groups[key], e) } // groupOutages
+
+key, ok := OutageKeyOf(e) // NewOutageReport
+if !ok {
+    return OutageReport{}, errors.New("not an outage")
+}
+
+// ✅ the question and the value have their own functions
+func (e BuildError) IsOutage() bool // the only home of the rule
+
+func NewOutageKey(e BuildError) (OutageKey, error) {
+    if !e.IsOutage() {
+        return OutageKey{}, fmt.Errorf("%s: not an outage", e.Target)
+    }
+    return OutageKey{host: e.Host}, nil
+}
+```
+
+`NewOutageReport` returns the error of `NewOutageKey` and has no rule of its own.

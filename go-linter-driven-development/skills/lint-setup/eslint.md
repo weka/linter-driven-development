@@ -87,6 +87,8 @@ Ladder step 2, bulk suppressions (ESLint 9.24 or later):
 - The file lives in the repository, so CI and each teammate obey it with no other
   change. The `--suppress-all` run is an edit: it is a line of the plan, and it runs in
   step 6 after the config edits.
+- An old long file can still grow: the file holds one finding for it, at any length.
+  Propose the growth check with this step (`file-growth.md`).
 
 ## The strict file (ladder step 3)
 

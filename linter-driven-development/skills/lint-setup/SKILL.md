@@ -70,6 +70,8 @@ the review keeps the limits of the rules.
   of the doctor's rows. It holds the recipes per linter: the counts, the "new issues
   only" setup, the strict file, the superset check, the CI callers and the hooks.
   Read it when a step names it.
+- The growth reference: `<this skill dir>/file-growth.md`. It holds the check that stops
+  a long file from growing. Read it in step 3.
 - The research reference: `<this skill dir>/research.md`. Read it only when a step
   below sends you there.
 </paths>
@@ -182,6 +184,12 @@ the review keeps the limits of the rules.
    uses. If there is none, read the research reference, and find the maintained tool
    for the language. When the language has no maintained tool, tell the user that R7
    uses a check by hand, and add no row in step 5.
+7. **Find the growth check.** A length limit alone does not stop an old long file from
+   growing. Read the growth reference. It says what to look for, when to propose the
+   check, and the edits.
+8. **Find what the extra settings of the linter reference need.** The section "Settings
+   outside the doctor" of the linter reference, when it has one, names each setting of
+   another tool that holds one of the rules, and when to propose it.
 
 ## 3b. Map the error boundaries
 
@@ -406,6 +414,11 @@ the house convention for errors.
      that installs it and runs it over one leaf". Its choices
      are `recommended` and `off`, and the default is `recommended`. This row gets no
      record line, so the next setup asks again while the tool is missing.
+   - the growth check for long files (step 3.7), when the growth reference proposes it.
+     It gives the row, its choices and its default;
+   - each setting of step 3.8 that the project can use and does not have. Its choices
+     are `recommended` and `off`, the default is `recommended`, and it gets no record
+     line.
    - each proposal row of step 3b: the rule, the paths it is filled with and the
      files it leaves out, up to three `file:line` examples and the finding count.
      The I2 and I1 rows are the blocks the mapper wrote. Copy each block word for
@@ -469,7 +482,7 @@ the house convention for errors.
 ## 6. Show the edit plan, then edit
 
 1. **Show the full plan as one diff per file**: the linter configs, the tasks, the CI
-   and hook edits, the installs, the mutation task and its config, and the record.
+   and hook edits, the installs, the mutation task and its config, the growth check, and the record.
    Change no file that is not in the plan.
 2. Tasks: **never rename a task, and never change what an existing task does.** Add a
    task only where no task runs the linter in the agreed way. Give it a name that fits
@@ -592,7 +605,8 @@ infrastructure:
    task over one pure leaf of the project, and read the exit code. When the project has no pure leaf, run the
    version command of the tool. A run that did not execute is not a pass: name the
    cause.
-4. With a strict file, do the superset check of the linter reference. Say that it
+4. When the plan adds the growth check, do the verify step of the growth reference.
+5. With a strict file, do the superset check of the linter reference. Say that it
    checks the current tree only, and does not prove the superset for all code.
-5. Tell the user what changed, file by file, and the findings that remain at the
+6. Tell the user what changed, file by file, and the findings that remain at the
    agreed values. To fix them, the user can run `/ldd-quickfix`.
