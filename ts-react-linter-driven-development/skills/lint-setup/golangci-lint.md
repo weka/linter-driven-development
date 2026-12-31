@@ -87,6 +87,24 @@ value, run with `--enable-only <linter>`.
 Two limits stop a count early by default: 50 issues per linter and 3 issues with the
 same text. Both flags above turn them off. Never count without them.
 
+## Settings outside the doctor (step 3)
+
+**`exhaustive`, maps** (R11: a table that misses an enum value fails). `<rec>` checks
+switches only, because the name of the map value depends on the version. The older
+name is `map`, and the newer name is `mapliteral`. A version that does not know
+`mapliteral` stops with an error, and a newer version rejects `map` in
+`config verify`. Propose it when the project keeps such tables:
+
+- the setting: `linters.settings.exhaustive.check: [switch, <map value>]`. Find
+  `<map value>` with the version that the project pins. Put `mapliteral` in a copy of
+  the config, and run the linter on one package. When the run stops with
+  `invalid program element`, use `map`. When CI and the local version need different
+  names, propose nothing until they are the same version;
+- the count: run A with that setting, and count the `exhaustive` findings that name a
+  map;
+- the row, in plain words: "A map with one entry per enum value that misses a value —
+  not reported now; recommended: report it; 3 findings: ...".
+
 ## New issues only (steps 3 and 5)
 
 The forms a team may already use: `issues.new-from-merge-base`, `issues.new-from-rev`

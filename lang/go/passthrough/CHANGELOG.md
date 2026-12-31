@@ -22,9 +22,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   a file over the length limit gets longer than on the base branch. The setup copies it into
   the project, with a task and a CI step. A linter that reports new issues only misses this
   growth.
-- **The recommended config checks tables and `return nil, nil`.** `exhaustive` also reports a
-  map that misses an enum value, and `nilnil` reports a function that returns no value and no
-  error.
+- **The setup reports `return nil, nil` and incomplete tables.** The recommended config
+  enables `nilnil`, which reports a function that returns no value and no error. The setup
+  proposes the map check of `exhaustive`, with the name that the project's version accepts.
 - **R11 asks who owns the answer.** A variant holds only the answers that change with
   it. The new question 6 finds an answer that another module owns, for example a ticket
   queue on a build error. The fix moves it to one table in the module that owns it. A

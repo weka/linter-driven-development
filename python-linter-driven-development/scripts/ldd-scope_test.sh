@@ -622,6 +622,14 @@ run_scope "$dep/lib/x$(fx_ext)"
 expect_exit 0 && expect_has "nothing to review" && expect_has "skipped $dep/lib/x$(fx_ext) (" && ok
 finish
 
+begin "a scope of more than 20 skipped files only gives the count and the full list"
+mk_repo; dep=$(fx_dependency_dir); mkdir -p "$REPO/$dep/lib"
+for n in $(seq 1 23); do fx_comment_line > "$REPO/$dep/lib/x$n$(fx_ext)"; done; git_commit_repo
+run_scope "$dep/lib"
+expect_exit 0 && expect_has "nothing to review" && expect_has "skipped 23 file(s) in all, listed in $BUNDLE/scope-out/skipped.txt" \
+  && { (( $(wc -l < "$BUNDLE/scope-out/skipped.txt") == 23 )) || bad "skipped.txt does not name all 23"; } && ok
+finish
+
 begin "more than 20 skipped files print 20 names and the count of the rest"
 mk_repo; dep=$(fx_dependency_dir); mkdir -p "$REPO/$dep/lib"
 for n in $(seq 1 23); do fx_comment_line > "$REPO/$dep/lib/x$n$(fx_ext)"; done; git_commit_repo
@@ -937,6 +945,18 @@ printf 'package svc\n' > "$REPO/svc/b.go"
 git_commit_repo; with_siblings; run_scope --all
 expect_exit 0 && expect_has "1 skipped" && expect_has "ldd-scope: skipped node_modules/lib/x.py (" \
   && expect_file_has "$BUNDLE/scope-out/python/skipped.txt" "node_modules/lib/x.py" && ok
+fi
+finish
+
+begin "mixed repository: a group of skipped files only keeps its full list"
+if [[ -z "$SIBLINGS" ]]; then skip "no sibling plugin beside $PLUGIN_DIR"; else
+mkdir -p "$REPO/svc" "$REPO/node_modules/lib"
+for n in $(seq 1 23); do printf 'X = 1\n' > "$REPO/node_modules/lib/x$n.py"; done
+printf 'package svc\n' > "$REPO/svc/b.go"
+git_commit_repo; with_siblings; run_scope --all
+expect_exit 0 && expect_has "skipped 23 file(s) in all, listed in $BUNDLE/scope-out/python/skipped.txt" \
+  && { (( $(wc -l < "$BUNDLE/scope-out/python/skipped.txt") == 23 )) || bad "skipped.txt does not name all 23"; } \
+  && { [[ "$(ls "$BUNDLE/scope-out/python")" == skipped.txt ]] || bad "more than the list is left"; } && ok
 fi
 finish
 

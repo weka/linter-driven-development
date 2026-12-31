@@ -50,13 +50,15 @@ check is missing.
    directory of the project, for example `scripts/`.
 2. Add a task. `<base>` is the ref of the branch that the team merges into, for example
    `origin/main`. `--skip` leaves out the test files and the vendored directories: use
-   the names that the project uses. In a Taskfile:
+   the names that the project uses. `<pathspecs>` is one quoted pathspec for each source
+   extension that the project uses, for example `'*.go'`, or `'*.ts' '*.tsx' '*.js' '*.jsx'`.
+   A file with an extension that is not in the list is not checked. In a Taskfile:
 
    ```yaml
      lint-file-growth:
        desc: Fail when a source file over 450 code lines gets longer than on <base>
        cmds:
-         - bash scripts/check-file-growth.sh <base> 450 --skip '<test and vendored paths>' '*.go'
+         - bash scripts/check-file-growth.sh <base> 450 --skip '<test and vendored paths>' <pathspecs>
    ```
 
 3. Add a CI step that runs the task, beside the step that runs the linter. The check

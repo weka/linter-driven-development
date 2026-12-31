@@ -302,7 +302,7 @@ Hard residue: none. No plugin-name or command-prefix literal, golangci
 reference, source-file glob, nolint directive, scalar word or retired Go idiom is
 left in core/.
 
-Soft residue by token (155 lines):
+Soft residue by token (157 lines):
 
 | Token | Lines | Files |
 |---|---:|---:|
@@ -312,12 +312,12 @@ Soft residue by token (155 lines):
 | Go code fence | 12 | 1 |
 | struct | 7 | 5 |
 | func | 5 | 3 |
+| Go linter name | 4 | 1 |
 | go.mod | 4 | 3 |
-| Go linter name | 2 | 1 |
 | race detector | 2 | 2 |
 | sync. | 1 | 1 |
 
-Soft residue by file (155 lines):
+Soft residue by file (157 lines):
 
 | File | Lines | Tokens |
 |---|---:|---:|
@@ -332,12 +332,12 @@ Soft residue by file (155 lines):
 | `includes/rules/R11/falsifying-questions.md` | 6 | 1 |
 | `examples/anti-if-dispatch.md` | 5 | 1 |
 | `skills/code-designing/SKILL.md` | 5 | 1 |
+| `skills/lint-setup/golangci-lint.md` | 5 | 2 |
 | `setup/golangci.yaml` | 4 | 2 |
 | `skills/refactoring/reference.md` | 4 | 1 |
 | `skills/testing/SKILL.md` | 4 | 1 |
 | `includes/handbook/R6/example.md` | 3 | 1 |
 | `includes/skills/documentation/reference/doc-comment-menus.md` | 3 | 1 |
-| `skills/lint-setup/golangci-lint.md` | 3 | 2 |
 | `includes/handbook/R11/example.md` | 2 | 1 |
 | `includes/rules/R10/falsifying-questions.md` | 2 | 2 |
 | `includes/scripts/ldd-doctor-skip-cases.sh` | 2 | 1 |

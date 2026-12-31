@@ -92,6 +92,8 @@
 #   ldd-scope[<id> via <plugin>]: <n> files bundled, … → <bundle>
 #   ldd-scope[<id>]: <n> files excluded: no language block matched (.<ext>)
 #   ldd-scope: <g> language groups (<ids>), <x> excluded → <dir>
+#   when skipping leaves nothing to review, stderr also gives the count and the
+#   list: "ldd-scope: skipped <s> file(s) in all, listed in <dir>/skipped.txt"
 # An empty scope writes no bundle and prints "ldd-scope: nothing to review";
 # the caller reports that, never a clean verdict.
 #
@@ -393,13 +395,21 @@ name_skipped() {
     END { if (NR > max) printf "%s: skipped %d more file(s)\n", me, NR - max }' "$SKIPPED" >&2
 }
 
+# keep_skipped <dir> — removes what a plugin left there for a group it does not
+# review, but keeps the list of the skipped files
+keep_skipped() {
+  [[ -f "$1/skipped.txt" ]] || { rm -rf "$1"; return; }
+  find "$1" -mindepth 1 -maxdepth 1 ! -name skipped.txt -exec rm -rf {} +
+}
+
 # bundle_here <id> <out> — the group reviewed by this plugin; exit 1 when the
-# block's exclusions leave nothing
+# block's exclusions leave nothing: <out> then holds only skipped.txt
 bundle_here() {
   GROUP_ID="$1"
   lang_configure "$1" || return 2
   local files=() f reason n_skipped=0
   : > "$SKIPPED"
+  rm -f "$2/skipped.txt"
   while IFS= read -r f; do
     if reason=$(skip_reason "$f"); then
       printf '%s\t%s\n' "$f" "$reason" >> "$SKIPPED"
@@ -409,7 +419,12 @@ bundle_here() {
     fi
   done < <(group_files "$1")
   name_skipped
-  (( ${#files[@]} > 0 )) || return 1
+  if (( ${#files[@]} == 0 )); then
+    (( n_skipped > 0 )) || return 1
+    mkdir -p "$2" && cp "$SKIPPED" "$2/skipped.txt" \
+      && echo "$SCRIPT_NAME: skipped $n_skipped file(s) in all, listed in $2/skipped.txt" >&2
+    return 1
+  fi
   SKIPPED_NOTE=""
   (( n_skipped > 0 )) && SKIPPED_NOTE="$n_skipped skipped, "
   write_bundle "$2" "${files[@]}"
@@ -487,7 +502,7 @@ for id in $GROUP_IDS; do
           1) note="$dedicated found nothing to review in this group" ;;
           2) [[ -f "$dir/scripts/ldd-scope.sh" ]] && note="$dedicated at $dir could not take the group" || note="$dedicated has no review scripts" ;;
         esac
-        rm -rf "$OUT/$id"
+        keep_skipped "$OUT/$id"
       fi
     else
       note="$(plugin_absence_reason "$dedicated")"
@@ -500,7 +515,7 @@ for id in $GROUP_IDS; do
       body=$(summary_body "$bundle")
       [[ -n "$note" ]] && note="$note; reviewed here"
     else
-      rm -rf "$OUT/$id"
+      keep_skipped "$OUT/$id"
       note="${note:+$note; }nothing to review after this block's exclusions"
       n_excluded=$((n_excluded + 1))
       printf '%s\t-\t-\t-\t%s\n' "$id" "$note" >> "$OUT/groups.txt"
@@ -520,7 +535,7 @@ for id in $GROUP_IDS; do
         1) note="${note:+$note; }$GENERIC_PLUGIN found nothing to review in this group" ;;
         *) note="${note:+$note; }$GENERIC_PLUGIN at $dir could not take the group" ;;
       esac
-      rm -rf "$OUT/$id"
+      keep_skipped "$OUT/$id"
     fi
   fi
   # 4. nobody: the group is excluded, every file named

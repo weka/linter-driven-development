@@ -57,7 +57,7 @@ table in `../../agents/lint-fixer.md` — keep them consistent.)
 | `nestif` | `../../rules/R3-storifying.md` |
 | `maintidx` | `../../rules/R3-storifying.md` + `../../rules/R1-primitive-obsession.md` |
 | `dupl` | `../../rules/R1-primitive-obsession.md` (extract shared type/logic); duplicated blocks that switch on the same kind/type discriminator → `../../rules/R11-conditional-dispatch.md` |
-| `exhaustive` (missing enum cases, in a switch or a map) | `../../rules/R11-conditional-dispatch.md` — handle the case at the single dispatch site; a second switch appearing is the R11 violation itself |
+| `exhaustive` (missing enum cases in a switch, and in a map where the repository turns that on) | `../../rules/R11-conditional-dispatch.md` — handle the case at the single dispatch site; a second switch appearing is the R11 violation itself |
 | revive `file-length-limit`; `scripts/ldd-lint.sh file-length`, `package-size` and `check-file-growth.sh` findings | `../../rules/R5-vertical-slice.md` — mechanics in `<file_and_package_routing>`, `sed -n '/^## File and package routing/,/^## Preparatory mode/p'` over this skill's `reference.md` |
 | `nilnil` | `../../rules/R2-self-validating-types.md` — Separate Failure from Absence: a named result for the absence, or an error when the caller needs the value |
 | `gochecknoglobals` / `gochecknoinits` | `../../rules/R8-no-globals.md` |

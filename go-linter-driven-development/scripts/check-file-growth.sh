@@ -13,7 +13,8 @@
 #   <max>         the limit, in code lines. A blank line and a line that holds only
 #                 a comment do not count
 #   --skip <ERE>  leaves out each path that matches, such as test files
-#   <pathspec>    the source files, such as '*.go', from the current directory
+#   <pathspec>    the source files, one pathspec for each source extension, such as
+#                 '*.go', from the current directory
 #
 # A file with a generated-code marker in its first 5 lines is left out. The files
 # of the working tree are measured, also the files that git does not track yet.
