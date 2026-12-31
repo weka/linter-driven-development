@@ -63,3 +63,33 @@ the constructor is a `parse` classmethod that normalises and then constructs, so
 At a boundary that already uses pydantic, a `BaseModel` with `frozen=True` and field
 validators is the same type; inside the domain the dataclass is enough, and
 `model_construct()` anywhere outside a test is a path around the constructor.
+
+One absence with two meanings: a report groups the build errors that are outages.
+
+```python
+# ❌ None means "skip it" for one caller and "a bug" for the other
+def outage_key(error: BuildError) -> OutageKey | None: ...
+
+def group_outages(errors: list[BuildError]) -> dict[OutageKey, list[BuildError]]:
+    ...  # if (key := outage_key(e)) is not None: groups[key].append(e)
+
+class OutageReport:
+    def __init__(self, error: BuildError) -> None:
+        key = outage_key(error)
+        if key is None:
+            raise ValueError("not an outage")
+
+
+# ✅ the question and the value have their own functions
+def is_outage(error: BuildError) -> bool: ...  # the only home of the rule
+
+class OutageKey:
+    @classmethod
+    def of(cls, error: BuildError) -> "OutageKey":
+        if not is_outage(error):
+            raise ValueError(f"{error.target}: not an outage")
+        return cls(error.host)
+```
+
+`group_outages` filters with `is_outage`. `OutageReport` calls `OutageKey.of` and has
+no check of its own.

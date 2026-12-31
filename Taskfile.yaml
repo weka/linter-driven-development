@@ -46,7 +46,7 @@ tasks:
               - linter-driven-development
               - python-linter-driven-development
               - ts-react-linter-driven-development
-            SCRIPT: [check-repo-brain, ldd-scope, ldd-detect, ldd-lint, ldd-ledger]
+            SCRIPT: [check-repo-brain, ldd-scope, ldd-detect, ldd-lint, ldd-ledger, check-file-growth]
         task: test-gate:script
         vars:
           PLUGIN: '{{.ITEM.PLUGIN}}'

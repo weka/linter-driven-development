@@ -111,6 +111,11 @@ fx_comment_line() { case "$FX_GLOB" in *.py) printf '# added by the test\n' ;; *
 # fx_ext — the row's source suffix, for files the cases create
 fx_ext() { printf '%s' "${FX_GLOB#\*}"; }
 
+# fx_dependency_dir — a folder the row's language block never reviews
+fx_dependency_dir() { case "$FX_GLOB" in *.go|*.d) printf 'vendor' ;; *) printf 'node_modules' ;; esac; }
+# fx_has_output_dirs — the row's block takes build/ for build output unless git keeps it
+fx_has_output_dirs() { [[ "$FX_GLOB" == "*.py" || "$PLUGIN_DIR" == */ts-react-* ]]; }
+
 # ========================= single-language cases =========================
 run_row_cases() {
 
@@ -190,6 +195,63 @@ expect_exit 0 && expect_has "4 listed not bundled" \
   && { grep -q "^services/gen$(fx_ext) (not bundled: generated)$" "$BUNDLE/scope-out/files.txt" || bad "generated file not listed as generated"; } \
   && { [[ ! -d "$BUNDLE/scope-out/scope/services" ]] || bad "a not-bundled file was written under scope/"; } && ok
 finish
+
+begin "a tracked file under build/ is reviewed, never taken for build output"
+mk_repo; mkdir -p "$REPO/build/pkg"; fx_comment_line > "$REPO/build/pkg/kept$(fx_ext)"; git_commit_repo
+printf '\n' >> "$REPO/build/pkg/kept$(fx_ext)"; fx_comment_line >> "$REPO/build/pkg/kept$(fx_ext)"
+fx_comment_line > "$REPO/build/pkg/fresh$(fx_ext)"
+run_scope
+expect_exit 0 && expect_not "skipped" \
+  && expect_file_has "$BUNDLE/scope-out/files.txt" "build/pkg/kept$(fx_ext)" \
+  && expect_file_has "$BUNDLE/scope-out/files.txt" "build/pkg/fresh$(fx_ext)" \
+  && expect_file_has "$BUNDLE/scope-out/diff.patch" "build/pkg/kept$(fx_ext)" && ok
+finish
+
+begin "a file under a dependency folder is skipped by name, never silently"
+mk_repo; dep=$(fx_dependency_dir); mkdir -p "$REPO/$dep/lib"; fx_comment_line > "$REPO/$dep/lib/x$(fx_ext)"; git_commit_repo
+run_scope "$FX_SRC_FILE" "$dep/lib/x$(fx_ext)"
+expect_exit 0 && expect_has "1 skipped" && expect_has "ldd-scope: skipped $dep/lib/x$(fx_ext) (" \
+  && expect_file_has "$BUNDLE/scope-out/skipped.txt" "$dep/lib/x$(fx_ext)" \
+  && expect_file_not "$BUNDLE/scope-out/files.txt" "$dep/lib/x$(fx_ext)" && ok
+finish
+
+begin "a scope of skipped files only names them and prints nothing to review"
+mk_repo; dep=$(fx_dependency_dir); mkdir -p "$REPO/$dep/lib"; fx_comment_line > "$REPO/$dep/lib/x$(fx_ext)"; git_commit_repo
+run_scope "$dep/lib/x$(fx_ext)"
+expect_exit 0 && expect_has "nothing to review" && expect_has "skipped $dep/lib/x$(fx_ext) (" && ok
+finish
+
+begin "a scope of more than 20 skipped files only gives the count and the full list"
+mk_repo; dep=$(fx_dependency_dir); mkdir -p "$REPO/$dep/lib"
+for n in $(seq 1 23); do fx_comment_line > "$REPO/$dep/lib/x$n$(fx_ext)"; done; git_commit_repo
+run_scope "$dep/lib"
+expect_exit 0 && expect_has "nothing to review" && expect_has "skipped 23 file(s) in all, listed in $BUNDLE/scope-out/skipped.txt" \
+  && { (( $(wc -l < "$BUNDLE/scope-out/skipped.txt") == 23 )) || bad "skipped.txt does not name all 23"; } && ok
+finish
+
+begin "more than 20 skipped files print 20 names and the count of the rest"
+mk_repo; dep=$(fx_dependency_dir); mkdir -p "$REPO/$dep/lib"
+for n in $(seq 1 23); do fx_comment_line > "$REPO/$dep/lib/x$n$(fx_ext)"; done; git_commit_repo
+run_scope --all
+expect_exit 0 && expect_has "23 skipped" && expect_has "skipped 3 more file(s)" \
+  && { (( $(wc -l < "$BUNDLE/scope-out/skipped.txt") == 23 )) || bad "skipped.txt does not name all 23"; } && ok
+finish
+
+if fx_has_output_dirs; then
+begin "a file under build/ that git ignores is skipped with the reason"
+mk_repo; mkdir -p "$REPO/build"; fx_comment_line > "$REPO/build/out$(fx_ext)"; printf 'build/\n' > "$REPO/.gitignore"; git_commit_repo
+run_scope "$FX_SRC_FILE" "build/out$(fx_ext)"
+expect_exit 0 && expect_has "skipped build/out$(fx_ext) (build output that git ignores)" \
+  && expect_file_not "$BUNDLE/scope-out/files.txt" "build/out" && ok
+finish
+
+begin "outside git a file under build/ is skipped with the reason"
+mk_repo; mkdir -p "$REPO/build"; fx_comment_line > "$REPO/build/out$(fx_ext)"
+run_scope --all
+expect_exit 0 && expect_has "skipped build/out$(fx_ext) (build output folder, no git to ask)" \
+  && expect_file_not "$BUNDLE/scope-out/files.txt" "build/out" && ok
+finish
+fi
 
 begin "--out refuses a directory that is not empty (exit 2)"
 mk_repo; git_commit_repo
@@ -473,6 +535,29 @@ else
   check_other_group && ok
   finish
 fi
+
+begin "mixed repository: a file that a sibling plugin skips is named too"
+if [[ -z "$SIBLINGS" ]]; then skip "no sibling plugin beside $PLUGIN_DIR"; else
+mkdir -p "$REPO/svc" "$REPO/node_modules/lib"
+printf '# a comment\nX = 1\n' | tee "$REPO/svc/a.py" > "$REPO/node_modules/lib/x.py"
+printf 'package svc\n' > "$REPO/svc/b.go"
+git_commit_repo; with_siblings; run_scope --all
+expect_exit 0 && expect_has "1 skipped" && expect_has "ldd-scope: skipped node_modules/lib/x.py (" \
+  && expect_file_has "$BUNDLE/scope-out/python/skipped.txt" "node_modules/lib/x.py" && ok
+fi
+finish
+
+begin "mixed repository: a group of skipped files only keeps its full list"
+if [[ -z "$SIBLINGS" ]]; then skip "no sibling plugin beside $PLUGIN_DIR"; else
+mkdir -p "$REPO/svc" "$REPO/node_modules/lib"
+for n in $(seq 1 23); do printf 'X = 1\n' > "$REPO/node_modules/lib/x$n.py"; done
+printf 'package svc\n' > "$REPO/svc/b.go"
+git_commit_repo; with_siblings; run_scope --all
+expect_exit 0 && expect_has "skipped 23 file(s) in all, listed in $BUNDLE/scope-out/python/skipped.txt" \
+  && { (( $(wc -l < "$BUNDLE/scope-out/python/skipped.txt") == 23 )) || bad "skipped.txt does not name all 23"; } \
+  && { [[ "$(ls "$BUNDLE/scope-out/python")" == skipped.txt ]] || bad "more than the list is left"; } && ok
+fi
+finish
 
 begin "a file with no extension is named as not reviewed, and a dotted directory is no extension"
 mk_mixed_repo; mixed_change_other

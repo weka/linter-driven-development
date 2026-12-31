@@ -10,7 +10,9 @@
 #   lang_configure <id> sets the variables below for that id; "custom" is the
 #                       --glob override, reviewed with this block's defaults;
 #                       exit 2 for an id this block has no row for
-#   LANG_EXCLUDE_RE     ERE over a relative path: directories never in scope
+#   LANG_EXCLUDE_RE     ERE over a relative path: never reviewed
+#   LANG_OUTPUT_RE      ERE over a relative path: build output unless git keeps the
+#                       file; empty when the language has no such folder
 #   LANG_SUPPRESS_RE    ERE: a lint-suppression directive on a source line
 #   LANG_COMMENT_RE     ERE: a source line that carries a comment
 #   LANG_DIRECTIVE_RE   ERE: a comment line that is a directive, not prose
@@ -20,7 +22,8 @@ LANG_NATIVE="python custom"
 
 lang_configure() {
   case "$1" in python|custom) ;; *) return 2 ;; esac
-  LANG_EXCLUDE_RE='(^|/)(\.venv|venv|\.git|node_modules|__pycache__|\.tox|build|dist)/'
+  LANG_EXCLUDE_RE='(^|/)(\.venv|venv|\.git|node_modules|__pycache__|\.tox)/'
+  LANG_OUTPUT_RE='(^|/)(build|dist)/'
   LANG_SUPPRESS_RE='#\s*(noqa|pylint:\s*disable|type:\s*ignore|ty:\s*ignore)'
   LANG_COMMENT_RE='(#|""")'
   LANG_DIRECTIVE_RE='#\s*(noqa|type:|ty:|pragma|fmt:|pylint:|ruff:|isort:|!)|>>>'

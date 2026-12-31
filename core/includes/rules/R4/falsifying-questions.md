@@ -56,3 +56,20 @@ directory, or whatever the repository uses).
    on all local data, for a free function) and the foreign type is yours to extend —
    Move Method to the Envied Type, then re-place via the ladder. A function that
    merely *reads* a foreign DTO once to adapt it at a boundary is not envy.
+
+7. **Does added code fit its function, type, file and package name?**
+   Detect: judgment
+   Detection: list each function, type, constant, field and import that the diff
+   adds. In a whole-repository review, list the names that each file declares. For
+   each one, say its subject in one noun, then read the names of its function,
+   type, file and package. Ask at each level: would a reader who sees only this name
+   expect this code here? Strong leads: a name that
+   contains the noun of another file (`ticketSummaryMax` in `build`), a constant that
+   copies a limit of another file, an import that only the added code uses.
+   Violation: "no" at one level, and you can name the better place or the better name.
+   Give the container's name, the code that does not fit, and that better place or
+   name: the fix is Move to the Owner, Rename the Container or Split the Container.
+   With no better place or name there is no finding. Report code of one subject in one
+   file once, with all its lines. A private helper with no subject of its own is not a
+   finding, and code that connects two sides in an entry point or in an adapter named
+   for them is not one. A layer or role name is Q3's finding or R5 Q1's.

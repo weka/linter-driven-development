@@ -34,3 +34,19 @@ newUserService(repo):
 UserService.createUser(user):
     return repo.save(user)   # no checks — an invalid service cannot exist
 ```
+
+One absence with two meanings: a report groups the build errors that are outages.
+
+```text
+# ❌ "no key" means "skip it" for one caller and "a bug" for the other
+outageKeyOf(error):  return a key, or {{.Nil}} when the error is not an outage
+groupOutages(errors):    key = outageKeyOf(e);  if key is {{.Nil}}: skip e
+newOutageReport(error):  key = outageKeyOf(error);  if key is {{.Nil}}: fail "not an outage"
+
+# ✅ the question and the value have their own functions
+isOutage(error):     return true or false        # the only home of the rule
+newOutageKey(error): if not isOutage(error): fail "not an outage"
+                     return the key
+groupOutages(errors):    for each e where isOutage(e): use newOutageKey(e)
+newOutageReport(error):  key = newOutageKey(error)      # no check here
+```

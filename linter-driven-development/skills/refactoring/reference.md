@@ -19,13 +19,13 @@ from there, never from memory:
 | Extract Function (named after the comment), Early Returns, Honest Rename, Extract Leaf Type | `../../rules/R3-storifying.md` |
 | Replace Primitive with Domain Type, Extract Collection Type, Replace Sentinel with Declared Absence, Name enum strings, Introduce Parameter Object, Name the Container, Over-abstraction rejection | `../../rules/R1-primitive-obsession.md` |
 | Add validating constructor, Hoist method checks, Delete re-validation, Separate Failure from Absence, Introduce Null Object (optional collaborator) | `../../rules/R2-self-validating-types.md` |
-| Demote helper (rung 1), Promote to feature/domain package (rungs 2–3), Split the pure leaf out of an I/O package, Split policy from vocabulary | `../../rules/R4-helper-placement.md` |
+| Move to the Owner, Rename the Container, Split the Container, Demote helper (rung 1), Promote to feature/domain package (rungs 2–3), Split the pure leaf out of an I/O package, Split policy from vocabulary | `../../rules/R4-code-placement.md` |
 | Slice out a feature, Rename layer files by role, Split a generic package by owner | `../../rules/R5-vertical-slice.md` |
 | Delete the Test Seam, Rewrite test around real collaborators, Delete the double | `../../rules/R6-test-only-interfaces.md` |
 | Move test down a rung, Split Success and Error Tables, Kill the surviving mutant, Replace sleep with synchronization | `../../rules/R7-test-placement.md` |
 | Extract Clean Island, Push Global Up One Level, Replace Import-Time Initialization with a Constructor, Pass Cancellation Down | `../../rules/R8-no-globals.md` |
 | Inject the Exit Path, Make Concurrent Work Joinable, Extract Synchronized Owner, Replace Sleep with Cancellable Wait, Delete Unearned Guards | `../../rules/R10-concurrency-safety.md` |
-| Replace Duplicated Switch with Interface Dispatch, Replace If-Chain with Strategy Map, Introduce Null Object, Split Flag Argument, Keep the Single Exhaustive Switch | `../../rules/R11-conditional-dispatch.md` |
+| Replace Duplicated Switch with Interface Dispatch, Replace If-Chain with Strategy Map, Move the Answer to Its Owner, Introduce Null Object, Split Flag Argument, Keep the Single Exhaustive Switch | `../../rules/R11-conditional-dispatch.md` |
 | Copy on the Way In, Copy on the Way Out / Encapsulate Collection, Separate Query from Modifier, Remove Setting Method, Split Variable | `../../rules/R12-mutation-discipline.md` |
 | Parallel Change, Move Function into the adapter, Extract Gateway, Introduce a Redacting Type, Map at the Edge, Replace Error with Crash, Log at the Owner | `../../rules/R13-error-invariants.md` |
 
@@ -72,6 +72,7 @@ decomposition): "Multi-rule procedures", below.
 |---|---|
 | Multiple juicy types | Route to @code-designing — one API type per file; each juicy helper to rung 2 of R4 (juiciness per R1) |
 | Single god type (>15 methods) | `reference.md` → god-object decomposition, then @code-designing for the composition |
+| Several concerns under one honest name | Split the Container: the file name becomes a package, and each concern a file in it (R4, The size check) |
 | Long functions, few types | Storify → extract functions (R3) |
 
 <package_decomposition>
@@ -243,7 +244,9 @@ Spans R3 × R1 × R2 × R4. Apply least-invasive first; re-run the linter after 
    accumulated state) or named behavior runs on a primitive. Score the candidate with
    R1's scorecard *before* creating it; the new type gets a validating constructor
    per R2. Worked pair of moves 1+4: `../../examples/storify-leaf-type.md`.
-5. **Place it** (R4) — the ladder decides where the extraction lands: internal
+5. **Place it** (R4) — before you write the extraction, do the subject test: it goes to
+   the file whose name covers its subject, not by default to the file it came from. For
+   a helper type, the ladder then decides the package: internal
    helper, nested feature package, or shared domain package when a second package
    imports it.
 

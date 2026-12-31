@@ -248,4 +248,5 @@ The decision test, two questions in order:
 1. *Why am I switching on type and unpacking fields?* → the behavior wants to live
    on the types (R11).
 2. *Does the types' package own this output format?* → yes: interface method, the
-   switch dies. No: thin dispatch switch, and the boundary earns its keep.
+   switch dies. No: thin dispatch switch, or a table with one value per variant, in
+   the package that owns the format.

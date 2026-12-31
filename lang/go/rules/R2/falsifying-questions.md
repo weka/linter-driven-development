@@ -33,8 +33,15 @@
    type.
 
 5. **Does anything return or accept nil as a value?**
-   Detect-grep: `return nil$|return nil, nil`
-   Detection: exempt `return nil, err` and `return val, nil`.
+   Detect-grep: `return nil$|return nil, nil|return ([[:alnum:]_.]+[{][}]|nil|""|0), false$`
+   Detection: exempt `return nil, err` and `return val, nil`. A zero value with `false`
+   is a lead for the check of the callers below, not a finding on its own.
+   Also read the callers of each function that builds or classifies a value from its
+   argument and returns `nil` or `false` when the argument does not qualify. One caller
+   skips the `false` and another caller turns it into an error: this is a finding, even
+   when the signature declares the absence. Name both callers. The fix is Separate
+   Failure from Absence: a predicate for the caller that skips, and a constructor that
+   fails for the caller that needs the value. A lookup in stored data (a map, a store) is exempt.
    Violation: nil returned for a non-error value, or a function nil-checking a
    parameter instead of the value being guaranteed by construction.
 

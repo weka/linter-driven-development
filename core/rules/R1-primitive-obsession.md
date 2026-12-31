@@ -16,7 +16,7 @@ construct whatever large object happens to hold the primitive. A domain type giv
 rule one owner (the constructor — see `R2-self-validating-types.md`), gives the
 behavior a name, makes invalid values unrepresentable downstream, and turns the logic
 into a leaf that unit-tests with literals. Where the extracted type then lives is
-`R4-helper-placement.md`.
+`R4-code-placement.md`.
 
 ## Canonical example
 
@@ -125,7 +125,7 @@ it like any type: the receivers' operations are its methods and earn the scoreca
 
 A juicy helper type must also land in the right package — nested under its feature, or
 shared when a second package imports it. A type of the feature's public API stays in
-the feature package. That decision is `R4-helper-placement.md`;
+the feature package. That decision is `R4-code-placement.md`;
 the canonical example's Stage 2 shows it applied.
 
 ## Fix pattern

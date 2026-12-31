@@ -62,6 +62,11 @@ nothing for the working tree against `HEAD` with untracked files. The scope scri
 prints one summary line — files bundled, files listed with a not-bundled reason, the
 diff's size, the comment lines found — whose last word is the bundle path `B`; when
 it prints `ldd-scope: nothing to review` instead, the review ends with that report.
+A line `ldd-scope: skipped <path> (<reason>)` names a source file that is out of the
+scope, and the summary line then counts them (`<s> skipped`). `skipped.txt` in the bundle
+names them all. When nothing is left to review, a line
+`ldd-scope: skipped <s> file(s) in all, listed in <path>` gives the count and that file. The report's `Scope:` line, or the nothing-to-review report, gives that
+count and the folders.
 When the scope spans several languages it prints one such line per **language
 group** first — `ldd-scope[d]: …`, `ldd-scope[go via <the Go plugin>]: …`, or `ldd-scope[<id>]: <n> files excluded: no language block matched (.<ext>)` for
 a language no installed plugin reviews — and a last line `ldd-scope: <g> language
@@ -205,10 +210,9 @@ narrative ("Hunter output", read above).
 <step_3_skeptic_pass>
 Collect every finding whose fix is a new type or package — R1's Replace Primitive
 with Domain Type, Introduce Parameter Object, Name the Container and Name enum
-strings, R4's promotion to a
-package, R10's Extract Synchronized Owner when it names the owner type, R11's
-Interface Dispatch and Strategy Map — and no other. Never an R2 construction
-mechanic (a validating constructor, unexported fields, an options type and its
+strings, any R4 move that creates a package, R10's Extract Synchronized Owner when it
+names the owner type, R11's Interface Dispatch and Strategy Map — and no other. Never
+an R2 construction mechanic (a validating constructor, unexported fields, an options type and its
 `With*` functions, a Null Object default), never an R10 fix that is a lock taken or a
 write moved under one, never a fix that is a rename, a deletion or a test: those
 propose no type, and they go straight to the report. Spawn one
@@ -318,7 +322,8 @@ once, now. The contract it spells out, kept whatever the scope:
   `Name enum strings`, `Extract Leaf Type` — and the skeptic's verdict and score follow
   the move in the same cell: `Introduce Parameter Object: Endpoint — skeptic REFUTED
   (score 1) → rename dial to Client.dial`. A verdict never replaces the move name with
-  its alternative, and a REFUTED finding keeps its own line under its category — the
+  its alternative. A split or a move keeps every file name the hunter gave, on that same
+  line. A REFUTED finding keeps its own line under its category — the
   hunter's evidence in the question's words, the move, the verdict — while its
   cheaper alternative ships as a second line under 🟢 Polish; a Polish line alone is
   a finding dropped, and the `Hunters:` count does not count it. A

@@ -1,23 +1,33 @@
-# R4 — Helper Visibility & Placement
+# R4 — Code Placement
 
 ## Principle
 
-Every extraction raises a second question: where does the helper live? Two axes
-decide the answer. One is juiciness: the scorecard in `R1-primitive-obsession.md`
-(cite it, never re-derive it). The other is scope: does a second package import it?
+Code lives in a function, the function in a type or a file, and the file in a package.
+Each of these is a container, and its name states its subject. Code that does not fit
+the name is in the wrong place, or the name is wrong. Ask at each level, from the
+inside out: **would a reader who sees only this name expect this code here?**
+
+The subject picks the container. The placement ladder then picks the package for a
+helper type. Two axes decide the rung. One is juiciness: the scorecard in
+`R1-primitive-obsession.md` (cite it, never re-derive it). The other is scope: does a second package import it?
 There are three rungs: {{.Unexported}} in place, a sub-package nested under the
 feature, and a shared domain package when a second package imports it. Never test
 privates, and never export a helper into its parent package just so a test can reach
 it. The ladder places helper types: types the feature would otherwise keep
-{{.Unexported}}. A private function is fine where it is, juicy or not: its tests go
-through the parent's public API. A
+{{.Unexported}}. A private function that fits its file stays there, juicy or not: its
+tests go through the parent's public API. A
 type that is part of the feature package's public API stays in that package, whatever
 its R1 score.
 {{include "rules/R4/api-type-home.md"}}
 
 ## Why
 
-Wrong placement rots in both directions. Helpers exported into the parent package for
+A reader finds code by name. When a build module holds the length limit of a ticket,
+a reader who changes the ticket format does not look there. The limit then gets a
+second copy, and the build module changes for reasons that are not about builds. The
+file where the work started is the easy place for new code, and it is often wrong.
+
+Wrong visibility rots in both directions. Helpers exported into the parent package for
 testability pollute its API — callers see symbols that exist only for tests, and the
 package's real surface becomes unreadable. Juicy helper types buried as {{.Unexported}} code
 either go untested or push the team into testing privates, breaking the
@@ -31,6 +41,62 @@ unit tests against a legitimate public API.
 {{include "rules/R4/canonical-example.md"}}
 
 ## Design guidance
+
+### The subject test
+
+Do this test before you write the code, for each function, type, constant, field and
+import. Start at the innermost container and go out:
+
+{{include "rules/R4/containers.md"}}
+
+1. Say the subject of the code in one noun.
+2. Read the name of the container, and nothing else. Would a reader expect this
+   subject here?
+3. Yes → go to the next level. No → use one of the three moves in the Fix pattern:
+   Move to the Owner, Rename the Container, Split the Container.
+
+A name that cannot answer the question is itself the finding: `process`, `manager`,
+`of`, a name with "and" in it.
+
+**Code with two subjects** goes to the subject whose change would change the code. A
+function writes the ticket summary for a build failure. It changes when the ticket
+format changes, so it is ticket code. It reads the build error; the build error does
+not know about tickets.
+
+**Limits**:
+
+- Use the smallest container that fits: a new file before a new package. The ladder
+  below decides when a helper type gets a package.
+- A private helper with no subject of its own (it trims a string, or walks a list)
+  stays beside its caller. A limit, a format, a route or a name that another
+  subject owns is a subject, however short the helper is.
+- An entry point, or an adapter named for the two sides it connects, has the
+  connection as its subject. Code that connects them fits there.
+- A layer or role name (`services`, `utils`) is the question of
+  `R5-vertical-slice.md`. In a layered layout, ask about the file name.
+
+### The size check
+
+Before you add a function, a type or a constant to a file, compare the length of the
+file with the file-length limit (`R5-vertical-slice.md`, question 6). A file over the
+limit gets no new code, also when the new code fits its name. So does a file that the
+new code takes over the limit. Stop and design the split:
+
+1. Do the subject test. Code of another subject goes to its owner, and the long file
+   does not grow.
+2. The code fits the name → the subject is too large for one file. List what the file
+   holds, and group it by concern. Give each group one noun.
+3. The name of the file becomes the name of a package, and each group becomes a file in
+   it. A long `build` file becomes the package `build` with the files `errors`, `query`
+   and `flags`. A group that is itself over the limit becomes a sub-package. A file that
+   already has a package of its subject gives its groups to that package.
+4. Put the new code in the file of its group. Show the user the full list of files. The
+   old code moves in a separate change, and only when the user agrees.
+
+{{include "rules/R4/split-shape.md"}}
+
+When the list has one group only, the file holds one large type or long functions. Use
+@refactoring: its routing for a long file has the steps.
 
 ### The placement ladder
 
@@ -83,6 +149,17 @@ package nested under its feature can hold a single type.
 
 ## Fix pattern
 
+- **Move to the Owner**: the code is wrong for the name → move it to the container
+  that owns its subject. When none exists, create one named for the subject. The code
+  that only the moved part uses goes with it: its constants, imports and tests. When
+  the owner already has the rule, call that and delete the copy.
+- **Rename the Container**: the name is wrong for the code → give the container the
+  name that covers all that it holds. For a function, this is Honest Rename
+  (`R3-storifying.md`).
+- **Split the Container**: no honest name covers all → give each subject its own
+  container. For a function, this is Extract Function (`R3-storifying.md`). For a
+  package, use the names from `R5-vertical-slice.md`. A file over the length limit gets
+  the same move, although its name is honest: the size check gives the steps.
 - **Demote (rung 1)**: a helper exported from its parent only so tests can reach it →
   unexport it, delete the direct tests, cover it through the parent's public API.
 {{include "rules/R4/promote-rung-2.md"}}

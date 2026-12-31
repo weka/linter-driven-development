@@ -40,7 +40,7 @@ R4's feature-envy question are graduates of exactly this path.
 decision belong on the type that owns the value?
 
 **Compiled into:** `rules/R11-conditional-dispatch.md` (asking what a value *is*),
-`rules/R4-helper-placement.md` Q6 (feature envy — asking for data to decide with),
+`rules/R4-code-placement.md` Q6 (feature envy — asking for data to decide with),
 `rules/R1-primitive-obsession.md` Q8 (what a receiver does with a container it was
 handed — each operation is a method of the type that should own it).
 
@@ -52,7 +52,7 @@ knowing? First apply Tell-Don't-Ask — moving the *behavior* usually dissolves 
 chain. What survives is data egress at a boundary, where a one-shot adapter mapping
 is the honest form.
 
-**Compiled into:** `rules/R4-helper-placement.md` — Q6 (feature envy) plus the
+**Compiled into:** `rules/R4-code-placement.md` — Q6 (feature envy) plus the
 message-chain and middle-man bullets in its Fix pattern (Hide Delegate subordinated
 to Tell-Don't-Ask; Remove Middle Man as the per-method ceremony verdict; the
 domain-type embedding trap). Uncompiled residue: detection commands for
@@ -142,7 +142,7 @@ coincidence, three is a pattern.
 evolve independently? Promotion to a shared package is a *dependency*, and
 dependencies cost more than duplication until the third strike.
 
-**Compiled into:** partially the skeptic + `rules/R4-helper-placement.md`'s ladder.
+**Compiled into:** partially the skeptic + `rules/R4-code-placement.md`'s ladder.
 Uncompiled residue: the explicit copy-first default for tiny cross-feature helpers.
 
 ### The bigger the interface, the weaker the abstraction

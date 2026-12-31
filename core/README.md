@@ -240,6 +240,11 @@ differently from the other bindings:
   time, at ship time, and prints its output before the `Stop check` block. The workflow skills and the prepare command run `add` and `show` with no
   permission prompt; the status command runs `show` only. The agent runs `clear` only
   when the user asks for it.
+- `scripts/check-file-growth.sh` and `scripts/check-file-growth_test.sh`, the growth
+  check for long files and its test matrix. The setup skill copies the script into a
+  project, so the script needs nothing from the plugin. It counts code lines with the
+  include `scripts/ldd-strip-comments.sh`, which `scripts/ldd-lint.sh` reads too, so both
+  give one count.
 - `setup/golangci.yaml`, `setup/ruff.toml` and `setup/eslint.config.ldd.mjs`, the
   recommended linter configurations, are core templates rendered into every plugin,
   so the generic plugin carries all three for the languages it reviews. Each enables
@@ -297,22 +302,22 @@ Hard residue: none. No plugin-name or command-prefix literal, golangci
 reference, source-file glob, nolint directive, scalar word or retired Go idiom is
 left in core/.
 
-Soft residue by token (154 lines):
+Soft residue by token (157 lines):
 
 | Token | Lines | Files |
 |---|---:|---:|
-| interface | 88 | 26 |
+| interface | 89 | 26 |
 | Go (the word) | 25 | 11 |
 | Go stdlib | 13 | 7 |
 | Go code fence | 12 | 1 |
 | struct | 7 | 5 |
 | func | 5 | 3 |
+| Go linter name | 4 | 1 |
 | go.mod | 4 | 3 |
-| Go linter name | 2 | 1 |
 | race detector | 2 | 2 |
 | sync. | 1 | 1 |
 
-Soft residue by file (154 lines):
+Soft residue by file (157 lines):
 
 | File | Lines | Tokens |
 |---|---:|---:|
@@ -324,15 +329,15 @@ Soft residue by file (154 lines):
 | `includes/rules/R6/falsifying-questions.md` | 8 | 1 |
 | `maxims.md` | 7 | 4 |
 | `examples/switch-to-polymorphism.md` | 6 | 2 |
+| `includes/rules/R11/falsifying-questions.md` | 6 | 1 |
 | `examples/anti-if-dispatch.md` | 5 | 1 |
-| `includes/rules/R11/falsifying-questions.md` | 5 | 1 |
 | `skills/code-designing/SKILL.md` | 5 | 1 |
+| `skills/lint-setup/golangci-lint.md` | 5 | 2 |
 | `setup/golangci.yaml` | 4 | 2 |
 | `skills/refactoring/reference.md` | 4 | 1 |
 | `skills/testing/SKILL.md` | 4 | 1 |
 | `includes/handbook/R6/example.md` | 3 | 1 |
 | `includes/skills/documentation/reference/doc-comment-menus.md` | 3 | 1 |
-| `skills/lint-setup/golangci-lint.md` | 3 | 2 |
 | `includes/handbook/R11/example.md` | 2 | 1 |
 | `includes/rules/R10/falsifying-questions.md` | 2 | 2 |
 | `includes/scripts/ldd-doctor-skip-cases.sh` | 2 | 1 |

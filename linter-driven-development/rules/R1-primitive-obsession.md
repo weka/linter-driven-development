@@ -16,7 +16,7 @@ construct whatever large object happens to hold the primitive. A domain type giv
 rule one owner (the constructor — see `R2-self-validating-types.md`), gives the
 behavior a name, makes invalid values unrepresentable downstream, and turns the logic
 into a leaf that unit-tests with literals. Where the extracted type then lives is
-`R4-helper-placement.md`.
+`R4-code-placement.md`.
 
 ## Canonical example
 
@@ -83,7 +83,7 @@ result, an exception, an optional type — follows the repository's language.
 `Port`, `Ports`, `firstNamed` and `first` say nothing about Kubernetes or Weka — they
 are generic networking vocabulary, and a second feature imports them, so they move
 to a shared `networking` package
-(rung 3 of `R4-helper-placement.md`). The wire adapter `parsePorts` knows the DTO, so
+(rung 3 of `R4-code-placement.md`). The wire adapter `parsePorts` knows the DTO, so
 it stays with the feature. The feature policy stays home as a two-line storified
 method: `management()` becomes `firstNamed(managementPortName) or first()` on the
 service, with the `"weka-api"` constant beside it.
@@ -110,7 +110,7 @@ ReplicaCount                 # ❌ ceremony, not a type: no rule, no behavior �
 Score it against the scorecard below: no validation (+0), no meaningful methods (+0),
 one call site (+0) → Score 0. Keep the plain integer; if you want a name, a
 well-named variable or an internal helper in the same package is the whole
-answer (`R4-helper-placement.md`, rung 1).
+answer (`R4-code-placement.md`, rung 1).
 
 ## Design guidance
 
@@ -215,7 +215,7 @@ it like any type: the receivers' operations are its methods and earn the scoreca
 
 A juicy helper type must also land in the right package — nested under its feature, or
 shared when a second package imports it. A type of the feature's public API stays in
-the feature package. That decision is `R4-helper-placement.md`;
+the feature package. That decision is `R4-code-placement.md`;
 the canonical example's Stage 2 shows it applied.
 
 ## Fix pattern

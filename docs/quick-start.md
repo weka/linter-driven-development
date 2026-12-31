@@ -56,7 +56,8 @@ fire. The command does this:
    `no-restricted-syntax` selectors for TypeScript), with examples and a count. The
    leaks that exist today are listed once, ranked, as work to track. When the
    mutation tool or its task is missing, a row recommends a `mutate` task that
-   installs and runs it.
+   installs and runs it. When nothing stops an old long file from growing, a row
+   recommends `check-file-growth.sh`: a small script that the project keeps and CI runs.
 4. You agree per rule: take the recommended value, keep your own, give another
    value, turn the rule off, or leave the value to your organization.
 5. It shows the edit plan as one diff per file, and the hooks that change for each

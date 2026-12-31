@@ -91,3 +91,29 @@ enum — it is a `match` whose last arm is `case _: assert_never(x)`, so ty fail
 build when a variant is added but not handled; that arm is the completeness proof,
 not an "unknown kind" default. Full worked study including the strategy-map variant
 and the rejection counter-case: `../examples/anti-if-dispatch.md`.
+
+Who owns the answer: a ticket module opens one ticket for each build error, and the
+queue depends on the error.
+
+```python
+# build.py: ❌ each error names a queue of the ticket system
+class CacheError(BuildError):
+    ticket_queue = "infra"
+
+class CompileError(BuildError):
+    ticket_queue = "builds"
+
+
+# tickets.py: ✅ the owner keeps one table; the errors do not know about tickets
+_QUEUES: Mapping[type[BuildError], str] = {CacheError: "infra"}
+_DEFAULT_QUEUE = "builds"  # the queue of each error without a rule of its own
+
+def queue_for(error: BuildError) -> str:
+    return _QUEUES.get(type(error), _DEFAULT_QUEUE)
+```
+
+A new queue name changes the ticket process, not the build, so the table belongs in
+`tickets.py`. The lookup is by exact class. When a base class stands for a group of
+errors, use one `match` with class patterns in the same function instead.
+`retry_delay` is the opposite case: it changes with the channel, so it stays on the
+variant.

@@ -56,13 +56,13 @@ in the plugin's R1 rule.
 
 **Moves:** {{moves "rules/R3-storifying.md"}}
 
-### R4 — Helper Placement
+### R4 — Code Placement
 
-{{section "rules/R4-helper-placement.md" "Principle"}}
+{{section "rules/R4-code-placement.md" "Principle"}}
 
 {{include "handbook/R4/example.md"}}
 
-**Moves:** {{moves "rules/R4-helper-placement.md"}}
+**Moves:** {{moves "rules/R4-code-placement.md"}}
 
 ### R5 — Vertical Slice
 
@@ -158,14 +158,14 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R1** {{questions "rules/R1/falsifying-questions.md" 1 2 4 8}}
 - **R2** {{questions "rules/R2/falsifying-questions.md" 1 5}}
 - **R3** {{questions "rules/R3/falsifying-questions.md" 2 3}}
-- **R4** {{questions "rules/R4/falsifying-questions.md" 2 3}}
+- **R4** {{questions "rules/R4/falsifying-questions.md" 2 3 7}}
 - **R5** {{questions "rules/R5/falsifying-questions.md" 1 2 6}}
 - **R6** {{questions "rules/R6/falsifying-questions.md" 2 5}}
 - **R7** {{questions "rules/R7/falsifying-questions.md" 1 2 6}}
 - **R8** {{questions "rules/R8/falsifying-questions.md" 1 5}}
 - **R9** {{questions "rules/R9/falsifying-questions.md" 4 6}}
 - **R10** {{questions "rules/R10/falsifying-questions.md" 1 5}}
-- **R11** {{questions "rules/R11/falsifying-questions.md" 1 3 4}}
+- **R11** {{questions "rules/R11/falsifying-questions.md" 1 3 4 6}}
 - **R12** {{questions "rules/R12/falsifying-questions.md" 1 4}}
 - **R13** {{questions "rules/R13/falsifying-questions.md" 2 3 5 6}}
 - **House rules** {{reviews "handbook/H1/spelling.md"}} · {{reviews "handbook/H2/spelling.md"}} · {{reviews "handbook/house-rules.md"}}

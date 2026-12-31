@@ -625,7 +625,9 @@ plugin_absence_reason() { _plugin_lookup "$1" | awk -F'\t' '$1 == "why" { print 
 #   lang_configure <id> sets the variables below for that id; "custom" is the
 #                       --glob override, reviewed with this block's defaults;
 #                       exit 2 for an id this block has no row for
-#   LANG_EXCLUDE_RE     ERE over a relative path: directories never in scope
+#   LANG_EXCLUDE_RE     ERE over a relative path: never reviewed
+#   LANG_OUTPUT_RE      ERE over a relative path: build output unless git keeps the
+#                       file; empty when the language has no such folder
 #   LANG_SUPPRESS_RE    ERE: a lint-suppression directive on a source line
 #   LANG_COMMENT_RE     ERE: a source line that carries a comment
 #   LANG_DIRECTIVE_RE   ERE: a comment line that is a directive, not prose
@@ -635,7 +637,8 @@ LANG_NATIVE="python custom"
 
 lang_configure() {
   case "$1" in python|custom) ;; *) return 2 ;; esac
-  LANG_EXCLUDE_RE='(^|/)(\.venv|venv|\.git|node_modules|__pycache__|\.tox|build|dist)/'
+  LANG_EXCLUDE_RE='(^|/)(\.venv|venv|\.git|node_modules|__pycache__|\.tox)/'
+  LANG_OUTPUT_RE='(^|/)(build|dist)/'
   LANG_SUPPRESS_RE='#\s*(noqa|pylint:\s*disable|type:\s*ignore|ty:\s*ignore)'
   LANG_COMMENT_RE='(#|""")'
   LANG_DIRECTIVE_RE='#\s*(noqa|type:|ty:|pragma|fmt:|pylint:|ruff:|isort:|!)|>>>'
@@ -651,6 +654,103 @@ lang_is_test() {
   return 1
 }
 # =================== end language block: python ===================
+
+# ==================== skipped paths ====================
+# Which source files are never reviewed or measured, and why. The same in every
+# plugin's scripts. LANG_EXCLUDE_RE names paths that are never the
+# repository's own code. LANG_OUTPUT_RE names folders that hold build output in
+# many repositories and source in others, so git decides: a file that git tracks
+# or does not ignore is source.
+#
+#   load_git_ignored    reads paths on stdin, once, before the first skip_reason;
+#                       one git call answers for all of them
+#   skip_reason <path>  prints why the path is skipped; exit 1, and no text,
+#                       when it is not
+ASK_GIT=0
+GIT_IGNORED=""
+load_git_ignored() {
+  ASK_GIT=0; GIT_IGNORED=""
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  ASK_GIT=1
+  GIT_IGNORED=$(git -c core.quotepath=off check-ignore --stdin 2>/dev/null)
+  return 0
+}
+
+skip_reason() {
+  if [[ "$1" =~ $LANG_EXCLUDE_RE ]]; then
+    printf 'a dependency, tool or generated path: %s' "$(printf '%s' "${BASH_REMATCH[0]}" | sed 's|^/||; s|/$||')"
+    return 0
+  fi
+  [[ -n "$LANG_OUTPUT_RE" && "$1" =~ $LANG_OUTPUT_RE ]] || return 1
+  if (( ! ASK_GIT )); then printf 'build output folder, no git to ask'; return 0; fi
+  case $'\n'"$GIT_IGNORED"$'\n' in
+    *$'\n'"$1"$'\n'*) printf 'build output that git ignores'; return 0 ;;
+  esac
+  return 1
+}
+# ================== end skipped paths ==================
+
+# LINT_STRIP_AWK walks each line one character at a time. A quote opens a
+# string that a comment marker cannot end; single and double quotes close at
+# the end of the line, a backtick string (c and d) and a triple-quoted string
+# (hash) run on. A block comment may open after code and run on. In the styles c
+# and d, a slash where a value starts opens a regular expression literal of
+# JavaScript when a closing slash is on the same line: a comment marker or a
+# quote inside it opens nothing. A slash after an operand is a division.
+LINT_STRIP_AWK='
+function starts_value(before) {
+  sub(/[ \t]+$/, "", before)
+  return before == "" || before ~ /[(,=:[!&|?{;~^%]$/ || before ~ /=>$/ ||
+    before ~ /(^|[^A-Za-z0-9_$.])(return|typeof|case|in|of|do|else|void|delete|throw|yield|await)$/
+}
+function regex_end(line, i, n,    j, c, in_class) {
+  for (j = i + 1; j <= n; j++) {
+    c = substr(line, j, 1)
+    if (c == "\\") j++
+    else if (c == "[") in_class = 1
+    else if (c == "]") in_class = 0
+    else if (c == "/" && !in_class) return j
+  }
+  return 0
+}
+BEGIN { bq = sprintf("%c", 96); sq = sprintf("%c", 39); dq = "\"" }
+{
+  line = $0; out = ""; n = length(line); i = 1
+  if (q == dq || q == sq) q = ""
+  while (i <= n) {
+    if (inblock) {
+      if (substr(line, i, length(closer)) == closer) { inblock = 0; i += length(closer); out = out " "; continue }
+      i++; continue
+    }
+    ch = substr(line, i, 1)
+    if (q != "") {
+      if (ch == "\\" && (q == dq || q == sq)) { out = out substr(line, i, 2); i += 2; continue }
+      if (substr(line, i, length(q)) == q) { out = out q; i += length(q); q = ""; continue }
+      if (!(blank && (q == bq || length(q) == 3))) out = out ch
+      i++; continue
+    }
+    if (style == "hash" || style == "ini") {
+      if (ch == "#") break
+      if (style == "ini" && ch == ";" && out ~ /^[ \t]*$/) break
+      three = substr(line, i, 3)
+      if (style == "hash" && (three == dq dq dq || three == sq sq sq)) { q = three; out = out three; i += 3; continue }
+    } else {
+      two = substr(line, i, 2)
+      if (two == "//") break
+      if (two == "/*" || (style == "d" && two == "/+")) { inblock = 1; closer = (two == "/+") ? "+/" : "*/"; out = out " "; i += 2; continue }
+      if (ch == "/" && starts_value(out) && (end = regex_end(line, i, n))) { out = out substr(line, i, end - i + 1); i = end + 1; continue }
+      if (ch == bq) { q = bq; out = out ch; i++; continue }
+    }
+    if (ch == dq || ch == sq) { q = ch; out = out ch; i++; continue }
+    out = out ch; i++
+  }
+  print out
+}
+'
+
+lint_strip_comments() { # <style> <file> [blank]
+  awk -v style="$1" -v blank="${3:-0}" "$LINT_STRIP_AWK" "$2"
+}
 
 # ==================== linter table ====================
 # What the gap linter needs to know per language id: how a comment is written,
@@ -1154,50 +1254,6 @@ lint_import_origin() { # <id> <spec>
       if [[ "$LINT_NODE_STD" == *" $top "* ]]; then printf 'std'; else printf 'third-party'; fi ;;
     *) printf 'unknown' ;;
   esac
-}
-
-# LINT_STRIP_AWK walks each line one character at a time. A quote opens a
-# string that a comment marker cannot end; single and double quotes close at
-# the end of the line, a backtick string (c and d) and a triple-quoted string
-# (hash) run on. A block comment may open after code and run on. The awk uses
-# substr and string compares only, so mawk, gawk and BSD awk read it alike.
-LINT_STRIP_AWK='
-BEGIN { bq = sprintf("%c", 96); sq = sprintf("%c", 39); dq = "\"" }
-{
-  line = $0; out = ""; n = length(line); i = 1
-  if (q == dq || q == sq) q = ""
-  while (i <= n) {
-    if (inblock) {
-      if (substr(line, i, length(closer)) == closer) { inblock = 0; i += length(closer); out = out " "; continue }
-      i++; continue
-    }
-    ch = substr(line, i, 1)
-    if (q != "") {
-      if (ch == "\\" && (q == dq || q == sq)) { out = out substr(line, i, 2); i += 2; continue }
-      if (substr(line, i, length(q)) == q) { out = out q; i += length(q); q = ""; continue }
-      if (!(blank && (q == bq || length(q) == 3))) out = out ch
-      i++; continue
-    }
-    if (style == "hash" || style == "ini") {
-      if (ch == "#") break
-      if (style == "ini" && ch == ";" && out ~ /^[ \t]*$/) break
-      three = substr(line, i, 3)
-      if (style == "hash" && (three == dq dq dq || three == sq sq sq)) { q = three; out = out three; i += 3; continue }
-    } else {
-      two = substr(line, i, 2)
-      if (two == "//") break
-      if (two == "/*" || (style == "d" && two == "/+")) { inblock = 1; closer = (two == "/+") ? "+/" : "*/"; out = out " "; i += 2; continue }
-      if (ch == bq) { q = bq; out = out ch; i++; continue }
-    }
-    if (ch == dq || ch == sq) { q = ch; out = out ch; i++; continue }
-    out = out ch; i++
-  }
-  print out
-}
-'
-
-lint_strip_comments() { # <style> <file> [blank]
-  awk -v style="$1" -v blank="${3:-0}" "$LINT_STRIP_AWK" "$2"
 }
 
 # _lint_config_style <config file> — how that config format writes a comment
@@ -2279,6 +2335,7 @@ else
   list_candidates | by_language > "$SCOPE"
   if [[ -n "$FILES_LIST" ]]; then list_repo | by_language > "$INVENTORY"; else cp "$SCOPE" "$INVENTORY"; fi
 fi
+load_git_ignored < <(cat "$SCOPE" "$INVENTORY" | cut -f2)
 
 # dir_of <path> — the directory part of a relative path, "." for a file at
 # the root. A function, because bash 3.2 misreads a case pattern's ")" inside
@@ -2290,13 +2347,13 @@ dir_of() {
   esac
 }
 
-# measured <path> — exit 0 when the file counts for this language: not under
-# an excluded directory, not a test, not generated. Every path the script
+# measured <path> — exit 0 when the file counts for this language: not a
+# skipped path, not a test, not generated. Every path the script
 # hands to find, head or awk starts with "./", and a directory is cut from a
 # path by parameter expansion, so a name that starts with "-" is never read as
 # an option.
 measured() {
-  printf '%s\n' "$1" | grep -qE -- "$LANG_EXCLUDE_RE" && return 1
+  skip_reason "$1" >/dev/null && return 1
   lang_is_test "$1" && return 1
   head -20 "./$1" 2>/dev/null | grep -qE -- "$LANG_GENERATED_RE" && return 1
   return 0

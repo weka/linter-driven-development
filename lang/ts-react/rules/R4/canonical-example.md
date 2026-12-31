@@ -39,3 +39,27 @@ convention — `export` is the wall, and a barrel `index.ts` that re-exports a
 module's private names tears it down.
 Extract Function (here, a custom hook) climbs the same ladder: beside its only
 caller, then the page's `hooks/`, then `src/hooks/` only when two pages share it.
+
+The subject test: a build module gets the summary line of a ticket.
+
+```typescript
+// build.ts: ❌ the limit and the format are about tickets
+const TICKET_SUMMARY_MAX = 255
+
+export function ticketSummary(failure: BuildFailure): string {
+  return `build failed: ${failure.target}`.slice(0, TICKET_SUMMARY_MAX)
+}
+```
+
+The file name says builds, so a reader does not expect the length limit of a ticket
+there. The text changes when the ticket format changes, so the ticket file owns it:
+
+```typescript
+// build.ts: ✅ only builds
+export interface BuildFailure { readonly target: string; readonly reason: string }
+
+// tickets.ts: beside the limit that it already has
+export function buildFailureSummary(failure: BuildFailure): string {
+  return `build failed: ${failure.target}`.slice(0, SUMMARY_MAX)
+}
+```

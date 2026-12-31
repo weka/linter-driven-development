@@ -10,7 +10,9 @@
 #   lang_configure <id> sets the variables below for that id; "custom" is the
 #                       --glob override, reviewed with this block's defaults;
 #                       exit 2 for an id this block has no row for
-#   LANG_EXCLUDE_RE     ERE over a relative path: directories never in scope
+#   LANG_EXCLUDE_RE     ERE over a relative path: never reviewed
+#   LANG_OUTPUT_RE      ERE over a relative path: build output unless git keeps the
+#                       file; empty when the language has no such folder
 #   LANG_SUPPRESS_RE    ERE: a lint-suppression directive on a source line
 #   LANG_COMMENT_RE     ERE: a source line that carries a comment
 #                       (bracket expressions, no backslashes: the driver hands it to
@@ -21,13 +23,15 @@
 #
 # The table sends `.ts` and `.tsx` here as typescript and `.js`, `.jsx`, `.mjs`
 # and `.cjs` as javascript; both are reviewed with the same row. Declaration
-# files, the `*.generated.ts(x)` modules a code generator writes, and build
-# output are dropped by the exclude pattern.
+# files, the `*.generated.ts(x)` modules a code generator writes, and `dist/`
+# are dropped by the exclude pattern: some repositories commit their `dist/`
+# bundles, so git cannot tell them from source.
 LANG_NATIVE="typescript javascript custom"
 
 lang_configure() {
   case "$1" in typescript|javascript|custom) ;; *) return 2 ;; esac
-  LANG_EXCLUDE_RE='(^|/)(node_modules|dist|build|\.next|coverage|\.git|storybook-static)/|\.d\.ts$|\.generated\.[jt]sx?$'
+  LANG_EXCLUDE_RE='(^|/)(node_modules|dist|\.next|coverage|\.git|storybook-static)/|\.d\.ts$|\.generated\.[jt]sx?$'
+  LANG_OUTPUT_RE='(^|/)build/'
   LANG_SUPPRESS_RE='eslint-disable(-next-line|-line)?|@ts-(expect-error|ignore|nocheck)|prettier-ignore'
   LANG_COMMENT_RE='//|/[*]|^[[:space:]]*[*]'
   LANG_DIRECTIVE_RE='eslint-(disable|enable)|@ts-(expect-error|ignore|nocheck|check)|prettier-ignore|/// <reference|@vitest-environment|istanbul ignore|c8 ignore|biome-ignore'

@@ -89,7 +89,7 @@ and review contract.
   error function.
 - **The urge to test a private is a placement signal**, never a license. With an R1
   score of 0–3, test the helper through the parent's public API. With 4 or more, the
-  helper deserves its own package (`R4-helper-placement.md`), where its public API is
+  helper deserves its own package (`R4-code-placement.md`), where its public API is
   legitimately testable.
 {{include "rules/R7/mechanics.md"}}
 - Full ladder, harness patterns, and dependency levels (in-memory → binary →
@@ -102,7 +102,7 @@ and review contract.
   first (`../examples/storify-leaf-type.md` shows the pair). When an
   {{.Unexported}} leaf with an R1 score of 4 or more is in a package that does I/O,
   apply "Split the pure leaf out of an
-  I/O package" (`R4-helper-placement.md`) first.
+  I/O package" (`R4-code-placement.md`) first.
 - **Split Success and Error Tables**: one function asserting values, one asserting
   errors — complexity 1 in both.
 - **Kill the surviving mutant**: add the table row whose literal input distinguishes
@@ -114,7 +114,7 @@ and review contract.
 - **Replace sleep with synchronization**: an event, channel or wait primitive with a
   timeout, never a fixed pause.
 - **Delete private-function tests**: cover the function through the parent's public
-  API. A juicy private type moves instead (`R4-helper-placement.md`).
+  API. A juicy private type moves instead (`R4-code-placement.md`).
 
 ## Falsifying questions
 

@@ -53,7 +53,7 @@ project/
 
 The whole feature is one `ls`. Each type of the feature's API with logic sits in its own
 file named after the type. A juicy helper goes to rung 2 of
-`R4-helper-placement.md`.
+`R4-code-placement.md`.
 The package name is the feature's domain word, and file names carry the roles.
 The directory is a package, module or namespace — whatever the language calls
 one unit of code with its own public surface.
@@ -65,7 +65,7 @@ one unit of code with its own public surface.
 - **Flatcase**: `wekatrace`, never `wekaTrace` or `weka_trace`.
 - **Domain vocabulary, not a single noun**: a package name should have room for
   siblings — `networking` can grow ports, addresses, CIDRs; `kubeport` is a
-  vocabulary of one. (This is rung 3 of `R4-helper-placement.md`; the placement ladder
+  vocabulary of one. (This is rung 3 of `R4-code-placement.md`; the placement ladder
   lives there — cite it, don't re-derive it.)
 - **Never a role name**: `util`, `utils`, `helpers`, `common`, `shared`, `misc`,
   `domain`, `services` — a role describes no domain and becomes a dumping ground.
@@ -79,7 +79,7 @@ one unit of code with its own public surface.
 Separate by role and responsibility within the feature package: `parser.<ext>`,
 `handler.<ext>`, `repository.<ext>`. Each type of the feature's API with logic gets its own file
 named after the type. A juicy helper that the feature keeps out of its API goes to
-rung 2 of `R4-helper-placement.md`. When a second package imports a concern, the
+rung 2 of `R4-code-placement.md`. When a second package imports a concern, the
 concern moves to a shared domain package (rung 3) — placement is R4's decision.
 
 ### Migration template
@@ -116,7 +116,7 @@ imports, delete the emptied layer files. **Never mix**: `rotator/service.<ext>` 
 Architecture findings advise, they don't block: a team may accept horizontal
 layering for real reasons (time constraints, an agreed convention). The finding's
 job is evidence and a migration path, not a veto. Role-named packages, by contrast,
-are never acceptable (`R4-helper-placement.md`).
+are never acceptable (`R4-code-placement.md`).
 
 ## Fix pattern
 
@@ -126,7 +126,7 @@ are never acceptable (`R4-helper-placement.md`).
   `service.<ext>`; the package name now carries the feature.
 - **Split a generic package by owner**: for each symbol in a `util`/`common`
   package, find its real feature or domain vocabulary and move it there
-  (`R4-helper-placement.md` decides which rung).
+  (`R4-code-placement.md` decides which rung).
 - Forward design of a new slice's packages and types: @code-designing.
 
 ## Falsifying questions
@@ -188,6 +188,12 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
    Violation: a file over the limit standing in for the whole slice, or a
    `lint-suppression` directive silencing the limit (the suppression row carries
    directives) — split it by role inside the slice.
+   Report first a long file that the diff adds a function, a type or a constant to, also
+   when the file was long before the diff. Name the added code. When it is about another
+   subject, the finding is R4 Q7's: cite it there, and the file does not grow. When it
+   fits, the fix is Split the Container (`R4-code-placement.md`, The size check). List the groups
+   that the file holds, give the package its name and each file its name, and say which
+   file gets the added code. A change inside an existing function is not an addition.
 
 7. **Is any package over the file-count limit?**
    Detect-script: ldd-lint package-size --over-limit

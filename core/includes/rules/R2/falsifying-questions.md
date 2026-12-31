@@ -45,6 +45,12 @@ or ripgrep, and read the hits.
    (`return {{.Nil}}`, and a missing value paired with a "no error" result) — exempt
    the failure position of an error result and a legitimately optional return type
    declared as such.
+   Also read the callers of each function that builds or classifies a value from its
+   argument and returns the missing value when the argument does not qualify. One caller
+   skips the missing value and another caller turns it into an error: this is a finding, even
+   when the signature declares the absence. Name both callers. The fix is Separate
+   Failure from Absence: a predicate for the caller that skips, and a constructor that
+   fails for the caller that needs the value. A lookup in stored data is exempt.
    Violation: the missing value returned for a non-error result, or a function
    checking a parameter for the missing value instead of the value being guaranteed
    by construction.

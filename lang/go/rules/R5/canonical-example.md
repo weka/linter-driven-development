@@ -30,5 +30,5 @@ project/
 
 The whole feature is one `ls`. Each type of the feature's API with logic sits in its own
 file named after the type. A juicy helper goes to rung 2 of
-`R4-helper-placement.md`.
+`R4-code-placement.md`.
 The package name is the feature's domain word, and file names carry the roles.

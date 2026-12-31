@@ -3,6 +3,42 @@
 All notable changes to the `go-linter-driven-development` plugin are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **R4 is Code Placement.** Code must fit the name of each container around it: the
+  function, the type, the file and the package. The new question 7 finds code of another
+  subject, for example the length limit of a ticket in a build file. The fix moves the
+  code to the owner of the subject, renames the container or splits it.
+- **The design plan and the refactoring name the file.** Each placement line gives the
+  target file and its subject. A refactoring checks the file name before it writes an
+  extraction.
+- **A long file gets no new code.** The design measures each file that the plan adds code
+  to. A file over the length limit gets a split plan: its name becomes a package, and
+  each group of its code becomes a file. The new code goes to the file of its group.
+  R5 question 6 reports a diff that adds code to such a file.
+- **The setup recommends a growth check for long files.** `check-file-growth.sh` fails when
+  a file over the length limit gets longer than on the base branch. The setup copies it into
+  the project, with a task and a CI step. A linter that reports new issues only misses this
+  growth.
+- **The setup reports `return nil, nil` and incomplete tables.** The recommended config
+  enables `nilnil`, which reports a function that returns no value and no error. The setup
+  proposes the map check of `exhaustive`, with the name that the project's version accepts.
+- **R11 asks who owns the answer.** A variant holds only the answers that change with
+  it. The new question 6 finds an answer that another module owns, for example a ticket
+  queue on a build error. The fix moves it to one table in the module that owns it. A
+  dispatch fix never adds such a member to a variant.
+- **R2 finds one absent result with two meanings.** A function builds a value from its
+  argument. One caller skips the absent result, and another caller reports an error for
+  it. Question 5 reports it, and the fix is a predicate and a constructor that fails.
+
+### Fixed
+
+- **The review names the source files that it skips.** The scope script prints the path
+  and the reason of the first 20 files, and `skipped.txt` in the bundle names them all.
+  The report gives the count.
+
 ## [2.20.0] - 2026-12-29
 
 ### Added

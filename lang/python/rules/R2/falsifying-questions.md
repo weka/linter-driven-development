@@ -47,14 +47,21 @@
 5. **Does anything return or accept `None` as a value?**
    Detect-grep: `return None\s*(#.*)?$|^\s+return$`
    Detection: a bare `return` in a function that returns a value counts; read each
-   hit's signature and the branch it sits in. Three verdicts:
+   hit's signature and the branch it sits in. Four verdicts:
    - the signature says `-> X` and the body returns `None`: R1 Q4's sentinel, cite
      it there;
    - the signature says `-> X | None` and the `None` branch is a normal absence a
      caller expects — a lookup by key, the first match of a filter, a blank line in
-     a parser — and every caller narrows it: not a finding. `dict.get` versus
+     a parser — and every caller narrows it: not a finding,
+     unless the next verdict applies. `dict.get` versus
      `dict[k]` is the model; `X | None` is Python's declared absence, checked by
      ty at each call site;
+   - the signature says `-> X | None`, the function builds or classifies a value from
+     its argument, and its callers disagree: one skips `None` (a filter, an `if key :=
+     ...`), another raises on it or rejects it (`if key is None: raise`, `None in
+     keys`). Name both callers. Separate Failure from Absence: a predicate for the
+     caller that skips, and a constructor that raises for the caller that needs the
+     value. A lookup in stored data is exempt;
    - the signature says `-> X | None` and the `None` branch is a failure —
      malformed input, a broken invariant, an `except ...: return None` that turns an
      I/O error into "not found" — or callers stack `is None` guards because the
@@ -64,8 +71,9 @@
    Exempt: `-> None` procedures, and the `None` result of a well-typed `.get`.
    `tuple[X, bool]` is never the fix: it is the Go idiom with a Python spelling.
    Violation: `None` returned where the signature promises a value; `None` standing
-   in for a failure; or a function `None`-checking a parameter instead of the value
-   being guaranteed by construction and by its annotation.
+   in for a failure; one `None` that a caller skips and another caller rejects; or a
+   function `None`-checking a parameter instead of the value being guaranteed by
+   construction and by its annotation.
 
 6. **Does any call site pass `None` as a non-error argument?**
    Detect-grep: `\(None[,)]|, None[,)]|=None[,)]`

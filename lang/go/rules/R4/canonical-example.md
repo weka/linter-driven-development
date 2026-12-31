@@ -32,3 +32,27 @@ func parseK3SArgument(arg string) (key, value string, ok bool) {
 Its R1 score is 0–3, so it stays at rung 1, and its tests go through the public API
 that calls it. An urge to test it directly does not change that (the promotion
 signal, below).
+
+The subject test: a build module gets the summary line of a ticket.
+
+```go
+// build.go: ❌ the limit and the format are about tickets
+const ticketSummaryMax = 255
+
+func (e BuildError) TicketSummary() string {
+    return cut("build failed: "+e.Target, ticketSummaryMax)
+}
+```
+
+The file name says builds, so a reader does not expect the length limit of a ticket
+there. The text changes when the ticket format changes, so the ticket file owns it:
+
+```go
+// build.go: ✅ only builds
+type BuildError struct{ Target, Reason string }
+
+// ticket.go: beside the limit that it already has
+func buildFailureSummary(e BuildError) string {
+    return cut("build failed: "+e.Target, summaryMax)
+}
+```

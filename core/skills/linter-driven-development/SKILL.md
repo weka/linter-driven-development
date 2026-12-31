@@ -123,7 +123,8 @@ verdict, open the `file:line` that it cites and check the evidence:
 
 <phase_1_design>
 Invoke @code-designing. It runs the architecture scan, scores candidate domain types,
-records an R4 placement decision for every helper/type, and presents a DESIGN PLAN
+records an R4 placement decision for every helper/type, with the file and its subject,
+and presents a DESIGN PLAN
 for user OK. **Do not start Phase 2 until the user approves the plan** — the RED
 tests target this designed public API, which is how the design reaches GREEN.
 </phase_1_design>
@@ -201,8 +202,8 @@ signal Phase 1.5's survey missed. Suspend the cycle, route the friction through 
 same four PREPARE gates, apply via @refactoring (`<preparatory_mode>`), land the prep
 commit, re-enter RED. Autonomous, like Phase 1.5 — no user question.
 
-**GREEN** — minimum code to pass. Explicitly allowed to be ugly; no design polish in
-this step. **Never invoke @code-designing from GREEN**: the design already happened
+**GREEN** — minimum code to pass, in the file that the plan names for it. Explicitly
+allowed to be ugly; no design polish in this step. **Never invoke @code-designing from GREEN**: the design already happened
 in Phase 1 and reaches GREEN through the RED test's shape. If GREEN reveals the
 design is wrong (a type doesn't fit, a hidden concept emerges): finish the cycle,
 then route through REFACTOR → @refactoring → its escalation to @code-designing.

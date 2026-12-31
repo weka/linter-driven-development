@@ -55,15 +55,16 @@ examples and the mechanics table.
 | Section | Source |
 |---|---|
 | Mindset | the names of the same nine maxims, each checked against a heading of `core/maxims.md`, without the Ask paragraph |
-| Rules | per rule: one line that says what to do as you write, from `core/includes/handbook/Rn/digest.md` (a binding replaces it under `lang/<lang>/handbook/Rn/digest.md` only where its language needs other words); the move names from the rule's Fix pattern; two or three question headlines, chosen by number in the template |
+| Rules | per rule: one line that says what to do as you write, from `core/includes/handbook/Rn/digest.md` (a binding replaces it under `lang/<lang>/handbook/Rn/digest.md` only where its language needs other words); the move names from the rule's Fix pattern; one to three question headlines, chosen by number in the template |
 | House rules | the `**Review:**` line of each shared and binding house rule |
 | Pointer | a link to the full handbook, relative to the digest |
 
 The template is `core/handbook/coding-rules.digest.md`. It weights each rule by what
 a linter cannot hold. It picks first the questions whose detection is
 `Detect: judgment`: no search finds them, and the linters of the recommended setup
-hold few of them. R4, R5, R10 and R12 have three or more in Go and Python, and get
-three questions. R6 gets the two that every binding marks as judgment. R1, R2 and R11
+hold few of them. R5, R10 and R12 have three or more in Go and Python, and get
+three questions. R4 gets one, the subject test: its line and its move names cover the
+other questions. R6 gets the two that every binding marks as judgment. R1, R2 and R11
 also get three, because they decide a type's shape as you write it, and that shape
 costs the most to change in review. R3's one judgment question is the size limit,
 which the linters hold, and R8 has none, so each gets two questions that the

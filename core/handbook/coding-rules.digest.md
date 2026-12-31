@@ -45,12 +45,12 @@ questions to answer before review.
 - **Moves:** {{moves "rules/R3-storifying.md"}}
 - **Ask:** {{questions "rules/R3/falsifying-questions.md" 2 5}}
 
-### R4 — Helper Placement
+### R4 — Code Placement
 
 {{include "handbook/R4/digest.md"}}
 
-- **Moves:** {{moves "rules/R4-helper-placement.md"}}
-- **Ask:** {{questions "rules/R4/falsifying-questions.md" 1 5 6}}
+- **Moves:** {{moves "rules/R4-code-placement.md"}}
+- **Ask:** {{questions "rules/R4/falsifying-questions.md" 7}}
 
 ### R5 — Vertical Slice
 
@@ -99,7 +99,7 @@ questions to answer before review.
 {{include "handbook/R11/digest.md"}}
 
 - **Moves:** {{moves "rules/R11-conditional-dispatch.md"}}
-- **Ask:** {{questions "rules/R11/falsifying-questions.md" 1 3 5}}
+- **Ask:** {{questions "rules/R11/falsifying-questions.md" 1 5 6}}
 
 ### R12 — Mutation Discipline
 

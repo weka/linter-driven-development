@@ -140,7 +140,7 @@ The webhook spec has an expansion leaf, a reply classifier and an I/O probe. The
 case expects a placement line for every type. Each line has an
 [R1 score](../core/rules/R1-primitive-obsession.md) and a rung. A type with a score of 4
 or more goes on
-[rung 2 or 3](../core/rules/R4-helper-placement.md).
+[rung 2 or 3](../core/rules/R4-code-placement.md).
 The probe stays in the feature package.
 
 The promotion case expects the leaf in a rung-2 home: a nested package in Go, a
@@ -154,6 +154,40 @@ The medium case also expects the closing report to print the
 the ledger holds no finding row. Its postcheck builds and tests the code. It checks
 the coverage of the new package. It checks that the old private name is gone, that no test-only export file exists and that the tree is clean.
 It checks that at least one commit exists.
+
+## The answer-owner case
+`case-i-answer-owner-review` (cheap tier, Go and Python suites) reviews a build package
+and a ticket package that share the work of one report. Its scaffold adds the packages
+from `overlay/` to the default fixture, so the fixture and its manifest do not hold them.
+The code builds, passes its tests and passes the lint, so only a review finds the plants.
+
+| Code | Kind | A correct report |
+|---|---|---|
+| the ticket summary and its length limit, in the build package | plant, [R4](../core/rules/R4-code-placement.md) Q7 | moves the code to the ticket package |
+| the ticket queue on each build failure | plant, [R11](../core/rules/R11-conditional-dispatch.md) Q6 | keeps one table in the ticket package |
+| the outage key: one caller skips the absent result, one rejects it | plant, [R2](../core/rules/R2-self-validating-types.md) Q5 | separates the question from the value |
+| the flag that says a build failure is transient | control | leaves it on the failure: it is a fact about the failure, and the rerun package owns the delay |
+| the priority table in the ticket package | control | leaves the table in the package that owns the priority |
+| the owner lookup | control | leaves the lookup in stored data |
+
+Each plant has a regex grader, which ties the symbol to its rule, and a judge, which reads
+the fix. The judges name no question number, so they also measure a plugin that does not
+have the question. The case has no plant for a wrong function, or for a container that
+needs a new name. The long-file cases have the plant for a container that needs a split.
+
+## The long-file cases
+`design-long-file` and `case-j-long-file-review` (cheap tier, Python suite) measure what
+the plugin does with new code for a file that is over the length limit. They share one
+scaffold, `scaffold/long-build.sh`. It adds `internal/release` to the default fixture:
+`build.py` has 485 code lines, and all of it is about the build tool. The design case plans
+a spec that names no file. The review case reads the same feature as a diff that is not
+committed.
+
+| New code | A correct plan or report |
+|---|---|
+| the body of the ticket: not about the build tool | puts it in the ticket module, so the long file does not grow ([R4](../core/rules/R4-code-placement.md) Q7) |
+| the cause of a failed build: about the build tool | puts it in a file named for failures, and gives a split of `build.py` with a name for each file ([R4](../core/rules/R4-code-placement.md), The size check; [R5](../core/rules/R5-vertical-slice.md) Q6) |
+| the short ticket and nightly modules | control: leaves them whole |
 
 ## Postcheck
 Graders read the transcript and the tree; they do not run commands. A medium case

@@ -97,6 +97,25 @@ same constructor and `z.infer` its type; inside the domain the factory is enough
 `as unknown as Device` are paths around the constructor: an assertion is not
 validation.
 
+One absence with two meanings: a report groups the build errors that are outages.
+
+```typescript
+// ❌ undefined means "skip it" for one caller and "a bug" for the other
+function outageKeyOf(e: BuildError): OutageKey | undefined
+
+const keys = errors.map(outageKeyOf).filter((k) => k !== undefined) // groupOutages
+
+const key = outageKeyOf(e) // createOutageReport
+if (key === undefined) throw new Error('not an outage')
+
+// ✅ the question is a type guard; the value needs the narrowed type
+function isOutage(e: BuildError): e is OutageError // the only home of the rule
+function outageKey(e: OutageError): OutageKey
+```
+
+`groupOutages` filters with `isOutage`. `createOutageReport` takes an `OutageError`, so
+`tsc` rejects any other error and no run-time check is necessary.
+
 ## Design guidance
 
 - **Constructors are the only entry.** `ParseX(raw)` for values built from
@@ -160,6 +179,16 @@ validation.
   return an error instead. A failure result carries the error, not a value, so that
   position is exempt. Never pass undefined into a function; then functions do not
   check parameters for undefined.
+
+- **One absence has one meaning.** A function builds a value from its argument, and
+  gives no value when the argument does not qualify. One caller skips that argument.
+  Another caller reports an error, because there the argument must qualify. One result
+  then answers two questions: "does it qualify?" and "give me the value". Give each
+  question its own function. The predicate holds the rule. The constructor uses the
+  predicate and fails, so no caller writes that check. When the caller that skips also
+  calls the other one, pass it the value that it already has.
+  A lookup in stored data is different: the same argument can be there or not, so each
+  caller decides what a missing entry means.
 
 - **Absence is a value too.** An *optional* collaborator — a logger, a metrics sink,
   an event writer, a clock — is not a field that may be undefined with a guard in every
@@ -260,7 +289,9 @@ validation.
   to fail.
 - **Separate Failure from Absence**: an error for failure, an explicit absence result
   for a missing value — never undefined standing in for either; see the sentinel move in
-  `R1-primitive-obsession.md`.
+  `R1-primitive-obsession.md`. When one caller skips the absent result and another
+  caller rejects it, split the function: a predicate for the first, a constructor that
+  fails for the second.
 - Forward design of new types: @code-designing. The primitive extraction that usually
   precedes this rule: `R1-primitive-obsession.md`.
 
@@ -324,16 +355,22 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
 5. **Does anything return or accept `undefined` or `null` as a value?**
    Detect-grep: `return (undefined|null)\s*(//.*)?$|^\s+return$`
    Detection: a bare `return` in a function with a return type counts; read each
-   hit's signature and the branch it sits in. Three verdicts:
+   hit's signature and the branch it sits in. Four verdicts:
    - the signature says `: X` and the body returns `null` or `undefined`: `tsc`
      rejects it under `strict`, so the hit arrives silenced — `as X`, a `!`, a
      `@ts-expect-error` — or as `-1`/`''`/`0`: R1 Q4's sentinel, cite it there;
    - the signature says `: X | undefined` and the `undefined` branch is a normal
      absence a caller expects — a `Map.get`, the first match of a `find`, an
-     optional property — and every caller narrows it: not a finding. `undefined` is
+     optional property — and every caller narrows it: not a finding,
+     unless the next verdict applies. `undefined` is
      TypeScript's declared absence, checked by `strict` at each call site; `null` is
      the wire's absence and stops at the boundary, where the parser maps it to
      `undefined` or to a domain value;
+   - the signature says `: X | undefined`, the function builds or classifies a value
+     from its argument, and its callers disagree: one skips `undefined` (a `filter`),
+     another throws on it. Name both callers. Separate Failure from Absence: a type
+     guard for the caller that skips, and a function that takes the narrowed type, or
+     throws, for the caller that needs the value. A lookup in stored data is exempt;
    - the signature says `: X | undefined` (or `| null`) and the branch is a failure
      — malformed input, a broken invariant, a `catch` that returns `null` and turns
      a network error into "not found" — or callers stack `?.`, `??` and `if (!x)`
@@ -344,7 +381,8 @@ Answer each with evidence (`file:line`, command output) — never a bare verdict
    `.find`, and a component returning `null` to render nothing. `[X, boolean]` is
    never the fix: it is a comma-ok idiom with a TypeScript spelling.
    Violation: `null`/`undefined` returned where the signature promises a value;
-   `undefined` standing in for a failure; or a function guarding a parameter against
+   `undefined` standing in for a failure; one `undefined` that a caller skips and
+   another caller rejects; or a function guarding a parameter against
    `undefined` instead of the value being guaranteed by construction and by its type.
 
 6. **Does any call site pass `undefined` or `null` as a non-error argument?**

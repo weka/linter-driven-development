@@ -82,6 +82,9 @@ mode is the one invoked, before any move: `sed -n '/^## Preparatory mode/,/^## S
    that is the mode. This is the one read of `reference.md` the loop makes.
 3. Route each failure via `<routing_table>`; apply the owning rule's Fix pattern,
    least-invasive move first (sequencing: "Multi-rule procedures", `<pattern_index>`).
+   Before a move writes a function, type or constant, do R4's subject test: would a
+   reader who sees only the name of the target file expect this code there? No → write
+   it in the file that owns its subject, or in a new file named for it.
 4. Re-run the linter immediately — no user confirmation.
 5. Still failing → next move in the sequence. Repeat until green.
 6. **Escalation**: complexity failures that keep recurring mean a new type or design

@@ -107,7 +107,7 @@ spells a `Port` literal — R2 Q1 greps for the others.
 `Port`, `Ports`, `firstNamed`, `first` say nothing about Kubernetes or Weka — they
 are generic networking vocabulary, and a second page imports them, so they move to a
 shared `src/networking/` module
-(rung 3 of `R4-helper-placement.md`). The wire adapter `parsePorts` knows the
+(rung 3 of `R4-code-placement.md`). The wire adapter `parsePorts` knows the
 Kubernetes DTO, so it stays with the feature. The feature policy stays home as a
 two-line storified function beside the hook that uses it:
 
@@ -166,7 +166,7 @@ class Name { // ❌ the only "method" unwraps
 Score it against the scorecard below: no validation (+0), no meaningful methods (+0),
 one call site (+0) → Score 0. Keep the `number`; if a name is wanted, a well-named
 variable or a non-exported helper in the same module is the whole answer
-(`R4-helper-placement.md`, rung 1). A bare alias is erased and admits every literal,
+(`R4-code-placement.md`, rung 1). A bare alias is erased and admits every literal,
 and a brand without a factory admits every `as DeviceName`, so neither earns anything
 on the invariant line either. Deep worked rejection with the cheaper alternatives:
 `../examples/overabstraction-cidr.md`.

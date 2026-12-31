@@ -58,6 +58,12 @@
    `max-lines` directive silencing the rule (the suppression row carries
    directives) — a `Performance.tsx` of 1,199 lines holding the page, its hooks, its
    API calls and its types in one module. Split it by role inside the page folder.
+   Report first a long file that the diff adds a function, a type or a constant to, also
+   when the file was long before the diff. Name the added code. When it is about another
+   subject, the finding is R4 Q7's: cite it there, and the file does not grow. When it
+   fits, the fix is Split the Container (`R4-code-placement.md`, The size check). List the groups
+   that the file holds, give the package its name and each file its name, and say which
+   file gets the added code. A change inside an existing function is not an addition.
 
 7. **Is any directory over the file-count limit?**
    Detect-script: ldd-lint package-size --over-limit

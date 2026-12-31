@@ -9,6 +9,9 @@ of an interface (or entries in a dispatch map), chosen once at the boundary, so
 downstream code *tells* the value what to do instead of asking what it is. One
 well-placed, exhaustive switch is not a defect; a duplicated one always is.
 
+A variant holds only the answers that are its own. An answer that another module owns
+stays in that module, in one table from variant to answer.
+
 ## Why
 
 Every `if (new kind) { new code }` doubles the execution paths through the function —
@@ -48,6 +51,20 @@ zero edits to existing code. This idea comes from the Anti-IF movement (Cirillo,
   interface the same package owns is always a re-ask — the decision was made when
   the value was constructed; cases that unpack the variants' fields are behavior
   asking to live on the interface (`../examples/switch-to-polymorphism.md`).
+- **Ask who owns the answer before you choose the shape.** For each answer that differs
+  per variant, ask: whose change would change it? The retry delay of Slack changes when
+  Slack changes, so it is a method of the variant. The ticket queue of a build failure
+  changes when the ticket process changes, so the ticket module owns it. The build
+  failure does not know about tickets. This is the subject test of
+  `R4-code-placement.md` for one member of a type family.
+- **An answer of another owner is a table in that owner's module.** Use a map from
+  variant to value, or one switch with one value per case. The owner decides the
+  answer for a variant that the table does not name. When each variant must have an
+  answer, let the compiler, the linter or one test prove that the table is complete.
+  The owner chooses the shape of the fix; it does not remove the finding. When two or
+  more modules inspect the same raw string or number, that is still a duplicated
+  decision: parse it once into a closed type at the boundary. After that, each module
+  that owns an answer keeps one complete table over that type.
 - **Dispatch requires owning the output.** An interface method can only be written
   in the package that declares the interface, and it cannot reference another
   package's {{.Unexported}} types. When the switch's output format belongs to a consumer
@@ -90,7 +107,8 @@ zero edits to existing code. This idea comes from the Anti-IF movement (Cirillo,
 
 ## Fix pattern
 
-- **Replace Duplicated Switch with Interface Dispatch**: define the interface from the
+- **Replace Duplicated Switch with Interface Dispatch**: first make sure that the
+  variants own the answers (Design guidance). Then define the interface from the
   union of what all copies of the switch do (one method per switching site is a
   starting point, then collapse); one type per variant; move each `case` body into
   its variant; introduce `ParseX(raw)` as the single decision point and
@@ -102,6 +120,10 @@ zero edits to existing code. This idea comes from the Anti-IF movement (Cirillo,
 - **Replace If-Chain with Strategy Map**: single-behavior variance → a package-level
   map from kind to function (or a field), the missing-key case handled at the
   boundary only.
+- **Move the Answer to Its Owner**: the variants declare a value or a method that only
+  another module's rules decide → build one table from variant to answer in that
+  module, point the readers at it, and delete the member and its import from every
+  variant. Never add such a member to remove a switch in the owner's module.
 - **Introduce Null Object**: absent-collaborator {{.Nil}}-checks → a do-nothing value
   substituted by the constructor when none is given; delete the guards. A no-op
   implementation when an interface already exists, otherwise a value of the concrete
@@ -114,7 +136,7 @@ zero edits to existing code. This idea comes from the Anti-IF movement (Cirillo,
   no `default`, the linter's exhaustiveness check enforcing completeness. This is the rule's
   sanctioned form — record it as the decision, not a TODO.
 - New types this creates must pass R1's juiciness scorecard, land per
-  `R4-helper-placement.md`, and never become test-only interfaces
+  `R4-code-placement.md`, and never become test-only interfaces
   (`R6-test-only-interfaces.md`). Rejection case law — juiciness (the switch stays,
   goes exhaustive): `../examples/anti-if-dispatch.md`; dependency direction (the
   move is unavailable across the package boundary):

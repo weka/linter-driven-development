@@ -360,7 +360,9 @@ plugin_absence_reason() { _plugin_lookup "$1" | awk -F'\t' '$1 == "why" { print 
 #   lang_configure <id> sets the variables below for that id; "custom" is the
 #                       --glob override, reviewed with this block's defaults;
 #                       exit 2 for an id this block has no row for
-#   LANG_EXCLUDE_RE     ERE over a relative path: directories never in scope
+#   LANG_EXCLUDE_RE     ERE over a relative path: never reviewed
+#   LANG_OUTPUT_RE      ERE over a relative path: build output unless git keeps the
+#                       file; empty when the language has no such folder
 #   LANG_SUPPRESS_RE    ERE: a lint-suppression directive on a source line
 #   LANG_COMMENT_RE     ERE: a source line that carries a comment
 #                       (bracket expressions, no backslashes: the driver hands it to
@@ -371,13 +373,15 @@ plugin_absence_reason() { _plugin_lookup "$1" | awk -F'\t' '$1 == "why" { print 
 #
 # The table sends `.ts` and `.tsx` here as typescript and `.js`, `.jsx`, `.mjs`
 # and `.cjs` as javascript; both are reviewed with the same row. Declaration
-# files, the `*.generated.ts(x)` modules a code generator writes, and build
-# output are dropped by the exclude pattern.
+# files, the `*.generated.ts(x)` modules a code generator writes, and `dist/`
+# are dropped by the exclude pattern: some repositories commit their `dist/`
+# bundles, so git cannot tell them from source.
 LANG_NATIVE="typescript javascript custom"
 
 lang_configure() {
   case "$1" in typescript|javascript|custom) ;; *) return 2 ;; esac
-  LANG_EXCLUDE_RE='(^|/)(node_modules|dist|build|\.next|coverage|\.git|storybook-static)/|\.d\.ts$|\.generated\.[jt]sx?$'
+  LANG_EXCLUDE_RE='(^|/)(node_modules|dist|\.next|coverage|\.git|storybook-static)/|\.d\.ts$|\.generated\.[jt]sx?$'
+  LANG_OUTPUT_RE='(^|/)build/'
   LANG_SUPPRESS_RE='eslint-disable(-next-line|-line)?|@ts-(expect-error|ignore|nocheck)|prettier-ignore'
   LANG_COMMENT_RE='//|/[*]|^[[:space:]]*[*]'
   LANG_DIRECTIVE_RE='eslint-(disable|enable)|@ts-(expect-error|ignore|nocheck|check)|prettier-ignore|/// <reference|@vitest-environment|istanbul ignore|c8 ignore|biome-ignore'
@@ -396,6 +400,41 @@ lang_is_test() {
   return 1
 }
 # =================== end language block: ts-react ===================
+
+# ==================== skipped paths ====================
+# Which source files are never reviewed or measured, and why. The same in every
+# plugin's scripts. LANG_EXCLUDE_RE names paths that are never the
+# repository's own code. LANG_OUTPUT_RE names folders that hold build output in
+# many repositories and source in others, so git decides: a file that git tracks
+# or does not ignore is source.
+#
+#   load_git_ignored    reads paths on stdin, once, before the first skip_reason;
+#                       one git call answers for all of them
+#   skip_reason <path>  prints why the path is skipped; exit 1, and no text,
+#                       when it is not
+ASK_GIT=0
+GIT_IGNORED=""
+load_git_ignored() {
+  ASK_GIT=0; GIT_IGNORED=""
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  ASK_GIT=1
+  GIT_IGNORED=$(git -c core.quotepath=off check-ignore --stdin 2>/dev/null)
+  return 0
+}
+
+skip_reason() {
+  if [[ "$1" =~ $LANG_EXCLUDE_RE ]]; then
+    printf 'a dependency, tool or generated path: %s' "$(printf '%s' "${BASH_REMATCH[0]}" | sed 's|^/||; s|/$||')"
+    return 0
+  fi
+  [[ -n "$LANG_OUTPUT_RE" && "$1" =~ $LANG_OUTPUT_RE ]] || return 1
+  if (( ! ASK_GIT )); then printf 'build output folder, no git to ask'; return 0; fi
+  case $'\n'"$GIT_IGNORED"$'\n' in
+    *$'\n'"$1"$'\n'*) printf 'build output that git ignores'; return 0 ;;
+  esac
+  return 1
+}
+# ================== end skipped paths ==================
 
 # ---------- a scope split by language: one run per group ----------
 if (( ! PLAN )) && [[ -f "$BUNDLE/groups.txt" ]]; then
@@ -527,8 +566,9 @@ fi
 # ---------- the scope ----------
 # files.txt lines are "path" or "path (not bundled: <reason>)"; a not-bundled
 # file still exists for grep unless it was deleted. Only the scope language's
-# source files count, excluded directories are dropped, order is fixed for
+# source files count, skipped paths are dropped, order is fixed for
 # identical tables across runs.
+load_git_ignored < <(sed -e 's/ (not bundled:.*$//' -e 's|^\./||' "$FILES_LIST")
 SRC_FILES=()
 TEST_FILES=()
 ALL_FILES=()
@@ -540,7 +580,7 @@ while IFS= read -r line; do
   [[ -f "$f" ]] || continue
   n_present=$((n_present + 1))
   [[ "$(lang_of_path "$f")" == "$LANG_ID" ]] || continue
-  printf '%s\n' "$f" | grep -qE -- "$LANG_EXCLUDE_RE" && continue
+  skip_reason "$f" >/dev/null && continue
   ALL_FILES+=("$f")
 done < <(LC_ALL=C sort -u "$FILES_LIST")
 for f in ${ALL_FILES[@]+"${ALL_FILES[@]}"}; do

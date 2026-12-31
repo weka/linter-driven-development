@@ -9,6 +9,9 @@ of an interface (or entries in a dispatch map), chosen once at the boundary, so
 downstream code *tells* the value what to do instead of asking what it is. One
 well-placed, exhaustive switch is not a defect; a duplicated one always is.
 
+A variant holds only the answers that are its own. An answer that another module owns
+stays in that module, in one table from variant to answer.
+
 ## Why
 
 Every `if (new kind) { new code }` doubles the execution paths through the function —
@@ -92,6 +95,22 @@ existing files untouched, and each channel's behavior unit-tests as a leaf with
 literals. In a language without interfaces the same move is a class per variant
 with a shared base, or a dispatch table from name to variant object.
 
+Who owns the answer: a ticket module opens one ticket for each build failure, and the
+queue depends on the failure.
+
+```text
+# file "build": ❌ each failure names a queue of the ticket system
+CacheFailure:    ticketQueue = "infra"
+CompileFailure:  ticketQueue = "builds"
+
+# file "tickets": ✅ the owner keeps one table; the failures do not know about tickets
+queueOf = {CacheFailure: "infra", CompileFailure: "builds"}
+```
+
+A new queue name changes the ticket process, not the build, so the table belongs in
+`tickets`. The retry delay of a channel is the opposite case: it changes with the
+channel, so it stays on the variant.
+
 ## Design guidance
 
 - **The trigger is duplication, not existence.** Count the sites that inspect the same
@@ -112,6 +131,20 @@ with a shared base, or a dispatch table from name to variant object.
   interface the same package owns is always a re-ask — the decision was made when
   the value was constructed; cases that unpack the variants' fields are behavior
   asking to live on the interface (`../examples/switch-to-polymorphism.md`).
+- **Ask who owns the answer before you choose the shape.** For each answer that differs
+  per variant, ask: whose change would change it? The retry delay of Slack changes when
+  Slack changes, so it is a method of the variant. The ticket queue of a build failure
+  changes when the ticket process changes, so the ticket module owns it. The build
+  failure does not know about tickets. This is the subject test of
+  `R4-code-placement.md` for one member of a type family.
+- **An answer of another owner is a table in that owner's module.** Use a map from
+  variant to value, or one switch with one value per case. The owner decides the
+  answer for a variant that the table does not name. When each variant must have an
+  answer, let the compiler, the linter or one test prove that the table is complete.
+  The owner chooses the shape of the fix; it does not remove the finding. When two or
+  more modules inspect the same raw string or number, that is still a duplicated
+  decision: parse it once into a closed type at the boundary. After that, each module
+  that owns an answer keeps one complete table over that type.
 - **Dispatch requires owning the output.** An interface method can only be written
   in the package that declares the interface, and it cannot reference another
   package's internal types. When the switch's output format belongs to a consumer
@@ -154,7 +187,8 @@ with a shared base, or a dispatch table from name to variant object.
 
 ## Fix pattern
 
-- **Replace Duplicated Switch with Interface Dispatch**: define the interface from the
+- **Replace Duplicated Switch with Interface Dispatch**: first make sure that the
+  variants own the answers (Design guidance). Then define the interface from the
   union of what all copies of the switch do (one method per switching site is a
   starting point, then collapse); one type per variant; move each `case` body into
   its variant; introduce `ParseX(raw)` as the single decision point and
@@ -166,6 +200,10 @@ with a shared base, or a dispatch table from name to variant object.
 - **Replace If-Chain with Strategy Map**: single-behavior variance → a package-level
   map from kind to function (or a field), the missing-key case handled at the
   boundary only.
+- **Move the Answer to Its Owner**: the variants declare a value or a method that only
+  another module's rules decide → build one table from variant to answer in that
+  module, point the readers at it, and delete the member and its import from every
+  variant. Never add such a member to remove a switch in the owner's module.
 - **Introduce Null Object**: absent-collaborator null-checks → a do-nothing value
   substituted by the constructor when none is given; delete the guards. A no-op
   implementation when an interface already exists, otherwise a value of the concrete
@@ -178,7 +216,7 @@ with a shared base, or a dispatch table from name to variant object.
   no `default`, the linter's exhaustiveness check enforcing completeness. This is the rule's
   sanctioned form — record it as the decision, not a TODO.
 - New types this creates must pass R1's juiciness scorecard, land per
-  `R4-helper-placement.md`, and never become test-only interfaces
+  `R4-code-placement.md`, and never become test-only interfaces
   (`R6-test-only-interfaces.md`). Rejection case law — juiciness (the switch stays,
   goes exhaustive): `../examples/anti-if-dispatch.md`; dependency direction (the
   move is unavailable across the package boundary):
@@ -212,8 +250,8 @@ Build each search over the language's source files (`detected-language source`).
    construction, and interface satisfaction gives the completeness proof a
    switch can't. The boundary exemption applies only when the output format
    belongs to a *different* package than the cased types — there, the finding is
-   limited to shrinking the switch to pure dispatch. Error-type matching and
-   decode/unmarshal of foreign types are not this pattern.
+   limited to shrinking the switch to pure dispatch, or to one value per case.
+   Error-type matching and decode/unmarshal of foreign types are not this pattern.
 
 3. **Does a default branch (or trailing `else`) handle "unknown kind" away from the boundary?**
    Detect: judgment
@@ -238,3 +276,20 @@ Build each search over the language's source files (`detected-language source`).
    score it (R1 scorecard); if LOW, the finding is the *extraction*, and the fix is
    Keep the Single Exhaustive Switch. An interface whose second implementation exists
    only in tests is an R6 violation, not a dispatch win.
+
+6. **Do the variants hold an answer that another module owns?**
+   Detect: judgment
+   Detection: for each type family in the scope (types that share a base, an interface
+   or a union, error types too), list the fields, properties and methods that two or more
+   variants set to different answers. A default on the base counts as one. For each,
+   find the readers and ask: whose change would change this answer? Strong leads: the
+   name contains the noun of another module (`ticketQueue` on a build failure),
+   all readers are in one other file or package, or an import exists only for this member.
+   Violation: another module's rules decide the answer, and you can name that module.
+   The fix is Move the Answer to Its Owner. Report the family once, with all its lines.
+   An answer that changes with the variant is not a finding, also when only another
+   module reads it. A finding of Q1 or Q2 must pass the same test: never propose a
+   member that this question would report. One table over a closed type in the owner's
+   module, with the default that the owner chose, is not a finding of Q1, Q2 or Q3.
+   Two or more sites that inspect a raw string or number stay one Q1 finding: list
+   every site, and parse the value once at the boundary.

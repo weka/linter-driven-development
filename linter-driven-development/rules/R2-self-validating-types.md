@@ -55,6 +55,22 @@ UserService.createUser(user):
     return repo.save(user)   # no checks — an invalid service cannot exist
 ```
 
+One absence with two meanings: a report groups the build errors that are outages.
+
+```text
+# ❌ "no key" means "skip it" for one caller and "a bug" for the other
+outageKeyOf(error):  return a key, or null when the error is not an outage
+groupOutages(errors):    key = outageKeyOf(e);  if key is null: skip e
+newOutageReport(error):  key = outageKeyOf(error);  if key is null: fail "not an outage"
+
+# ✅ the question and the value have their own functions
+isOutage(error):     return true or false        # the only home of the rule
+newOutageKey(error): if not isOutage(error): fail "not an outage"
+                     return the key
+groupOutages(errors):    for each e where isOutage(e): use newOutageKey(e)
+newOutageReport(error):  key = newOutageKey(error)      # no check here
+```
+
 ## Design guidance
 
 - **Constructors are the only entry.** `ParseX(raw)` for values built from
@@ -83,6 +99,16 @@ UserService.createUser(user):
   return an error instead. A failure result carries the error, not a value, so that
   position is exempt. Never pass null into a function; then functions do not
   check parameters for null.
+
+- **One absence has one meaning.** A function builds a value from its argument, and
+  gives no value when the argument does not qualify. One caller skips that argument.
+  Another caller reports an error, because there the argument must qualify. One result
+  then answers two questions: "does it qualify?" and "give me the value". Give each
+  question its own function. The predicate holds the rule. The constructor uses the
+  predicate and fails, so no caller writes that check. When the caller that skips also
+  calls the other one, pass it the value that it already has.
+  A lookup in stored data is different: the same argument can be there or not, so each
+  caller decides what a missing entry means.
 
 - **Absence is a value too.** An *optional* collaborator — a logger, a metrics sink,
   an event writer, a clock — is not a field that may be null with a guard in every
@@ -138,7 +164,9 @@ UserService.createUser(user):
   to fail.
 - **Separate Failure from Absence**: an error for failure, an explicit absence result
   for a missing value — never null standing in for either; see the sentinel move in
-  `R1-primitive-obsession.md`.
+  `R1-primitive-obsession.md`. When one caller skips the absent result and another
+  caller rejects it, split the function: a predicate for the first, a constructor that
+  fails for the second.
 - Forward design of new types: @code-designing. The primitive extraction that usually
   precedes this rule: `R1-primitive-obsession.md`.
 
@@ -193,6 +221,12 @@ or ripgrep, and read the hits.
    (`return null`, and a missing value paired with a "no error" result) — exempt
    the failure position of an error result and a legitimately optional return type
    declared as such.
+   Also read the callers of each function that builds or classifies a value from its
+   argument and returns the missing value when the argument does not qualify. One caller
+   skips the missing value and another caller turns it into an error: this is a finding, even
+   when the signature declares the absence. Name both callers. The fix is Separate
+   Failure from Absence: a predicate for the caller that skips, and a constructor that
+   fails for the caller that needs the value. A lookup in stored data is exempt.
    Violation: the missing value returned for a non-error result, or a function
    checking a parameter for the missing value instead of the value being guaranteed
    by construction.

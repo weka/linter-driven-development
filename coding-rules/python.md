@@ -176,17 +176,22 @@ def upsert_iface_addr_host(self, iface: Interface) -> None:
 
 **Moves:** Extract Function named after the comment · Extract Leaf Type · Replace Nesting with Early Returns · Split Phase · Honest Rename
 
-### R4 — Helper Placement
+### R4 — Code Placement
 
-Every extraction raises a second question: where does the helper live? Two axes
-decide the answer. One is juiciness: the scorecard in R1
-(cite it, never re-derive it). The other is scope: does a second package import it?
+Code lives in a function, the function in a type or a file, and the file in a package.
+Each of these is a container, and its name states its subject. Code that does not fit
+the name is in the wrong place, or the name is wrong. Ask at each level, from the
+inside out: **would a reader who sees only this name expect this code here?**
+
+The subject picks the container. The placement ladder then picks the package for a
+helper type. Two axes decide the rung. One is juiciness: the scorecard in
+R1 (cite it, never re-derive it). The other is scope: does a second package import it?
 There are three rungs: underscore-prefixed in place, a sub-package nested under the
 feature, and a shared domain package when a second package imports it. Never test
 privates, and never export a helper into its parent package just so a test can reach
 it. The ladder places helper types: types the feature would otherwise keep
-underscore-prefixed. A private function is fine where it is, juicy or not: its tests go
-through the parent's public API. A
+underscore-prefixed. A private function that fits its file stays there, juicy or not: its
+tests go through the parent's public API. A
 type that is part of the feature package's public API stays in that package, whatever
 its R1 score.
 A type is part of the API when the public entry takes or returns it. A function that
@@ -219,7 +224,7 @@ from app.networking import Port, Ports
 > root, when a second package imports it. There is no `internal/`; the underscore
 > and `__all__` carry visibility.
 
-**Moves:** Demote (rung 1) · Promote to feature sub-package (rung 2) · Split the pure leaf out of an I/O package · Promote to domain package (rung 3) · Split policy from vocabulary during promotion · Move Method to the Envied Type
+**Moves:** Move to the Owner · Rename the Container · Split the Container · Demote (rung 1) · Promote to feature sub-package (rung 2) · Split the pure leaf out of an I/O package · Promote to domain package (rung 3) · Split policy from vocabulary during promotion · Move Method to the Envied Type
 
 ### R5 — Vertical Slice
 
@@ -468,6 +473,9 @@ of an interface (or entries in a dispatch map), chosen once at the boundary, so
 downstream code *tells* the value what to do instead of asking what it is. One
 well-placed, exhaustive switch is not a defect; a duplicated one always is.
 
+A variant holds only the answers that are its own. An answer that another module owns
+stays in that module, in one table from variant to answer.
+
 ```python
 # ❌ the same discriminator in send.py, validate.py and retry.py
 match a.channel:
@@ -500,7 +508,7 @@ def parse_channel(raw: str) -> Channel:
 > second, `functools.singledispatch` third. A boolean parameter that selects a branch
 > is a Split Flag Argument candidate (P1).
 
-**Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
+**Moves:** Replace Duplicated Switch with Interface Dispatch · Replace If-Chain with Strategy Map · Move the Answer to Its Owner · Introduce Null Object · Split Flag Argument · Keep the Single Exhaustive Switch
 
 ### R12 — Mutation Discipline
 
@@ -668,14 +676,14 @@ are the ones that catch the most. The house-rule questions are review questions 
 - **R1** Does the diff validate a primitive inline instead of constructing a type? · Is the same predicate enforced in more than one place? · Does any function return a sentinel to mean "not found / invalid"? · Does a flat container of primitives cross a function boundary?
 - **R2** Can the type exist in an invalid state? · Does anything return or accept `None` as a value?
 - **R3** Does one body mix abstraction levels? · Do block comments narrate sections inside a function body?
-- **R4** Are `_private` helpers tested directly? · Does a new shared package have a role name?
+- **R4** Are `_private` helpers tested directly? · Does a new shared package have a role name? · Does added code fit its function, type, file and package name?
 - **R5** Is any package or module named after a layer or role? · Is one feature's code spread across ≥2 layer directories? · Is any module over the file-length limit?
 - **R6** Is the only other implementer a test double? · Does the diff justify a new interface with "for testing" or "import cycle"?
 - **R7** Does any test case body contain a conditional? · Does any test reach past the public surface? · Does any test sleep to synchronize?
 - **R8** Does any module declare mutable state at module level? · Does deep code read a global config?
 - **R9** Does a docstring on a public symbol state WHAT instead of WHY? · Did behavior change silently under an existing doc?
 - **R10** Does every thread or task started in the diff have a provable exit path? · Does production code sleep?
-- **R11** Is the same discriminator inspected in more than one place? · Does a `case _:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors?
+- **R11** Is the same discriminator inspected in more than one place? · Does a `case _:` (or trailing `else`) handle "unknown kind" away from the boundary? · Does a boolean parameter select between behaviors? · Do the variants hold an answer that another module owns?
 - **R12** Does a method return an internal list, dict or set by reference? · Can a validated type be mutated around its constructor?
 - **R13** Can an error's text cross a trust boundary? · Does code above an adapter inspect an infrastructure error? · Is an error both logged and passed on, swallowed, or cancellation logged as a failure? · Is an error inspected by its text?
 - **House rules** Did the diff add a `# noqa`, `# ty: ignore` or `# type: ignore`, or edit `[tool.ruff]`, `[tool.ty]` or `[tool.mypy]`? · Does any `except` catch `Exception`, `BaseException` or nothing at all away from the process boundary, re-raise without `from`, or both log and raise? · Is any `bool` parameter positional? · Is any default a mutable literal or a call, or a `None` a method later guards? · Does any test import a `_private` name? · Does any fixture return the literal a test is about? · Does any public signature carry an unexplained `Any`, an `object`- or `Any`-valued container, or lack an annotation?

@@ -4,6 +4,7 @@
 |---|---|
 | Multiple juicy types | Route to @code-designing — one API type per module; each juicy helper to its own module, which `index.ts` does not re-export (R4 rung 2) (juiciness per R1) |
 | Single god component or class (>15 handlers/methods) | `reference.md` → god-object decomposition, then @code-designing for the composition |
+| Several concerns under one honest name | Split the Container: the file name becomes a package, and each concern a file in it (R4, The size check) |
 | Long functions, few types | Storify → extract functions and hooks (R3) |
 | Several components in one file (`react/no-multi-comp`) | One component per file; the page folder decides where the second lands (R4, R5) |
 

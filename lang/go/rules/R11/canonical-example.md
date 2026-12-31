@@ -86,3 +86,26 @@ the boundary. Adding SMS is one new type plus one `case` in `ParseChannel` — e
 files untouched, and each channel's behavior unit-tests as a leaf with literals.
 Full worked study including the strategy-map variant and the rejection counter-case:
 `../examples/anti-if-dispatch.md`.
+
+Who owns the answer: a ticket package opens one ticket for each build failure, and the
+queue depends on the failure.
+
+```go
+// build/failure.go: ❌ each failure names a queue of the ticket system
+func (CacheFailure) TicketQueue() string   { return "infra" }
+func (CompileFailure) TicketQueue() string { return "builds" }
+
+// ticket/queue.go: ✅ the owner keeps one table; the failures do not know about tickets
+func queueFor(f build.Failure) string {
+    switch f.(type) {
+    case build.CacheFailure:
+        return "infra"
+    default:
+        return "builds" // the queue of each failure without a rule of its own
+    }
+}
+```
+
+A new queue name changes the ticket process, not the build, so the table belongs in
+`ticket`. `RetryDelay` is the opposite case: it changes with the channel, so it stays
+on the variant.

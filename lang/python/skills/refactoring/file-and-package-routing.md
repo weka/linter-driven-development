@@ -4,6 +4,7 @@
 |---|---|
 | Multiple juicy types | Route to @code-designing — one API type per module; each juicy helper to a sub-package (R4 rung 2) (juiciness per R1) |
 | Single god class (>15 methods) | `reference.md` → god-object decomposition, then @code-designing for the composition |
+| Several concerns under one honest name | Split the Container: the module name becomes a package, and each concern a file in it (R4, The size check) |
 | Long functions, few types | Storify → extract functions (R3) |
 
 <package_decomposition>

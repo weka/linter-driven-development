@@ -53,6 +53,23 @@ temporary file with the filled contract of `boundaries.md`), else from the impor
 **One more value, only when the user asks for it:** run A with `--select <code>` in
 place of `--extend-select`, and that one value.
 
+## Settings outside the doctor (step 3)
+
+**mypy, `exhaustive-match`** (R11: a new enum value without a case fails). ruff has no
+exhaustiveness rule, and `mypy --strict` does not turn this check on. Propose it only when
+the project runs mypy 1.17 or later:
+
+- the setting: `enable_error_code = ["exhaustive-match"]` in the mypy config. Keep the
+  codes that are there;
+- the count: run the mypy command of the project with
+  `--enable-error-code exhaustive-match --cache-dir=/dev/null`, and count the lines that
+  end in `[exhaustive-match]`;
+- the row, in plain words: "A `match` over an enum that misses a value — mypy does not
+  report it now; recommended: report it; 3 findings: ...". A `match` that must not
+  cover each value gets `case _: pass`.
+
+A dictionary with one entry per enum value has no such check: R11's review reads it.
+
 ## New issues only (steps 3 and 5)
 
 ruff has no setting that checks new issues only. The forms a team may already use: a
